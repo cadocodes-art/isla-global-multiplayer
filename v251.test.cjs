@@ -39,3 +39,16 @@ test('save toggle uses a bookmark in both states and keeps approval stars',async
  const start=source.indexOf("document.getElementById('cSaveMap').onclick="),end=source.indexOf(";document.getElementById('cPlay')",start),assignment=source.slice(start,end),button={disabled:false,setAttribute(k,v){this[k]=v;}};let pending,requests=0;
  const fixture={document:{getElementById:()=>button},id:'map',m:{saved:false},bookmark:ctx.draw,C:{api:async()=>{requests++;return new Promise(resolve=>pending=resolve);},toast(){}}};vm.createContext(fixture);vm.runInContext(assignment,fixture);const first=button.onclick();await button.onclick();assert.equal(requests,1);pending({saved:true});await first;assert(button.innerHTML.includes('<svg'));assert.equal(button['aria-pressed'],'true');assert.equal(button.disabled,false);
 });
+
+const globalThisSmall=L.forSize('small');
+test('Small arena keeps both bases and every cover bay reachable by full-size cars',()=>{const L=globalThisSmall;
+ const a=L.layout(),step=2,nx=Math.ceil(L.halfX*2/step)+1,nz=Math.ceil(L.halfZ*2/step)+1,blocked=new Uint8Array(nx*nz),radius=2.8;
+ for(const b of [...a.blocks,...a.shell]){if(b.y>=L.floor+4.4)continue;const r=Math.hypot(b.w,b.d)/2+radius,co=Math.cos(b.yaw),si=Math.sin(b.yaw);for(let j=Math.max(0,Math.floor((b.z-r+L.halfZ)/step));j<=Math.min(nz-1,Math.ceil((b.z+r+L.halfZ)/step));j++)for(let i=Math.max(0,Math.floor((b.x-r+L.halfX)/step));i<=Math.min(nx-1,Math.ceil((b.x+r+L.halfX)/step));i++){const dx=i*step-L.halfX-b.x,dz=j*step-L.halfZ-b.z;if(Math.abs(dx*co-dz*si)<=b.w/2+radius&&Math.abs(dx*si+dz*co)<=b.d/2+radius)blocked[j*nx+i]=1;}}
+ const at=(x,z)=>Math.round((z+L.halfZ)/step)*nx+Math.round((x+L.halfX)/step),seen=new Uint8Array(nx*nz),red=L.spawn('red',2),blue=L.spawn('blue',2),queue=[at(red.x,red.z)];seen[queue[0]]=1;
+ for(let k=0;k<queue.length;k++){const n=queue[k],x=n%nx,z=Math.floor(n/nx);for(const [dx,dz]of [[-1,0],[1,0],[0,-1],[0,1]]){const xx=x+dx,zz=z+dz;if(xx<1||xx>=nx-1||zz<1||zz>=nz-1)continue;const next=zz*nx+xx;if(!blocked[next]&&!seen[next]){seen[next]=1;queue.push(next);}}}
+ assert(seen[at(blue.x,blue.z)],'opposite base reachable');for(const room of a.zones)assert(seen[at(room.interior.x,room.interior.z)],room.name+' must be reachable');
+ assert.equal(new Set(a.zones.map(z=>z.shape)).size,3);assert(a.zones.filter(z=>a.zones.some(q=>Math.abs(q.x-z.x)<1&&Math.abs(q.z+z.z)<1)).length<2);
+ assert.equal(a.passages.filter(p=>p.height<3).length,2);
+ assert(new Set(a.blocks.filter(b=>b.y===L.floor).map(b=>b.h.toFixed(2))).size>=8);assert(new Set(a.passages.filter(p=>p.name==='Wide passage').map(p=>p.width.toFixed(2))).size>=6);
+});
+

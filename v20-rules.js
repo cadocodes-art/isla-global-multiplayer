@@ -3,7 +3,7 @@
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
  const rules={launcherMinimum:150/3.6,treeMinimum:210/3.6,burstDuration:8};
  rules.rocket=()=>({left:0,cooldown:0,normal:0,nitro:0});
- rules.start=(r,random=Math.random,spec={})=>{if(r.left>0||r.cooldown>0)return false;r.left=spec.rocketDuration||8;r.normal=(571+random()*12)/3.6;r.nitro=(613+random()*20)/3.6;return true;};
+ rules.start=(r,random=Math.random,spec={})=>{if(r.left>0||r.cooldown>0)return false;r.left=spec.rocketDuration||8;r.normal=(571+random()*12)/3.6*(spec.arenaDriveScale||1);r.nitro=(613+random()*20)/3.6*(spec.arenaDriveScale||1);return true;};
  rules.stop=(r,random=Math.random,spec={})=>{if(r.left<=0)return false;r.left=0;r.cooldown=(spec.rocketCooldownMin||30)+random()*((spec.rocketCooldownMax||35)-(spec.rocketCooldownMin||30));return true;};
  rules.tick=(r,dt,cancel=false,random=Math.random,spec={})=>{if(r.left>0){if(cancel||r.left<=dt)rules.stop(r,random,spec);else r.left-=dt;}else r.cooldown=Math.max(0,r.cooldown-dt);};
  rules.front=(c,target,speed=rules.launcherMinimum)=>Math.hypot(c.vx,c.vz)>speed&&((target.x-c.x)*Math.sin(c.yaw)+(target.z-c.z)*Math.cos(c.yaw))>0;

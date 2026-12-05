@@ -73,7 +73,7 @@
   if(input.boost&&!c.nitroHeld&&c.nitroTime<=0&&c.nitroCharge===1&&c.waterMode!=='sinking'&&forward>=-.6){c.nitroDuration=(spec?.nitroMin??W.nitro.minDuration)+Math.random()*((spec?.nitroMax??W.nitro.maxDuration)-(spec?.nitroMin??W.nitro.minDuration));c.nitroTime=c.nitroDuration;if(W.onNitroStart)W.onNitroStart(c.nitroDuration);}
   c.nitroHeld=!!input.boost;
   c.surface=ramp?'RAMP':road?'ASPHALT':sand?'BEACH':'OFF ROAD';c.speed=forward;c.slip=Math.abs(lateral);c.throttle=clamp(Number(input.gas)||0,0,1);c.brake=forward>.5?clamp(Number(input.brake)||0,0,1):0;
-  let maxSteer=.605/(1+absSpeed*.027),targetSteer=input.steer*maxSteer;c.steer=mix(c.steer,targetSteer,1-Math.exp(-dt*(input.steer?6.0:7.5)*(spec?.steerResponse||1)/Math.sqrt(mass)));let steer=c.steer;
+  let maxSteer=.605/(1+absSpeed/(spec?.arenaDriveScale||1)*.027),targetSteer=input.steer*maxSteer;c.steer=mix(c.steer,targetSteer,1-Math.exp(-dt*(input.steer?6.0:7.5)*(spec?.steerResponse||1)/Math.sqrt(mass)));let steer=c.steer;
   const waterLevel=W.waterLevelAt?.(c.x,c.z)??0,overWater=!c.roof&&W.height(c.x,c.z)<waterLevel-.5&&!onBridge&&W.v24StoneHeight?.(c.x,c.z)==null,skim=W.waterSkim;
   if(!overWater){c.waterMode='dry';c.skimTime=0;c.waterTime=0;}
   // A jump over the ocean does not use up the skim: start on actual water contact.
@@ -82,7 +82,7 @@
    if(c.waterMode==='skimming'){c.y=waterLevel+skim.level;c.vy=0;if(W.onWaterSkim)W.onWaterSkim();}
   }
   if(c.waterMode==='sinking')c.nitroTime=0;
-  const boosting=c.nitroTime>0,thrust=boosting&&!input.brake&&!input.handbrake?(spec?.thrust??W.nitro.thrust)/mass*clamp(((spec?.boostMax??W.nitro.maxSpeed)-Math.max(0,forward))/7,0,1):0;
+  const boosting=c.nitroTime>0,thrust=boosting&&!input.brake&&!input.handbrake?(spec?.thrust??W.nitro.thrust)/mass*clamp(((spec?.boostMax??W.nitro.maxSpeed)-Math.max(0,forward))/(7*(spec?.arenaDriveScale||1)),0,1):0;
   if(boosting)c.throttle=1;
   let hFront=surfaceHeight(c.x+sx*1.42*size,c.z+sz*1.42*size),hRear=surfaceHeight(c.x-sx*1.43*size,c.z-sz*1.43*size),hLeft=surfaceHeight(c.x-rx*.94*size,c.z-rz*.94*size),hRight=surfaceHeight(c.x+rx*.94*size,c.z+rz*.94*size),groundY=(hFront+hRear+hLeft+hRight)*.25+.12+(boosting?.08:0),groundDelta=groundY-c.y;
   if(ramp){groundY=W.rampHeight(ramp,c.x,c.z)+.12+(boosting?.08:0);groundDelta=groundY-c.y;}
@@ -107,10 +107,10 @@
    const gas=clamp(Number(input.gas)||0,0,1),brake=clamp(Number(input.brake)||0,0,1);
    if(boosting&&brake){acc=(forward>.6?-11.8:-4.2)*brake;}else if(gas||boosting){acc=(forward<-.6?10:Math.min(7.6*engine,220*engine/(scaledSpeed+12)))*(boosting?1:gas);}else if(brake){acc=(forward>.6?-11.8:-4.2)*brake;}else acc=-Math.sign(forward)*(.20+scaledSpeed*.016);
    if(brake)acc*=spec?.brakeFactor||1;acc=acc*driveScale+thrust;
-   if(forward>Math.max(66,spec?.boostMax??66)&&acc>0)acc=0;if(forward<-13*speedScale&&acc<0)acc=0;
+   if(forward>Math.max(66*(spec?.arenaDriveScale||1),spec?.boostMax??66)&&acc>0)acc=0;if(forward<-13*speedScale&&acc<0)acc=0;
    acc-=(scaledForward*Math.abs(scaledForward)*.0016+Math.sign(forward)*(road?(near.p.road.surface==='gravel'?.36:.14):sand?.85:.43))*driveScale;
    if(input.handbrake)acc-=Math.sign(forward)*5.1/mass;
-   let available=grip*9.81;acc=clamp(acc,-available*1.18,available+(boosting?4:0));
+   let available=grip*9.81*(spec?.arenaDriveScale||1);acc=clamp(acc,-available*1.18,available+(boosting?4*(spec?.arenaDriveScale||1):0));
    if(spec?.id==='f1'&&boosting&&!brake&&!input.handbrake)acc=IslaV22.f1NitroAcceleration(spec,forward,dt);
    let lateralAccel=clamp(-lateral*(input.handbrake?1.5:7.5),-available*(input.handbrake?.46:1),available*(input.handbrake?.46:1));
    // A ramp above an overpass supplies the launch slope, even while its underlying deck is flat.
@@ -131,12 +131,12 @@
     // Brake/reverse crosses zero instead of endlessly damping forward momentum.
     const gas=clamp(Number(input.gas)||0,0,1),brake=clamp(Number(input.brake)||0,0,1),drive=boosting&&!brake&&!input.handbrake?1:gas;
     const target=brake?-13*speedScale*brake:drive?(boosting?spec.boostLimit:spec.boostLimit*.75)*drive:forward;
-    acc=input.handbrake?-forward*4:clamp((target-forward)*3,-20*engine*(spec.airBrake||1)/mass,16*engine/mass);
+    acc=input.handbrake?-forward*4:clamp((target-forward)*3,-20*engine*(spec.airBrake||1)*(spec.arenaDriveScale||1)/mass,16*engine*(spec.arenaDriveScale||1)/mass);
     ax=sx*acc-rx*lateral*4;az=sz*acc-rz*lateral*4;
     c.yawRate=mix(c.yawRate,clamp(Number(input.steer)||0,-1,1)*(.8+(spec.airSteer||.3)),1-Math.exp(-dt*6));
    }else{
    if(spec?.glider&&absSpeed>18){c.vy=Math.max(c.vy,-(spec.descentLimit||7));c.yawRate=mix(c.yawRate,input.steer*(spec.airSteer||.28),1-Math.exp(-dt*1.5));ax-=rx*lateral*.7;az-=rz*lateral*.7;c.roll=mix(c.roll,-input.steer*.22,1-Math.exp(-dt*2));}
-   const airThrust=spec?.glider?(boosting&&!input.brake&&!input.handbrake?spec.airThrust*clamp((spec.airBoostLimit-Math.max(0,forward))/3,0,1):0):spec?.id==='f1'&&thrust>0?IslaV22.f1NitroAcceleration(spec,forward,dt):thrust*.5;
+   const airThrust=spec?.glider?(boosting&&!input.brake&&!input.handbrake?spec.airThrust*clamp((spec.airBoostLimit-Math.max(0,forward))/(3*(spec?.arenaDriveScale||1)),0,1):0):spec?.id==='f1'&&thrust>0?IslaV22.f1NitroAcceleration(spec,forward,dt):thrust*.5;
    ax+=sx*airThrust;az+=sz*airThrust;c.yawRate*=Math.exp(-dt*(boosting?.45:.7));
    }
    c.airtime+=dt;c.contact=0;c.pitch-=dt*(spec?.glider?.008:boosting?.015:.05);

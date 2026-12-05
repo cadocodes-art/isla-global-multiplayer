@@ -1,8 +1,8 @@
 {
   "name": "isla-drive-cloudflare",
-  "version": "2.52.0",
+  "version": "2.53.0",
   "private": true,
-  "description": "ISLA V2.52 — complete Laser Tag fixes and upload repair",
+  "description": "ISLA V2.53 — host and joined screens, Big/Small arenas and separate results",
   "engines": {
     "node": ">=22.0.0"
   },
@@ -21,7 +21,8 @@
     "test:v25": "npm run build && node v25-account-check.cjs && node --test --test-concurrency=2 test/v25*.test.cjs test/laser.test.cjs test/laser-client.test.cjs test/laser-integration.test.cjs test/arena-physics.test.cjs",
     "test:laser-network": "npm run build && node --test test/laser-network.test.cjs",
     "test:v251": "npm run build && node --test --test-concurrency=2 test/v251.test.cjs test/arena-physics.test.cjs test/laser.test.cjs test/laser-client.test.cjs test/laser-integration.test.cjs test/v25-harbor.test.cjs",
-    "test:v252": "npm run build && node --test --test-concurrency=2 test/v251.test.cjs test/arena-physics.test.cjs test/laser.test.cjs test/laser-client.test.cjs test/laser-integration.test.cjs test/v25-harbor.test.cjs test/upload-check.test.cjs"
+    "test:v252": "npm run build && node --test --test-concurrency=2 test/v251.test.cjs test/arena-physics.test.cjs test/laser.test.cjs test/laser-client.test.cjs test/laser-integration.test.cjs test/v25-harbor.test.cjs test/upload-check.test.cjs",
+    "test:v253": "npm run build && node --test --test-concurrency=2 test/v251.test.cjs test/arena-physics.test.cjs test/arena-fittings.test.cjs test/arena-speed.test.cjs test/laser.test.cjs test/laser-client.test.cjs test/laser-integration.test.cjs test/upload-check.test.cjs test/f1-acceleration.test.cjs"
   },
   "devDependencies": {
     "miniflare": "5.20261012.1-beta",

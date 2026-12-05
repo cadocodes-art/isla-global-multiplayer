@@ -14,3 +14,14 @@
 #laserRoundNotice[hidden]{display:none!important}
 @media(max-height:500px){.laser-mode .laser-scoreboard{top:8px;width:280px;padding:5px 10px}.laser-scoreboard>div strong{font-size:22px}.laser-mode #header .wordmark{display:none}.laser-mode #header{justify-content:flex-end}.laser-mode #auraPanel{top:74px}.laser-mode #roomBtn{max-width:78px;font-size:8px;letter-spacing:0}}
 @media(max-width:600px) and (max-height:500px){.laser-mode .laser-scoreboard{top:56px;width:248px}.laser-mode #auraPanel{top:140px}}
+
+/* V2.53: single Arena entry and distinct host, guest and results pages. */
+.laser-mode #startBtn,.laser-mode #rooms{display:none!important}
+.laser-result-screen{z-index:280;background:radial-gradient(ellipse at top,#28335a,#080c19 75%)}
+.laser-result-screen .laser-panel{max-width:850px;border-color:#8796bc}
+.laser-result-score{display:flex;justify-content:center;gap:36px;padding:20px;font-size:32px;font-weight:800}
+.laser-result-screen #laserResultHome{display:block;margin:24px auto 0;min-width:180px}
+.laser-joined .laser-teams{margin-top:26px}.laser-joined .laser-player{padding:8px 0;font-size:15px}
+.laser-panel .laser-room-note{padding:14px 16px;background:#233344;border-radius:12px;color:#e0f5c5}
+.laser-panel .laser-player button,.laser-panel .laser-player select{min-height:44px}
+.laser-result-screen[hidden]{display:none!important}

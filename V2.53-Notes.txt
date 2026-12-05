@@ -1,0 +1,29 @@
+ISLA V2.53 - LASER TAG MATCH UPDATE
+
+- Separate host setup and joined-player waiting screens. Hosts see "You're
+  the host" and their controls; joining players see Joined, names and teams.
+- Host chooses Big or Small before starting. Small has 60% of Big's width
+  and length (36% of its floor area), with the same ceiling clearance.
+  Five cramped outer rooms become open cover bays for the larger cars.
+- Arena-only driving speed and acceleration doubled. Nitro duration,
+  recharge and ability cooldowns stay unchanged. F1 ramps up smoothly.
+- Staircases, elevated routes and upper walkway removed in both sizes.
+- Standalone round results with team score and player stats. Close or Home
+  leaves the finished room and returns to the main menu. No timed return.
+- Arena has one Host / Join entry; no solo driving or ordinary Global entry.
+- Prior compact body-mounted tag pads and varied blacklight murals remain.
+- Menu and source package are V2.53. Refresh all players and host a NEW room.
+
+VALIDATION
+Automated checks cover actual server handlers, two/four-player matches,
+layout persistence, host permissions, results-to-home, touch controls,
+all 75 vehicle sensor fittings, doubling acceleration, F1 regressions,
+both arenas' route connectivity, Harbor and upload integrity.
+The package is rebuilt over a copy of the repository and all manifest
+checksums are verified. Worker configuration is preserved.
+The local Cloudflare live-socket test failed with an internal test-server
+error during account signup, including on the unchanged V2.52 baseline.
+A browser visual and physical mobile playtest were not completed.
+
+Other maps keep their ordinary car sizes and speeds. Arena is online-only;
+the existing offline HTML needs no replacement for these Laser Tag changes.

@@ -9,7 +9,7 @@
   const $=id=>document.getElementById(id),info=W.mapInfo;
   $('mapName').textContent=info.name;$('mapNumber').textContent=String(info.index).padStart(2,'0')+' / '+String(order.length).padStart(2,'0');$('place').textContent=info.short;
   $('introTitle').innerHTML=info.headline;$('introDescription').innerHTML=info.description;$('introSpecs').innerHTML=info.specs.map(s=>'<span>'+W.units.text(s)+'</span>').join('<i></i>');
-  $('mapCaption').textContent=info.short;$('mapScale').textContent=W.units.distance(W.mapId==='harbor'?3600:W.mapId==='arena'?800:W.mapId==='fern'?4200:W.mapId==='playplace'?1200:W.mapId==='peaks'?4800:W.mapId==='city'?2100:3400);$('world').setAttribute('aria-label',info.name+' driving game');
+  $('mapCaption').textContent=info.short;$('mapScale').textContent=W.units.distance(W.mapId==='harbor'?3600:W.mapId==='arena'?IslaLaser.halfX*2:W.mapId==='fern'?4200:W.mapId==='playplace'?1200:W.mapId==='peaks'?4800:W.mapId==='city'?2100:3400);$('world').setAttribute('aria-label',info.name+' driving game');
   $('roomMapName').textContent=info.short+' · ONE SHARED WORLD';$('roomIntro').textContent='Join other drivers exploring '+info.name+'.';
   const next=order[(order.indexOf(W.mapId)+1)%order.length];$('mapNext').setAttribute('aria-label','Preview '+next);
   const go=map=>{if(offline){IslaOffline.go({map,menu:1});return;}const url=new URL(location.href);url.searchParams.set('map',map);url.searchParams.set('menu','1');location.assign(url.href);};

@@ -97,7 +97,7 @@
  function disconnectToSolo(message){closeChat(false);clearBubbles();chatReadyAt=chatPendingUntil=0;clearTimeout(retry);clearTimeout(connectTimeout);leaving=true;const old=socket;socket=null;old?.close();identity=null;saveIdentity();intent=null;connecting=false;net.active=net.connected=false;W.playSync?.clear();net.code='';net.id='';net.players=[];pendingAura=0;trafficTargets=null;clearRemotes();ui.restore();W.initTraffic();W.resetVehicle(true);drawRoster();status(message);}
  net.sendV24=send;
  net.sendPlayContact=()=>{if(net.connected)send({type:'playContact',state:pose()});};
- net.leave=()=>{W.laser?.left();send({type:'leave'});disconnectToSolo('You left the global room. Your aura, cars, and paint are still saved.');closeRoom();ui.toast('Back to solo driving.');};
+ net.leave=()=>{if(W.laser){send({type:'leave'});disconnectToSolo('Left Laser Tag.');closeRoom();W.laser.left();return;}send({type:'leave'});disconnectToSolo('You left the global room. Your aura, cars, and paint are still saved.');closeRoom();ui.toast('Back to solo driving.');};
  function connect(){
   clearTimeout(retry);clearTimeout(connectTimeout);
   if(location.protocol==='file:'){status('Open your Cloudflare game link to join the global room.',true);return;}
@@ -109,7 +109,7 @@
   ws.onopen=()=>{if(socket!==ws)return;send({...identity?{type:'resume',v:IslaRules.protocol,name:identity.name,token:identity.token}:intent,...W.mapId==='playplace'?{playplaceRevision:9}:{},...W.mapId==='peaks'?{peaksRevision:5}:{},...W.mapId==='arena'?{arenaRevision:IslaLaser.revision}:{}});};
   ws.onmessage=e=>{if(socket!==ws)return;let data;try{data=JSON.parse(e.data)}catch{return;}
    if(data.type?.startsWith('laser')){W.laser?.receive(data);return;}
-   if(data.type==='welcome'){W.v24Receive?.(data.v24);
+   if(data.type==='welcome'){W.laser?.configure(data.arenaSize);W.v24Receive?.(data.v24);
     const expected=W.buildings.map(b=>[b.id,Math.round(b.x*100),Math.round(b.z*100)]);
     if((data.mapId&&data.mapId!==W.mapId)||JSON.stringify(expected)!==JSON.stringify(data.buildings)){disconnectToSolo('This game version differs from the server. Refresh before joining.');openRoom();status('This game version differs from the server. Refresh before joining.',true);return;}
     clearTimeout(connectTimeout);attempt=0;connecting=false;net.active=net.connected=true;net.code=W.laser?.code||data.code;net.id=data.id;net.collisionSeq=data.collisionSeq||0;if(data.props)W.receiveThrownProps?.(data.props);if(data.rocket)W.acceptRocket?.(data.rocket);net.host=data.host;net.players=data.players;scoreSeq=data.scoreSeq;pendingAura=0;
