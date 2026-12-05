@@ -1,8 +1,8 @@
 {
   "name": "isla-drive-cloudflare",
-  "version": "2.51.0",
+  "version": "2.52.0",
   "private": true,
-  "description": "ISLA V2.51 — neon Arena redesign and Harbor fixes",
+  "description": "ISLA V2.52 — complete Laser Tag fixes and upload repair",
   "engines": {
     "node": ">=22.0.0"
   },
@@ -20,7 +20,8 @@
     "test:f1": "npm run build && node --test test/f1-acceleration.test.cjs",
     "test:v25": "npm run build && node v25-account-check.cjs && node --test --test-concurrency=2 test/v25*.test.cjs test/laser.test.cjs test/laser-client.test.cjs test/laser-integration.test.cjs test/arena-physics.test.cjs",
     "test:laser-network": "npm run build && node --test test/laser-network.test.cjs",
-    "test:v251": "npm run build && node --test --test-concurrency=2 test/v251.test.cjs test/arena-physics.test.cjs test/laser.test.cjs test/laser-client.test.cjs test/laser-integration.test.cjs test/v25-harbor.test.cjs"
+    "test:v251": "npm run build && node --test --test-concurrency=2 test/v251.test.cjs test/arena-physics.test.cjs test/laser.test.cjs test/laser-client.test.cjs test/laser-integration.test.cjs test/v25-harbor.test.cjs",
+    "test:v252": "npm run build && node --test --test-concurrency=2 test/v251.test.cjs test/arena-physics.test.cjs test/laser.test.cjs test/laser-client.test.cjs test/laser-integration.test.cjs test/v25-harbor.test.cjs test/upload-check.test.cjs"
   },
   "devDependencies": {
     "miniflare": "5.20261012.1-beta",

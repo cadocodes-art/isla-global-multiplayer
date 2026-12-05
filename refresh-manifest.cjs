@@ -47,7 +47,7 @@ const additions={
  'refresh-manifest.cjs':'refresh-manifest.cjs','dev.cjs':'dev.cjs'
 };
 for(const [name,destination] of Object.entries(additions))if(fs.existsSync(path.join(root,name))&&!manifest.files.some(f=>f.name===name))manifest.files.push({name,destination});
-manifest.version='2.51';
+manifest.version='2.52';
 for(const entry of manifest.files){const bytes=fs.readFileSync(path.join(root,entry.name));entry.sha256=crypto.createHash('sha256').update(bytes).digest('hex');if('size' in entry)entry.size=bytes.length;}
 fs.writeFileSync(file,JSON.stringify(manifest,null,2)+'\n');
-console.log('V2.51 manifest: '+manifest.files.length+' verified source files.');
+console.log('V2.52 manifest: '+manifest.files.length+' verified source files.');

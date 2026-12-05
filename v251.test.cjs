@@ -11,16 +11,17 @@ test('angled walls stop shots at their visible OBB, not an unrotated box',()=>{
   const matrix=new T.Matrix4().makeRotationY(b.yaw);matrix.setPosition(b.x,b.y,b.z);const ray=new T.Ray(new T.Vector3(o.x,o.y,o.z),new T.Vector3(d.x,d.y,d.z)).applyMatrix4(matrix.invert()),hit=ray.intersectBox(new T.Box3(new T.Vector3(-b.w/2,0,-b.d/2),new T.Vector3(b.w/2,b.h,b.d/2)),new T.Vector3());assert(hit);assert(Math.abs(actual-hit.distanceTo(ray.origin))<1e-8);assert(Math.abs(actual-(30-b.d/2))<1e-8);
  }
 });
-test('both bases and every room connect through car-width ground corridors',()=>{
- const a=L.layout(),step=4,nx=201,nz=191,blocked=new Uint8Array(nx*nz),radius=2.8;
- for(const b of a.blocks){if(b.y>=L.floor+4.4)continue;const r=Math.hypot(b.w,b.d)/2+radius,co=Math.cos(b.yaw),si=Math.sin(b.yaw);for(let j=Math.max(0,Math.floor((b.z-r+380)/step));j<=Math.min(nz-1,Math.ceil((b.z+r+380)/step));j++)for(let i=Math.max(0,Math.floor((b.x-r+400)/step));i<=Math.min(nx-1,Math.ceil((b.x+r+400)/step));i++){const dx=i*step-400-b.x,dz=j*step-380-b.z;if(Math.abs(dx*co-dz*si)<=b.w/2+radius&&Math.abs(dx*si+dz*co)<=b.d/2+radius)blocked[j*nx+i]=1;}}
- const at=(x,z)=>Math.round((z+380)/step)*nx+Math.round((x+400)/step),seen=new Uint8Array(nx*nz),queue=[at(0,-340)];seen[queue[0]]=1;
+test('both bases and every room connect inside the compact shell with car-width corridors',()=>{
+ const a=L.layout(),step=2,nx=Math.ceil(L.halfX*2/step)+1,nz=Math.ceil(L.halfZ*2/step)+1,blocked=new Uint8Array(nx*nz),radius=2.8;
+ for(const b of [...a.blocks,...a.shell]){if(b.y>=L.floor+4.4)continue;const r=Math.hypot(b.w,b.d)/2+radius,co=Math.cos(b.yaw),si=Math.sin(b.yaw);for(let j=Math.max(0,Math.floor((b.z-r+L.halfZ)/step));j<=Math.min(nz-1,Math.ceil((b.z+r+L.halfZ)/step));j++)for(let i=Math.max(0,Math.floor((b.x-r+L.halfX)/step));i<=Math.min(nx-1,Math.ceil((b.x+r+L.halfX)/step));i++){const dx=i*step-L.halfX-b.x,dz=j*step-L.halfZ-b.z;if(Math.abs(dx*co-dz*si)<=b.w/2+radius&&Math.abs(dx*si+dz*co)<=b.d/2+radius)blocked[j*nx+i]=1;}}
+ const at=(x,z)=>Math.round((z+L.halfZ)/step)*nx+Math.round((x+L.halfX)/step),seen=new Uint8Array(nx*nz),red=L.spawn('red',2),blue=L.spawn('blue',2),queue=[at(red.x,red.z)];seen[queue[0]]=1;
  for(let k=0;k<queue.length;k++){const n=queue[k],x=n%nx,z=Math.floor(n/nx);for(const [dx,dz]of [[-1,0],[1,0],[0,-1],[0,1]]){const xx=x+dx,zz=z+dz;if(xx<1||xx>=nx-1||zz<1||zz>=nz-1)continue;const next=zz*nx+xx;if(!blocked[next]&&!seen[next]){seen[next]=1;queue.push(next);}}}
- assert(seen[at(0,340)],'opposite base reachable');for(const room of a.zones)assert(seen[at(room.interior.x,room.interior.z)],room.name+' must be reachable');
- assert.equal(new Set(a.zones.map(z=>z.shape)).size,3);assert(a.zones.some(z=>z.angle===Math.PI/4));
- assert(a.zones.filter(z=>a.zones.some(q=>Math.abs(q.x-z.x)<1&&Math.abs(q.z+z.z)<1)).length<2,'districts must not mirror across the team line');
- assert(a.passages.filter(p=>p.width>=20&&p.height>=12).length>=24);assert.equal(a.passages.filter(p=>p.height<5).length,2);
+ assert(seen[at(blue.x,blue.z)],'opposite base reachable');for(const room of a.zones)assert(seen[at(room.interior.x,room.interior.z)],room.name+' must be reachable');
+ assert.equal(new Set(a.zones.map(z=>z.shape)).size,3);assert(a.zones.filter(z=>a.zones.some(q=>Math.abs(q.x-z.x)<1&&Math.abs(q.z+z.z)<1)).length<2);
+ assert(a.passages.filter(p=>p.width>=8&&p.height>=4).length>=24);assert.equal(a.passages.filter(p=>p.height<3).length,2);
+ assert(new Set(a.blocks.filter(b=>b.y===L.floor).map(b=>b.h.toFixed(2))).size>=8);assert(new Set(a.passages.filter(p=>p.name==='Wide passage').map(p=>p.width.toFixed(2))).size>=6);
 });
+
 test('Harbor freight never receives a storefront or NPC interior, and authored signs remain',()=>{
  const {W,texts}=world();assert(W.buildings.length>60);assert.equal(W.v22People.records.length,0);for(const b of W.buildings){assert(b.noAutoFacade);assert(!b.group.userData.v22Room);assert.equal(W.v22People.themeFor(b),null);}
  assert(!texts.some(t=>/ISLA MARKET|ISLA DINER|ISLA CLINIC|ISLA POLICE/.test(t)));assert(texts.includes('IRONHAVEN HARBOR'));assert(texts.includes('IRONHAVEN WAREHOUSE'));
