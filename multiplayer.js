@@ -106,7 +106,7 @@
   const ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+(W.laser?'/laser-ws?code='+encodeURIComponent(W.laser.code):'/ws?map='+encodeURIComponent(W.mapId))+(W.customMap?'&revision='+IslaCommunity.custom.info.revision:''));socket=ws;
   status(identity?'Reconnecting to the global room…':'Connecting to the global room…');
   connectTimeout=setTimeout(()=>{if(socket===ws&&!net.connected){status('The server is taking a while. Retrying…');ws.close();}},70000);
-  ws.onopen=()=>{if(socket!==ws)return;send({...identity?{type:'resume',v:IslaRules.protocol,name:identity.name,token:identity.token}:intent,...W.mapId==='playplace'?{playplaceRevision:9}:{},...W.mapId==='peaks'?{peaksRevision:5}:{},...W.mapId==='arena'?{arenaRevision:IslaLaser.revision}:{}});};
+  ws.onopen=()=>{if(socket!==ws)return;send({...identity?{type:'resume',v:IslaRules.protocol,name:identity.name,token:identity.token}:intent,...W.mapId==='playplace'?{playplaceRevision:9}:{},...W.mapId==='peaks'?{peaksRevision:5}:{}});};
   ws.onmessage=e=>{if(socket!==ws)return;let data;try{data=JSON.parse(e.data)}catch{return;}
    if(data.type?.startsWith('laser')){W.laser?.receive(data);return;}
    if(data.type==='welcome'){W.v24Receive?.(data.v24);
