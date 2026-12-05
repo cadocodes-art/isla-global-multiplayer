@@ -1,61 +1,47 @@
-ISLA V2.5 - ONLINE UPDATE
+ISLA V2.51 - UPDATE YOUR EXISTING V2.5 GAME
 
-Use ISLA-V2.5-Online-Update.zip to update the V2.42/F1-fix source currently
-in your ISLA GitHub repository. It includes all files changed for V2.5
-plus the correct ISLA stylesheet.
-
-1. Extract the ZIP on your computer.
-2. Open the extracted ISLA-V2.5-Online-Update folder.
-3. Open your existing ISLA GitHub repository. Go to its main file list,
+1. Extract ISLA-V2.51-Online-Update.zip on your computer.
+2. Open the extracted ISLA-V2.51-Online-Update folder.
+3. Open your existing ISLA repository in GitHub at its main file list,
    where package.json and prepare-cloudflare.cjs are visible.
 4. Choose Add file > Upload files. Drag ALL FILES INSIDE the extracted
    folder into GitHub. Upload the files, not the ZIP or the outer folder.
-5. Commit the upload to the same branch Cloudflare already builds.
-6. Let the existing Cloudflare deployment finish, then refresh ISLA.
-   The main menu should say V2.5. Ironhaven Harbor should appear in the
-   map selector; signed-in players can select The Arena for Laser Tag.
+5. Commit to the branch Cloudflare already builds.
+6. Wait for the existing deployment to finish. Refresh ISLA and check
+   the menu says V2.51. Both Laser Tag players should refresh and the
+   host should create a NEW room after updating.
 
 KEEP YOUR EXISTING CLOUDFLARE SETTINGS
-- Keep the same Worker, database, secrets, owner setting and build root.
-- Keep your existing wrangler.jsonc. It is intentionally not in this ZIP.
+- Keep the same Worker, database, secrets, OWNER_ACCOUNT_ID and build root.
+- Keep wrangler.jsonc. It is intentionally not included in these ZIPs.
 - Build command: npm run build
 - Deploy command: npx wrangler deploy
-- If a non-production preview command is required, use
-  npx wrangler versions upload (not npx wrangler preview).
-- The build preserves the Worker name and settings, and adds the new
-  LaserRoom storage binding/migration. You do not need to create it by hand.
-- Do not delete either a Worker or a database to install this update.
+- If a non-production preview command is required:
+  npx wrangler versions upload
+- No manual database change is needed for this update from V2.5.
+- Do not delete a Worker or a database to install this update.
 
-IF CLOUDFLARE REPORTS AN INCOMPLETE UPLOAD
-Its error names the missing or different file. Upload that file again
-from the update ZIP. If an older baseline file is missing or changed,
-use the matching file from ISLA-V2.5-Complete-Source.zip.
-That backup has the whole flat source; its 100+ files may need multiple
-GitHub upload batches. It also intentionally omits wrangler.jsonc.
-Keep the existing configuration while replacing the source files.
+This update ZIP contains only changes since the supplied V2.5 release.
+ISLA-V2.51-Complete-Source.zip is a full source backup if you need missing
+files or are on an older release. Its files may require more than one
+GitHub upload batch. Keep your existing wrangler.jsonc in either case.
+If the build names a missing or different file, upload that matching
+file from Complete-Source; the build checks the upload for completeness.
 
 OFFLINE / MOBILE HTML VIEWERS
-- Open ISLA-V2.5-Offline.html, or import that complete file into the viewer.
-- For copy/paste use the ENTIRE ISLA-V2.5-Offline-PASTE-SMALL-No-Music.txt.
-  Its contents are a complete HTML document despite the .txt extension.
-- Both contain their own engine and game modules. No CDN, accounts,
-  online Search, Global rooms or Laser Tag are required or included.
-- Music is omitted; local Map Maker, garage, solo play and split-screen
-  remain. Offline saves use the existing ISLA save keys.
-- A viewer can restrict storage or clear it when a preview closes.
-- The mobile-compatible loader is retained and its packed modules are
-  checksum-checked. A physical iPad/Safari test has not been performed
-  for this release; import the HTML first if pasted code is truncated.
+- Import the complete ISLA-V2.51-Offline.html into your viewer.
+- For copy/paste, use the ENTIRE
+  ISLA-V2.51-Offline-PASTE-SMALL-No-Music.txt.
+  Its contents are a complete HTML document, despite the .txt extension.
+- The engine and game code are embedded. No server or external engine
+  download is required. Existing offline save keys are retained.
+- No accounts, Search, Global rooms, Laser Tag or music are included.
+- Some viewers restrict storage or clear it when the preview closes.
+- The loader was checked for touch-device detection, restricted-storage
+  fallback and intact embedded modules. This is not a physical iPad test.
 
-OWNER CONTROLS
-Sign into your owner account, open Owner Dashboard, then Owner Controls.
-Search for an account and choose Manage garage. Select the balance/car/
-upgrade change and save. These controls are hidden from other accounts,
-and the server rejects their requests. Ask the recipient to refresh
-after a grant if their garage is already open.
-
-LASER TAG QUICK TEST
-With four signed-in accounts: choose The Arena, host, share the room
-code, choose cars/teams, then Start. Try tagging a glowing target, a
-blocked shot behind cover, the five-second protection period, leaving
-mid-round and the end scoreboard. A 30-device load test is still advised.
+QUICK ONLINE CHECK
+Use two signed-in accounts. Select The Arena, host/join the same code,
+choose teams and start. Try driving through the wide doorways, both
+raised routes, and firing at a car behind an angled wall. Check that
+Save map shows a bookmark in both its saved and unsaved states.

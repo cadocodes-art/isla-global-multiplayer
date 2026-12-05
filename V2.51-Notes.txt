@@ -1,0 +1,44 @@
+ISLA V2.51
+
+THE ARENA
+- An asymmetrical layout with 17 varied rooms, angled corridors, doglegs,
+  diagonal cover and wide drive-through openings. Both teams can reach
+  every room. Two deliberately small Micro shortcuts remain.
+- Clean dark walls with neon circuit designs and bright direction strips.
+- Red Base and Blue Base are the two teams' starting areas.
+- Lower indoor ceiling, revised preview, and clear approaches to both
+  upper routes. No generic shop labels or NPC storefront interiors.
+- Laser hits now respect rotated walls instead of an unrotated hitbox.
+- Minimum two players; maximum remains 30. Car abilities still work.
+- The duplicate Play Laser Tag button is removed. Use Host / Join.
+- Refresh after deploying and host a NEW room. New room versions keep
+  old and new Arena geometry from mixing. Already-earned pending rewards
+  are preserved if an old room is restored.
+
+IRONHAVEN HARBOR
+- Cargo containers no longer receive generic ISLA Market/shop labels.
+- Authored warehouse and Harbor signs remain.
+- Repositioned obstructed jumps; cleared run-ups and landing corridors.
+- Removed freight stacks intersecting the container rooftop road,
+  ascent, descent or freight skybridge.
+- Old building damage is not replayed against a differently sized layout.
+
+COMMUNITY
+- Save map uses a bookmark, outlined when unsaved and filled when saved.
+  Approval stars remain stars. Rapid taps cannot send duplicate toggles.
+
+OFFLINE
+- Includes the Harbor fixes and V2.51 label, preserving the standalone
+  mobile-viewer loader, local garage, Map Maker and split-screen play.
+- Arena/Laser Tag and other online features remain excluded.
+- No music in the offline files.
+
+CHECKS AND LIMITS
+- Automated tests exercise Arena and Harbor driving, route clearance,
+  wall/laser intersections, two-player and four-player server matches,
+  mobile aiming controls, rewards, bookmarks and version handling.
+- The update is applied to a copy of V2.5 and rebuilt, checking retained
+  Worker configuration, source integrity and the offline module loader.
+- The top-down layout was inspected. A live multiplayer session and a
+  physical iPad/Safari playtest have not been performed for this release.
+- This update does not claim to fix Henry's deferred rendering issue.

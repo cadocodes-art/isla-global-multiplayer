@@ -41,7 +41,7 @@
  straight('Freight skybridge',{x:-930,y:29,z:330},{x:-620,y:29,z:330},18,'#c7b16e',1.1);
  straight('Rooftop descent',{x:-620,y:29,z:330},{x:-620,y:8,z:530},20,'#9ba4a2',.8);
  // Stunt jumps are deliberately placed beside working roads, never in traffic.
- const planRamps=()=>{if(W.ramps.length)return W.ramps;for(const [x,z,yaw,d,rise]of [[-500,1030,Math.PI/2,42,9],[520,1030,-Math.PI/2,42,10],[-1080,900,0,35,7],[360,820,Math.PI,38,8],[1300,350,Math.PI,30,8],[-350,-430,Math.PI,35,8],[350,-430,Math.PI,35,8]]){const r={id:W.ramps.length+1,kind:'ramp',x,z,yaw,co:Math.cos(yaw),si:Math.sin(yaw),w:13,d,rise,baseY:floor,y:floor-.5,h:rise+2,openFrame:true,deckThickness:.6,supportAlong:[d*.65,d*.9],supportGround:true};W.ramps.push(r);}return W.ramps;};W.planRamps=planRamps;
+ const planRamps=()=>{if(W.ramps.length)return W.ramps;for(const [x,z,yaw,d,rise]of [[-500,1030,Math.PI/2,42,9],[520,1030,-Math.PI/2,42,10],[-1080,900,0,35,7],[360,820,Math.PI,38,8],[1260,510,Math.PI,30,8],[-300,-430,Math.PI,35,8],[400,-430,Math.PI,35,8]]){const r={id:W.ramps.length+1,kind:'ramp',x,z,yaw,co:Math.cos(yaw),si:Math.sin(yaw),w:13,d,rise,baseY:floor,y:floor-.5,h:rise+2,openFrame:true,deckThickness:.6,supportAlong:[d*.65,d*.9],supportGround:true};W.ramps.push(r);}return W.ramps;};W.planRamps=planRamps;
  function material(c,metal=0){return W.mat(c,.76,metal);}
  function collider(x,y,z,w,h,d,yaw=0){const b={kind:'harborStructure',x,y,z,w,h,d,yaw,preciseHeight:true};W.colliders.push(b);return b;}
  function structuralBox(scene,x,y,z,w,h,d,mat,yaw=0){const m=W.box(scene,x,y+h/2,z,w,h,d,mat);m.rotation.y=yaw;collider(x,y,z,w,h,d,yaw);return m;}
@@ -52,6 +52,14 @@
  for(const district of [{x:-1190,z:740,cols:6,rows:5},{x:90,z:230,cols:8,rows:6}])for(let row=0;row<district.rows;row++)for(let col=0;col<district.cols;col++){const x=district.x+col*56,z=district.z+row*45,w=42,d=19,h=8+(row*3+col)%4*8;if(H.buildingPlans.some(b=>Math.abs(b.x-x)<(b.w+w)/2+8&&Math.abs(b.z-z)<(b.d+d)/2+8)||Math.abs(x+800)<35||Math.abs(x)<35)continue;H.buildingPlans.push({x,z,y:8,w,d,h,name:'Export container stack',color:colors[(row+col*2)%colors.length]});}
  for(const s of H.ships)H.buildingPlans.push({x:s.x,z:s.z-100,y:13,w:60,d:45,h:28,name:s.name+' bridge',color:'#c6c9c2'});
  for(const [i,s]of H.ships.entries())for(let row=0;row<3;row++)H.buildingPlans.push({x:s.x+17,z:s.z+row*48-30,y:13,w:24,d:38,h:8+(i+row)%2*8,name:'Ship cargo',color:colors[(i+row)%colors.length]});
+ // Reserve the full ramp footprint, 65 m to approach and 100 m to land.
+ planRamps();
+ H.rampClearance=(b)=>W.ramps.some(r=>{const p=W.rampLocal(r,b.x,b.z),cross=Math.abs(r.co)*b.w/2+Math.abs(r.si)*b.d/2,along=Math.abs(r.si)*b.w/2+Math.abs(r.co)*b.d/2;return Math.abs(p.across)<r.w/2+8+cross&&p.along+along>-65&&p.along-along<r.d+100;});
+ // Keep elevated container routes clear as well: the ascent and descent used
+ // to intersect stacks that were taller than the deck itself.
+ H.routeClearance=b=>H.roads.some(r=>r.name.startsWith('Container ')||r.name==='Freight skybridge'||r.name==='Rooftop descent'?r.samples.some(p=>{const dx=b.x-p.x,dz=b.z-p.z,across=dx*p.right.x+dz*p.right.z,forward=-dx*p.right.z+dz*p.right.x,ex=Math.abs(p.right.x)*b.w/2+Math.abs(p.right.z)*b.d/2,ez=Math.abs(p.right.z)*b.w/2+Math.abs(p.right.x)*b.d/2;return Math.abs(across)<r.width/2+5+ex&&Math.abs(forward)<4+ez&&b.y+b.h>p.y-1&&b.y<p.y+6;}):false);
+ H.buildingPlans=H.buildingPlans.filter(b=>!H.rampClearance(b)&&!H.routeClearance(b));
+ for(const b of H.buildingPlans)b.noAutoFacade=true;
  W.makeBuildings=scene=>{W.buildings=[];W.colliders=[];for(const [id,p]of H.buildingPlans.entries()){const group=new T.Group();group.position.set(p.x,p.y,p.z);scene.add(group);const wall=material(p.color,.25),trim=material('#38484d',.4),b={...p,id,yaw:0,hp:100,maxHp:100,group,wall,collapsed:false,lastHit:-10,cracks:[],windows:[],pieces:[]};b.body=W.box(group,0,p.h/2,0,p.w,p.h,p.d,wall);b.body.userData.v237Wall=true;for(let y=0;y<p.h;y+=8){W.box(group,0,y+.22,p.d/2+.1,p.w,.4,.25,trim);for(let x=-p.w/2+2;x<p.w/2;x+=4)W.box(group,x,y+4,p.d/2+.18,.2,7.4,.18,trim);}W.box(group,0,p.h+.1,0,p.w+.2,.2,p.d+.2,trim);W.buildings.push(b);W.colliders.push(b);}};
  W.makeVegetation=scene=>{W.trees=[];W.grass=new T.Group();scene.add(W.grass);};
  function slab(scene,r){const corners=M.roadCorners(r,W.height),top=[],sides=[],quad=(v,a,b,c,d)=>{for(const p of [a,c,b,b,c,d])v.push(p.x,p.y,p.z);};for(let i=1;i<corners.length;i++){const [a,b]=corners[i-1],[c,d]=corners[i],down=p=>({...p,y:p.y-r.thickness}),aa=down(a),bb=down(b),cc=down(c),dd=down(d);quad(top,a,b,c,d);quad(sides,aa,a,cc,c);quad(sides,b,bb,d,dd);quad(sides,bb,aa,dd,cc);if(i===1)quad(sides,a,aa,b,bb);if(i===corners.length-1)quad(sides,cc,c,dd,d);}const g=new T.Group();for(const [v,c]of [[top,r.color],[sides,'#465761']]){const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(v,3));geo.computeVertexNormals();const m=new T.Mesh(geo,material(c,.25));m.castShadow=m.receiveShadow=true;g.add(m);}scene.add(g);return g;}
@@ -59,6 +67,7 @@
  W.makeRoadDetails=scene=>{
   const metal=material('#52616c',.65),rust=material('#7d4d39',.25),concrete=material('#9c9e96'),yellow=material('#d6b363'),white=material('#dddac9');
   for(const r of H.roads)slab(scene,r);
+  for(const b of W.buildings)if(/Warehouse|House|Works|Control|Hall/.test(b.name))label(b.group,b.name.toUpperCase(),0,Math.min(b.h-2,10),b.d/2+.3,Math.min(60,b.w-6));
   for(const r of W.roads){for(const side of [-1,1])W.makeRoadStrip(scene,r.samples,.15,white,side*(r.width/2-.65),.17);for(let i=1;i<r.samples.length-4;i+=8)W.makeRoadStrip(scene,r.samples.slice(i,i+4),.15,yellow,0,.18);}
   // Quay faces continue below water; bollards leave broad open boarding entrances.
   for(const x of piers){for(const sign of [-1,1]){W.box(scene,x+sign*90,-.5,-230,1,17,660,concrete);for(let z=-500;z<70;z+=65)if(Math.abs(z+190)>26)structuralBox(scene,x+sign*84,8,z,2.2,1.6,2.2,metal);}W.box(scene,x,-.5,-560,180,17,1,concrete);}

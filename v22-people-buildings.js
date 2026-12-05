@@ -8,7 +8,7 @@
  const mat=color=>{if(!colors.has(color))colors.set(color,new T.MeshStandardMaterial({color:new T.Color(color).convertSRGBToLinear(),roughness:.82}));return colors.get(color);};
  const box=(g,x,y,z,w,h,d,m)=>{const mesh=new T.Mesh(unit,m);mesh.position.set(x,y,z);mesh.scale.set(w,h,d);mesh.castShadow=mesh.receiveShadow=true;g.add(mesh);return mesh;};
  function signMaterial(type){if(signs.has(type))return signs.get(type);const theme=themes[type],canvas=document.createElement('canvas');canvas.width=512;canvas.height=96;const c=canvas.getContext('2d');c.fillStyle=theme.color;c.fillRect(0,0,512,96);c.fillStyle='#faf5df';c.textAlign='center';c.textBaseline='middle';c.font='bold 46px Arial';c.fillText(theme.sign,256,50,480);const tex=new T.CanvasTexture(canvas);tex.encoding=T.sRGBEncoding;const result=new T.MeshStandardMaterial({map:tex,roughness:.8});signs.set(type,result);return result;}
- function themeFor(b){const type=b.object?.type||b.group?.userData.v22Theme;if(themes[type])return type;if(W.customMap)return null;if(/diner|cafe|restaurant/i.test(b.name||''))return 'restaurant';return ['restaurant','shop','police','clinic'][b.id%4];}
+ function themeFor(b){if(b.noAutoFacade||W.mapId==='arena')return null;const type=b.object?.type||b.group?.userData.v22Theme;if(themes[type])return type;if(W.customMap)return null;if(/diner|cafe|restaurant/i.test(b.name||''))return 'restaurant';return ['restaurant','shop','police','clinic'][b.id%4];}
  const point=(b,x,z)=>({x:b.x+Math.cos(b.yaw)*x+Math.sin(b.yaw)*z,z:b.z-Math.sin(b.yaw)*x+Math.cos(b.yaw)*z});
  const local=(b,x,z)=>{const dx=x-b.x,dz=z-b.z;return {x:Math.cos(b.yaw)*dx-Math.sin(b.yaw)*dz,z:Math.sin(b.yaw)*dx+Math.cos(b.yaw)*dz};};
  function footprintDistance(b,x,z){const p=local(b,x,z);return Math.hypot(Math.max(0,Math.abs(p.x)-b.w/2),Math.max(0,Math.abs(p.z)-b.d/2));}
@@ -84,7 +84,7 @@
  }
 
  P.install=scene=>{if(P.scene===scene&&P.initialized)return;for(const mesh of P.batches){mesh.parent?.remove(mesh);mesh.dispose?.();}P.batches=[];P.scene=scene;P.initialized=true;P.records=[];P.active=[];P.activeCity=[];P.activePark=[];P.clock=P.refresh=0;P.previousCars=new Map();P.citySpread=W.mapId==='city'&&!W.customMap;P.density=P.citySpread?3:1;P.peoplePerBuilding=P.citySpread?1:2;P.maxPeople=72*P.density;
-  for(const b of W.buildings){if(!b.group||b.scenery||b.w<5||b.d<5||b.h<2.9||b.object&&(Math.abs(b.object.pitch||0)>.01||Math.abs(b.object.roll||0)>.01))continue;const outside=P.citySpread?null:person(b.id*2,b.id*.913),inside=person(b.id*2+1,b.id*.627,true),residents=outside?[outside,inside]:[inside];
+  for(const b of W.buildings){if(!b.group||b.noAutoFacade||W.mapId==='arena'||b.scenery||b.w<5||b.d<5||b.h<2.9||b.object&&(Math.abs(b.object.pitch||0)>.01||Math.abs(b.object.roll||0)>.01))continue;const outside=P.citySpread?null:person(b.id*2,b.id*.913),inside=person(b.id*2+1,b.id*.627,true),residents=outside?[outside,inside]:[inside];
    P.records.push({b,path:P.citySpread?null:undefined,room:null,facade:null,residents,outside,inside});
   }cityResidents();
   P.head=makeBatch(scene,sphere,'#ffffff',P.maxPeople,true);P.hair=makeBatch(scene,sphere,'#3d342d',P.maxPeople);P.shirt=makeBatch(scene,unit,'#ffffff',P.maxPeople*3,true);P.hands=makeBatch(scene,unit,'#ffffff',P.maxPeople*2,true);P.pants=makeBatch(scene,unit,'#344553',P.maxPeople*2);P.shoes=makeBatch(scene,unit,'#292f32',P.maxPeople*2);P.update(0,0);
