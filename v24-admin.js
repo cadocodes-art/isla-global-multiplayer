@@ -9,6 +9,30 @@ CREATE TABLE IF NOT EXISTS v24_map_backups(id TEXT PRIMARY KEY,map TEXT,document
  const now=Date.now();for(const key of ['started','last','purged'])h.db.exec('INSERT OR IGNORE INTO v24_admin_meta VALUES(?,?)',key,now);
 }
 export function audit(h,a,action,target,label){h.db.exec('INSERT INTO v24_audit VALUES(?,?,?,?,?,?)',crypto.randomUUID(),a.id,action,String(target||''),String(label||'').slice(0,200),Date.now());}
+// Called inside the deletion transaction, while the account and its maps/posts still exist.
+function deleteAccountContent(h,id){
+ const ownedMaps='SELECT id FROM maps WHERE owner=?',ownedPosts='SELECT id FROM profile_posts WHERE author=?',ownMessages='SELECT id FROM messages WHERE sender=? OR recipient=?';
+ h.db.exec(`DELETE FROM notifications WHERE account=? OR actor=? OR (kind IN ('map','milestone') AND target IN (${ownedMaps})) OR (kind='post' AND target IN (${ownedPosts})) OR (kind='message' AND target IN (${ownMessages}))`,id,id,id,id,id,id);
+ h.db.exec(`DELETE FROM post_likes WHERE account=? OR post IN (${ownedPosts})`,id,id);
+ h.db.exec(`DELETE FROM social_reports WHERE reporter=? OR author=? OR (kind='post' AND target IN (${ownedPosts})) OR (kind='message' AND target IN (${ownMessages}))`,id,id,id,id,id);
+ h.db.exec('DELETE FROM message_reads WHERE account=? OR pair IN (SELECT pair FROM messages WHERE sender=? OR recipient=?) OR pair IN (SELECT pair FROM friendships WHERE first=? OR second=?)',id,id,id,id,id);
+ h.db.exec('DELETE FROM messages WHERE sender=? OR recipient=?',id,id);
+ h.db.exec('DELETE FROM profile_posts WHERE author=?',id);
+ h.db.exec('DELETE FROM friendships WHERE first=? OR second=? OR requester=?',id,id,id);
+ h.db.exec('DELETE FROM blocks WHERE account=? OR target=?',id,id);
+ h.db.exec('DELETE FROM follows WHERE account=? OR creator=?',id,id);
+ for(const table of ['likes','comments','reports','v25_saved','v22_coins','v22_buildings','v22_events'])h.db.exec(`DELETE FROM ${table} WHERE account=? OR map IN (${ownedMaps})`,id,id);
+ h.db.exec(`DELETE FROM plays WHERE visitor=? OR map IN (${ownedMaps})`,id,id);
+ h.db.exec(`DELETE FROM reward_events WHERE run IN (SELECT id FROM rewards WHERE account=? OR map IN (${ownedMaps}))`,id,id);
+ h.db.exec(`DELETE FROM rewards WHERE account=? OR map IN (${ownedMaps})`,id,id);
+ h.db.exec(`DELETE FROM v24_map_backups WHERE map IN (${ownedMaps})`,id);
+ for(const table of ['sessions','recovery_keys','v25_online','v224_vault_claims'])h.db.exec('DELETE FROM '+table+' WHERE account=?',id);
+ h.db.exec('DELETE FROM codes WHERE email IN (SELECT email FROM accounts WHERE id=? AND email IS NOT NULL)',id);
+ h.db.exec('DELETE FROM v24_presence WHERE id=?','account:'+id);
+ h.db.exec('DELETE FROM maps WHERE owner=?',id);
+ h.db.exec('DELETE FROM accounts WHERE id=?',id);
+ // Device creation counts, guest-import markers, grants, operation IDs and audit history stay durable.
+}
 export function advanceActivity(h,now=Date.now()){
  let t=Math.max(Number(h.one("SELECT value FROM v24_admin_meta WHERE key='last'")?.value||now),now-KEEP);
  const leases=h.rows('SELECT seen FROM v24_presence WHERE seen+?>?',LEASE,t).map(r=>Number(r.seen)+LEASE);
@@ -53,7 +77,7 @@ export async function adminRoute(h,{path,method,url,body,a,admin,censor}){
  if(action==='account/delete'&&method==='POST'){
   const target=h.one('SELECT id,username FROM accounts WHERE id=?',id);if(!target)fail('Account not found.',404);if(id===a.id||id===h.env.OWNER_ACCOUNT_ID?.trim())fail('The current owner account cannot be deleted.',403);
   const maps=h.count('SELECT COUNT(*) n FROM maps WHERE owner=?',id);if(body.confirm!==target.username||body.mapCount!==maps)fail('The account or map count changed. Refresh and confirm again.',409);
-  h.ctx.storage.transactionSync(()=>{advanceActivity(h);for(const table of ['sessions','recovery_keys'])h.db.exec('DELETE FROM '+table+' WHERE account=?',id);h.db.exec('DELETE FROM maps WHERE owner=?',id);h.db.exec('DELETE FROM accounts WHERE id=?',id);h.db.exec('DELETE FROM v24_presence WHERE id=?','account:'+id);audit(h,a,'Deleted account',id,target.username+' · '+maps+' maps');});return {ok:true};
+  h.ctx.storage.transactionSync(()=>{advanceActivity(h);deleteAccountContent(h,id);audit(h,a,'Deleted account',id,target.username+' · '+maps+' maps');});return {ok:true};
  }
  if(action==='comment/delete'&&method==='POST'){const c=h.one('SELECT * FROM comments WHERE id=?',id);if(!c)fail('Comment not found.',404);h.db.exec('DELETE FROM comments WHERE id=?',id);audit(h,a,'Deleted comment',id,c.text);return {ok:true};}
  if(action==='map/visibility'&&method==='POST'){const m=h.one('SELECT * FROM maps WHERE id=? AND published IS NOT NULL AND deleted=0',id);if(!m)fail('Map not found.',404);if(typeof body.hidden!=='boolean')fail('Choose a visibility.');h.db.exec('UPDATE maps SET hidden=?,approved=CASE WHEN ?=1 THEN 0 ELSE approved END WHERE id=?',body.hidden?1:0,body.hidden?1:0,id);audit(h,a,body.hidden?'Hid map':'Restored map',id,m.name);return {ok:true};}

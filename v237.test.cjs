@@ -142,10 +142,10 @@ test('V2.37 actual StickCar climbing and roof departures retain the quarter rate
    lastFlight=W.aura.flight&&{...W.aura.flight};W.stepVehicle(1/120,{gas:1,brake:0,steer:0,handbrake:false,boost:false},i/120);climbed=climbed||!!c.wall;
    if(c.roof===roof&&!reachedRoof){reachedRoof=true;W.aura.chainCount=2;W.aura.remaining=5;}
    W.aura.update(c,1/120);
-   if(W.aura.flight&&!departed){departed=true;assert(W.aura.flight.stickRoof);assert(W.performAirTrick());}
+   if(W.aura.flight&&!departed){departed=true;assert(W.aura.flight.stickRoof);assert.equal(W.performAirTrick(),false);}
    if(lastFlight&&!W.aura.flight&&W.aura.notice?.label==='JUMP'){
-    assert(climbed&&reachedRoof&&departed);assert(lastFlight.trickBonus>=.03&&lastFlight.trickBonus<=.04);if(sideLanding)assert.equal(c.wall?.b,other,'landed on the other building side');else assert(c.grounded&&c.waterMode==='dry'&&!c.wall);
-    const full=Math.round((100+lastFlight.seconds*120+lastFlight.distance*4+lastFlight.height*10)*(1+lastFlight.trickBonus)*3),points=Math.round(full*.25);assert.equal(W.aura.notice.points,points);assert.equal(W.garage.balance-startingBalance,points);assert.equal(W.garage.earned-startingEarned,points);awarded=true;break;
+    assert(climbed&&reachedRoof&&departed);assert.equal(lastFlight.trickBonus||0,0);if(sideLanding)assert.equal(c.wall?.b,other,'landed on the other building side');else assert(c.grounded&&c.waterMode==='dry'&&!c.wall);
+    const full=Math.round((100+lastFlight.seconds*120+lastFlight.distance*4+lastFlight.height*10)*3),points=Math.round(full*.25);assert.equal(W.aura.notice.points,points);assert.equal(W.garage.balance-startingBalance,points);assert.equal(W.garage.earned-startingEarned,points);awarded=true;break;
    }
   }assert(awarded,'roof jump completed: level '+level+', side landing '+sideLanding);W.resetVehicle(true);assert.equal(W.aura.flight,null);assert.equal(W.aura.previous,null);
  }

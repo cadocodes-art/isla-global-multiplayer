@@ -1,0 +1,78 @@
+ISLA V2.5
+
+MAPS AND CARS
+- Ironhaven Harbor: container yards, ship decks and gangways, a tilted
+  abandoned ship, cranes, shipyard scaffolding, ramps, canals, rooftop
+  routes, small-car passages and two moving drawbridges.
+- The Arena: online-only Laser Tag, with cover, windows, ramps, upper
+  decks, fog and two team spawn rooms.
+- Second Chance: 600,000 Aura; level 1 nitro 284 km/h. Rewind your own
+  movement up to five seconds; activate it again to stop early.
+- Rebound: 700,000 Aura; level 1 nitro 298 km/h. Spring bumpers and a
+  chargeable stronger bounce.
+- Transfer: 725,000 Aura; level 1 nitro 291 km/h. Open the map, choose
+  and confirm a dry destination or suitable roof; 30-second cooldown.
+- Upgrade levels 2 and 3 for all three new cars. Ultra now costs 780,000.
+- Any car can land and drive on an intact flat building roof.
+- Level 3 Hover hops three times as high and can hop again after landing.
+- Manual air flips/spins and their extra bonus are removed. Normal
+  jumps, airtime, stunt chains and water skimming remain.
+
+LASER TAG
+- Sign in, select The Arena, then host or join with a code.
+- 4-30 players; red/blue teams; 1-30-minute matches. Host can assign or
+  randomize teams and remove players. Hide and Seek remains Coming in 2.6.
+- Choose an owned car and upgrade before the round. Car selection is
+  locked during the round. Normal car speeds and abilities still work.
+- Glowing targets on the car's sides, rear and gun. A tag disables that
+  player's gun and protects them from another tag for five seconds;
+  driving remains enabled. Walls and decks block shots.
+- No new players join an ongoing round. An interrupted player can
+  reconnect to their own reserved place. Host departure transfers host.
+- End-of-round scoreboard and capped, server-recorded Aura rewards.
+- Desktop: WASD drives; arrows aim; Space fires; H is handbrake;
+  Shift is nitro. Pause offers a drive/aim key swap. Normal abilities
+  retain their usual controls.
+- Mobile: driving joystick, aiming joystick, center-tap or Fire button,
+  nitro, handbrake and ability buttons.
+- Laser Tag is absent from both offline files.
+
+LIGHTING AND MAP MAKER
+- A smooth ten-minute day/night cycle on outdoor main maps. Pause can
+  freeze/resume it. Playplace and Arena keep their authored lighting.
+- Map creators can choose a fixed time or enable the day/night cycle.
+- Islayan Peaks retains its existing mountain, with subtle valley hills.
+- Play button on saved map slots; published-map Play goes straight in.
+- Offline split-screen remains available, including custom maps; each
+  player's new-car abilities keep their own state and cooldowns.
+
+ACCOUNTS AND COMMUNITY
+- Existing-account sign-in no longer gets stuck choosing a starter.
+- Creating a new account imports that browser's guest garage progress
+  once. Signing into an existing account keeps its own cloud progress.
+- Guest map drafts are imported on new-account creation where possible;
+  the existing Import device maps option remains available.
+- Up to three new accounts per browser/device identifier. This is a
+  best-effort limit: clearing browser data or using another browser can
+  reset the identifier; it is not a hardware identity check.
+- Global rooms now require an account. Solo play remains available.
+- Garage sorted by price; cleaner Top 100; Home in the community bar;
+  Potential excludes already-approved maps.
+- Bookmark shared maps using Save; find them in Search > Saved.
+- Green profile dot for recently active accounts.
+- Move the notification popup and bell. Alerts include new friend
+  requests, followers, and posts/maps from friends or followed creators.
+- Owner Dashboard > Owner Controls: select an account; give/remove
+  available Aura, lifetime Aura or Iscoins; unlock/remove cars; set
+  unlocked upgrade level. No additional owner passcode. The server still
+  checks owner permission, and records each change in Moderation history.
+  A recipient can refresh to see a changed garage immediately.
+- Account deletion now cleans up dependent content transactionally,
+  protecting the owner and unrelated accounts and retaining audit history.
+
+SCOPE
+- Collaborative editing and Henry's intermittent rendering bug remain
+  deferred, as agreed. This release does not claim to solve that bug.
+- The upload includes the correct ISLA stylesheet. It does not delete
+  files from GitHub, Workers or databases automatically.
+- Existing saves, accounts, garage data and owner settings are preserved.

@@ -1,0 +1,30 @@
+/* V2.5 original vehicle meshes and garage previews. */
+(()=>{'use strict';const W=Isla,T=THREE,make=W.makeCar,preview=W.carPreview,visual=W.updateCarSpecialVisual,ids=new Set(['secondchance','rebound','transfer']);
+ function mesh(g,geo,mat,x=0,y=0,z=0){const o=new T.Mesh(geo,mat);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;g.add(o);return o;}
+ const box=(g,x,y,z,w,h,d,m)=>W.box(g,x,y,z,w,h,d,m);
+ function beam(g,a,b,r,m){const from=new T.Vector3(...a),to=new T.Vector3(...b),delta=to.sub(from),o=mesh(g,new T.CylinderGeometry(r,r,delta.length(),8),m);o.position.copy(from).addScaledVector(delta,.5);o.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),delta.normalize());return o;}
+ function spring(g,x,z,m){const points=Array.from({length:49},(_,i)=>{const t=i/48;return new T.Vector3(x+Math.cos(t*Math.PI*12)*.15,.65+Math.sin(t*Math.PI*12)*.15,z+t*.65);});return mesh(g,new T.TubeGeometry(new T.CatmullRomCurve3(points),48,.04,5,false),m);}
+ W.makeCar=(model=W.getCarSpec?.(),detached=false)=>{if(!ids.has(model?.id))return make(model,detached);const c=make({...model,style:'hyper'},detached);c.model=model;
+  for(const child of c.body.children)if(child!==c.nitro.group&&child!==c.nitro.light)child.visible=false;
+  const g=new T.Group();g.name='v25-'+model.id;c.body.add(g);const steel=W.mat('#9baebb',.28,.8),dark=W.mat('#15212c',.5,.45),glass=W.mat('#18323e',.12,.6),accent=W.mat(model.id==='rebound'?'#fce871':model.id==='transfer'?'#b7a5ff':'#80efff',.3,.6),glow=new T.MeshStandardMaterial({color:model.id==='transfer'?'#d4bdff':'#a7f6ff',emissive:model.id==='transfer'?'#915aff':'#3cbce0',emissiveIntensity:1.3,roughness:.35});
+  box(g,0,.64,0,1.9,.44,4.25,c.paint);box(g,0,.92,-.1,1.55,.26,2.15,c.paint);box(g,0,1.14,-.1,1.42,.34,1.65,glass);box(g,0,1.34,-.13,1.48,.08,1.7,c.paint);box(g,0,.42,0,2.04,.12,4.36,dark);
+  for(const side of [-1,1]){box(g,side*.67,.83,2.15,.42,.09,.08,glow);box(g,side*.7,.78,-2.15,.36,.08,.07,c.tail);box(g,side*.99,.63,0,.06,.1,3.7,accent);}
+  c.v25={id:model.id,glow,group:g};
+  if(model.id==='secondchance'){
+   box(g,0,1.02,-1.6,1.6,.35,.55,dark);for(const side of [-1,1]){const ring=mesh(g,new T.TorusGeometry(.3,.07,7,24),steel,side*.85,1.1,-1.5);ring.rotation.y=Math.PI/2;mesh(g,new T.SphereGeometry(.16,10,8),glow,side*.92,1.1,-1.5);beam(g,[side*.86,.98,-1.45],[side*.86,.98,1.6],.05,glow);}
+   const dial=new T.Group();dial.position.set(0,1.45,-.1);g.add(dial);const disk=mesh(dial,new T.CylinderGeometry(.43,.43,.1,24),dark);mesh(dial,new T.TorusGeometry(.4,.035,6,24),accent).rotation.x=Math.PI/2;const hand=box(dial,0,.075,.12,.035,.035,.26,glow);c.v25.hand=hand;for(let i=0;i<12;i++){const a=i*Math.PI/6;box(dial,Math.sin(a)*.32,.07,Math.cos(a)*.32,.035,.025,.045,accent);}box(g,0,.98,-2.03,1.8,.06,.22,steel);
+  }else if(model.id==='rebound'){
+   box(g,0,.68,2.55,2.35,.45,.32,dark);box(g,0,.68,-2.55,2.35,.45,.32,dark);for(const side of [-1,1]){spring(g,side*.65,1.84,steel);spring(g,side*.65,-2.46,steel);box(g,side*1.16,.68,0,.22,.34,3.7,dark);for(const z of [-1.8,0,1.8])box(g,side*1.29,.68,z,.1,.24,.32,accent);}for(const z of [-2.73,2.73])for(const x of [-.8,-.4,0,.4,.8])box(g,x,.72,z,.16,.2,.025,accent);beam(g,[-.84,1.4,-.9],[.84,1.4,-.9],.06,steel);box(g,0,1.39,-.1,1,.08,1.3,dark);
+  }else{
+   const core=new T.Group();core.position.set(0,1.5,-1.25);g.add(core);mesh(core,new T.OctahedronGeometry(.38),glow);for(const side of [-1,1]){const ring=mesh(g,new T.TorusGeometry(.42,.05,6,28),accent,side*.89,.9,-1.12);ring.rotation.y=Math.PI/2;box(g,side*.79,.89,.9,.14,.13,1.7,glow);const fin=box(g,side*.92,1.13,-1.82,.08,.72,.7,c.paint);fin.rotation.z=side*-.2;}c.v25.core=core;box(g,0,.91,1.85,1.1,.07,.36,dark);
+  }
+  return c;
+ };
+ W.updateCarSpecialVisual=(c,state,dt,time)=>{visual?.(c,state,dt,time);const p=c.v25;if(!p)return;if(p.hand){p.hand.rotation.y=(state.v25Rewinding?-1:1)*time*2;p.glow.emissiveIntensity=state.v25Rewinding?2.7:1.1;}if(p.core)p.core.rotation.y=time*.9;if(p.id==='rebound')p.glow.emissiveIntensity=1.2+(state.v25BouncePulse||0)*2;};
+ W.carPreview=m=>{if(!ids.has(m?.id))return preview(m);const color=/^#[0-9a-f]{6}$/i.test(m.color||'')?m.color:'#78b4d0',level=m.upgradeLevel||1;let detail='';
+  if(m.id==='secondchance')detail='<circle cx="151" cy="39" r="19" fill="#132a35" stroke="#9aefff" stroke-width="4"/><path d="M151 25 V39 L162 45" fill="none" stroke="#d8fbff" stroke-width="3"/><path d="M54 60 H116 M199 60 H269" stroke="#79e7ff" stroke-width="5"/><circle cx="58" cy="61" r="13" fill="#1c3741" stroke="#badde1" stroke-width="4"/>';
+  if(m.id==='rebound')detail='<path d="M18 73 H42 L48 65 L54 81 L60 65 L66 81 H78 M245 73 H260 L265 65 L271 81 L277 65 L283 81 H299" fill="none" stroke="#b8c7d1" stroke-width="4"/><path d="M14 62 V88 M304 62 V88" stroke="#202d38" stroke-width="12"/><path d="M12 64 L18 70 M12 76 L18 82 M301 64 L307 70 M301 76 L307 82" stroke="#ffdf69" stroke-width="4"/><path d="M95 84 H232" stroke="#f4df75" stroke-width="5"/>';
+  if(m.id==='transfer')detail='<path d="M78 27 L92 11 L107 27 L92 43Z" fill="#cdb2ff" stroke="#eee5ff" stroke-width="2"/><ellipse cx="91" cy="52" rx="26" ry="12" fill="none" stroke="#b7a1ff" stroke-width="5"/><path d="M184 64 H276" stroke="#d2bfff" stroke-width="5"/><path d="M49 57 L42 28 L64 50" fill="'+color+'" stroke="#b9a6f1" stroke-width="3"/>';
+  return '<svg viewBox="0 0 320 110" role="img" aria-label="'+m.name+' level '+level+'"><ellipse cx="160" cy="101" rx="145" ry="6" fill="#000" opacity=".2"/><path d="M28 78 L46 60 L107 53 L136 32 H192 L231 57 L288 70 L302 88 H29Z" fill="'+color+'"/><path d="M115 54 L140 37 H188 L218 57Z" fill="#173442"/><path d="M29 87 H296" stroke="#152631" stroke-width="6"/>'+detail+'<g fill="#14212a" stroke="#819eac" stroke-width="3"><circle cx="77" cy="85" r="19"/><circle cx="250" cy="85" r="19"/></g><g fill="#b2d1dd"><circle cx="77" cy="85" r="9"/><circle cx="250" cy="85" r="9"/></g><rect x="8" y="8" width="42" height="17" rx="5" fill="#233d49"/><text x="29" y="20" text-anchor="middle" font-family="Arial" font-size="10" fill="#c9edf3">LV '+level+'</text></svg>';
+ };
+})();

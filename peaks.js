@@ -26,6 +26,7 @@
    const valley=49+65*Math.sin(clamp((radius-450)/1500,0,1)*Math.PI),blend=Math.exp(-((d/185)**2))*smooth(450,650,radius);
    raw=mix(raw,Math.min(raw,valley),blend);
   }
+  const townMask=smooth(370,850,radius),peakMask=1-smooth(110,280,mountain),rolling=7.5*Math.sin(x*.006+.4)*Math.cos(z*.0057-1)+4.5*Math.sin(x*.010+z*.006);raw+=rolling*townMask*peakMask;
   const p=W.peakPlateau,shelf=Math.hypot((x-p.x)/p.rx,(z-p.z)/p.rz);
   raw=mix(raw,p.height,1-smooth(.6,1,shelf));
   // Only the first five metres are sand; steep snowy slopes meet the water.

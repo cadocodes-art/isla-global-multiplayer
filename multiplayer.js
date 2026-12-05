@@ -79,14 +79,14 @@
    const score=document.createElement('strong');score.textContent=p?p.score.toLocaleString('en-US'):'—';const swatch=document.createElement('i');swatch.className='driver-paint';swatch.style.backgroundColor=IslaRules.validColor(p?.color)?p.color:'#9a3227';row.append(rank,swatch,name,score);list.append(row);
   }
  }
- function openRoom(){closeChat(false);open=true;$('garage').classList.add('hidden');if(ui.started())ui.pause(true);$('pause').classList.add('hidden');$('rooms').classList.remove('hidden');drawRoster();
+ function openRoom(){if(W.laser){W.laser.open();return;}if(!window.IslaCommunity?.account){window.IslaCommunity?.go({view:'auth'});return;}closeChat(false);open=true;$('garage').classList.add('hidden');if(ui.started())ui.pause(true);$('pause').classList.add('hidden');$('rooms').classList.remove('hidden');drawRoster();
   if(location.protocol==='file:')status('The global room needs the Cloudflare edition. This downloaded game still works solo.');
   else if(!net.active&&!connecting)status('Name your car to join everyone on this map.');
   $('rooms').scrollTop=0;document.querySelector('.room-panel').scrollTop=0;(net.active?$('roomClose'):$('driverName')).focus({preventScroll:true});
  }
  function closeRoom(){open=false;$('rooms').classList.add('hidden');if(ui.started())ui.pause(false);else $('startBtn').focus();}
- net.closePanel=()=>{if(chatOpen){closeChat();return true;}if(!open)return false;closeRoom();return true;};
- net.panelOpen=()=>open||chatOpen;
+ net.closePanel=()=>{if(W.laser?.opened){W.laser.close();return true;}if(chatOpen){closeChat();return true;}if(!open)return false;closeRoom();return true;};
+ net.panelOpen=()=>open||chatOpen||!!W.laser?.opened;
  function disposeRemote(remote){W.scene.remove(remote.mesh.root);const geometries=new Set(),materials=new Set(),textures=new Set();remote.mesh.root.traverse(o=>{if(o.geometry&&o.geometry!==W.unitBox&&!o.isSprite)geometries.add(o.geometry);if(o.material)for(const m of Array.isArray(o.material)?o.material:[o.material]){materials.add(m);if(m.map)textures.add(m.map);}});for(const g of geometries)g.dispose();for(const m of materials)m.dispose();for(const t of textures)t.dispose();}
  function clearRemotes(){for(const r of net.remotes.values())disposeRemote(r);net.remotes.clear();}
  function nameTag(name){const texture=W.textureCanvas(512,(c,s)=>{c.fillStyle='#10272be8';c.fillRect(0,160,s,110);c.strokeStyle='#b8edcb';c.lineWidth=4;c.strokeRect(2,162,s-4,106);c.fillStyle='#effff2';c.font='600 34px Arial';c.textAlign='center';c.fillText(name,256,228,480);});const sprite=new T.Sprite(new T.SpriteMaterial({map:texture,transparent:true,depthTest:false,depthWrite:false}));sprite.position.set(0,2.4,0);sprite.scale.set(2.6,2.6,1);return sprite;}
@@ -97,27 +97,28 @@
  function disconnectToSolo(message){closeChat(false);clearBubbles();chatReadyAt=chatPendingUntil=0;clearTimeout(retry);clearTimeout(connectTimeout);leaving=true;const old=socket;socket=null;old?.close();identity=null;saveIdentity();intent=null;connecting=false;net.active=net.connected=false;W.playSync?.clear();net.code='';net.id='';net.players=[];pendingAura=0;trafficTargets=null;clearRemotes();ui.restore();W.initTraffic();W.resetVehicle(true);drawRoster();status(message);}
  net.sendV24=send;
  net.sendPlayContact=()=>{if(net.connected)send({type:'playContact',state:pose()});};
- net.leave=()=>{send({type:'leave'});disconnectToSolo('You left the global room. Your aura, cars, and paint are still saved.');closeRoom();ui.toast('Back to solo driving.');};
+ net.leave=()=>{W.laser?.left();send({type:'leave'});disconnectToSolo('You left the global room. Your aura, cars, and paint are still saved.');closeRoom();ui.toast('Back to solo driving.');};
  function connect(){
   clearTimeout(retry);clearTimeout(connectTimeout);
   if(location.protocol==='file:'){status('Open your Cloudflare game link to join the global room.',true);return;}
   if(!['http:','https:'].includes(location.protocol))return;
   leaving=false;connecting=true;drawRoster();
-  const ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws?map='+encodeURIComponent(W.mapId)+(W.customMap?'&revision='+IslaCommunity.custom.info.revision:''));socket=ws;
+  const ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+(W.laser?'/laser-ws?code='+encodeURIComponent(W.laser.code):'/ws?map='+encodeURIComponent(W.mapId))+(W.customMap?'&revision='+IslaCommunity.custom.info.revision:''));socket=ws;
   status(identity?'Reconnecting to the global room…':'Connecting to the global room…');
   connectTimeout=setTimeout(()=>{if(socket===ws&&!net.connected){status('The server is taking a while. Retrying…');ws.close();}},70000);
   ws.onopen=()=>{if(socket!==ws)return;send({...identity?{type:'resume',v:IslaRules.protocol,name:identity.name,token:identity.token}:intent,...W.mapId==='playplace'?{playplaceRevision:9}:{},...W.mapId==='peaks'?{peaksRevision:5}:{}});};
   ws.onmessage=e=>{if(socket!==ws)return;let data;try{data=JSON.parse(e.data)}catch{return;}
+   if(data.type?.startsWith('laser')){W.laser?.receive(data);return;}
    if(data.type==='welcome'){W.v24Receive?.(data.v24);
     const expected=W.buildings.map(b=>[b.id,Math.round(b.x*100),Math.round(b.z*100)]);
     if((data.mapId&&data.mapId!==W.mapId)||JSON.stringify(expected)!==JSON.stringify(data.buildings)){disconnectToSolo('This game version differs from the server. Refresh before joining.');openRoom();status('This game version differs from the server. Refresh before joining.',true);return;}
-    clearTimeout(connectTimeout);attempt=0;connecting=false;net.active=net.connected=true;net.code=data.code;net.id=data.id;net.collisionSeq=data.collisionSeq||0;if(data.props)W.receiveThrownProps?.(data.props);if(data.rocket)W.acceptRocket?.(data.rocket);net.host=data.host;net.players=data.players;scoreSeq=data.scoreSeq;pendingAura=0;
+    clearTimeout(connectTimeout);attempt=0;connecting=false;net.active=net.connected=true;net.code=W.laser?.code||data.code;net.id=data.id;net.collisionSeq=data.collisionSeq||0;if(data.props)W.receiveThrownProps?.(data.props);if(data.rocket)W.acceptRocket?.(data.rocket);net.host=data.host;net.players=data.players;scoreSeq=data.scoreSeq;pendingAura=0;
     identity={code:data.code,token:data.token,name:intent?.name||identity?.name||$('driverName').value};saveIdentity();
-    ui.restore();ui.buildings(data.hp);for(const [id,dx,dz]of data.trees||[])W.fellTree?.(W.trees[id],dx,dz,true);applySpawn(data.state);if(data.playground)W.playSync?.receive(data.playground,true);drawRoster();ui.start();closeRoom();status('Connected to the global room.');ui.toast(data.resumed?'Back in the global room.':'GLOBAL ROOM · '+identity.name,5);
+    ui.restore();ui.buildings(data.hp);for(const [id,dx,dz]of data.trees||[])W.fellTree?.(W.trees[id],dx,dz,true);applySpawn(data.state);if(data.playground)W.playSync?.receive(data.playground,true);drawRoster();if(!W.laser){ui.start();closeRoom();}else W.laser.connected();status(W.laser?'Connected to the Laser Tag room.':'Connected to the global room.');ui.toast(W.laser?'LASER TAG · '+identity.name:data.resumed?'Back in the global room.':'GLOBAL ROOM · '+identity.name,5);
    }else if(data.type==='error'){
     const message=data.message;
     if(data.expired){disconnectToSolo(message);openRoom();status(message,true);}
-    else{connecting=false;drawRoster();status(message,true);if(!net.active){leaving=true;clearTimeout(connectTimeout);ws.close();}}
+    else{connecting=false;drawRoster();status(message,true);W.laser?.error(message);if(!net.active){leaving=true;clearTimeout(connectTimeout);ws.close();}}
    }else if(data.type==='roster'){
     net.players=data.players;net.host=data.host;drawRoster();
     const ids=new Set(data.players.map(p=>p.id));for(const [id,r] of net.remotes)if(!ids.has(id)){disposeRemote(r);net.remotes.delete(id);}
@@ -142,10 +143,10 @@
   ws.onerror=()=>{};
   ws.onclose=()=>{if(socket!==ws||leaving)return;clearTimeout(connectTimeout);net.connected=false;connecting=false;
    if(net.active){closeChat(false);ui.pause(true);status('Connection lost. Your spot is reserved for 90 seconds. Reconnecting…',true);drawRoster();retry=setTimeout(connect,Math.min(8000,1000*2**Math.min(attempt++,3)));}
-   else{drawRoster();status('Could not connect. Try again shortly. The server may be unavailable or its daily free limit may have been reached.',true);}
+   else{W.laser?.error('Could not join this room. It may be full, already playing, or unavailable.');drawRoster();status('Could not connect. Try again shortly. The server may be unavailable or its daily free limit may have been reached.',true);}
   };
  }
- function requestRoom(){const name=$('driverName').value,error=IslaRules.validateName(name);if(error){status(error,true);$('driverName').setAttribute('aria-invalid','true');$('driverName').focus();return;}
+ function requestRoom(){if(!window.IslaCommunity?.account){window.IslaCommunity?.go({view:'auth'});return;}const name=$('driverName').value,error=IslaRules.validateName(name);if(error){status(error,true);$('driverName').setAttribute('aria-invalid','true');$('driverName').focus();return;}
   $('driverName').removeAttribute('aria-invalid');safeWrite(local,'isla-car-name-v2',name);identity=null;intent={type:'join',v:IslaRules.protocol,name};connect();
  }
  net.hit=(b,speed)=>{if(!net.connected)return;send({type:'state',state:pose()});send({type:'hit',id:b.id,speed});};
@@ -179,16 +180,16 @@
   ui=hooks;sessionKey='isla-global-v16-'+W.mapId+(W.mapId==='playplace'?'-r6':'')+'-'+(window.IslaCommunity?.account?.id||'guest');
   $('chatBtn').onclick=net.toggleChat;$('chatClose').onclick=()=>closeChat();drawChat();
   const previousEarn=W.onAuraEarn;W.onAuraEarn=(points,best)=>{previousEarn?.(points,best);if(net.connected&&!W.auraDisabled)pendingAura+=points;};
-  $('driverName').value=window.IslaCommunity?.account?.username||safeRead(local,'isla-car-name-v2')||'';$('driverName').readOnly=!!window.IslaCommunity?.account;if(window.IslaCommunity?.account)$('nameRules').textContent='Playing as your signed-in account. Guests are labeled Guest.';
+  $('driverName').value=window.IslaCommunity?.account?.username||safeRead(local,'isla-car-name-v2')||'';$('driverName').readOnly=!!window.IslaCommunity?.account;if(window.IslaCommunity?.account)$('nameRules').textContent='Playing as your signed-in account.';
   $('roomBtn').onclick=$('friendsBtn').onclick=openRoom;$('roomClose').onclick=closeRoom;
   $('roomJoin').onclick=requestRoom;$('roomLeave').onclick=net.leave;
   $('roomCopy').onclick=async()=>{const url=new URL(location.href);url.pathname='/';url.search=W.customMap?'?map=custom&level='+encodeURIComponent(IslaCommunity.custom.info.id):W.mapId==='islands'?'':'?map='+W.mapId;url.hash='';try{await navigator.clipboard.writeText(url.href);status('Game link copied. Everyone joins the same global room.');}catch{status('Share the game address shown in your browser.');}};
   $('driverName').addEventListener('input',()=>{const error=IslaRules.validateName($('driverName').value);$('driverName').setAttribute('aria-invalid',error?'true':'false');status(error||'Name looks good. Ready to join.',!!error);});
   $('rooms').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target===$('driverName'))requestRoom();});
-  try{const saved=JSON.parse(safeRead(session,sessionKey));if(saved?.token&&!IslaRules.validateName(saved?.name)&&location.protocol!=='file:'&&!new URLSearchParams(location.search).has('menu')){identity=saved;connect();}}catch{}
+  try{const saved=JSON.parse(safeRead(session,sessionKey));if(!W.laser&&window.IslaCommunity?.account&&saved?.token&&!IslaRules.validateName(saved?.name)&&location.protocol!=='file:'&&!new URLSearchParams(location.search).has('menu')){identity=saved;connect();}}catch{}
   // A low-rate parked update retains a quiet tab without 20 updates per second.
   setInterval(()=>{if(net.connected&&performance.now()-lastSend>5000){lastSend=performance.now();send({type:'state',state:pose()});}},5000);
   window.addEventListener('pagehide',()=>{leaving=true;socket?.close();});
-  drawRoster();
+  drawRoster();if(W.laser)W.laser.init({ui,send,pose,applySpawn,disconnect:disconnectToSolo,connect:code=>{W.laser.code=code;identity=null;intent={type:'join',v:IslaRules.protocol,name:window.IslaCommunity.account.username};connect();}});
  };
 })();

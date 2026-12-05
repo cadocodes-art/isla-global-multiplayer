@@ -22,7 +22,7 @@ test('V2.36 has 100 fresh personal slots, eight or more sky bridge coins, water 
 });
 function tracker(){const W={driveHeight:()=>12},ctx=vm.createContext({Isla:W});vm.runInContext(fs.readFileSync(path.join(__dirname,'../public/aura.js'),'utf8'),ctx);return {W,a:W.createAuraTracker()};}
 function flight(a,trampoline,bonus=0){const c={x:0,z:0,y:12,vx:20,vz:0,grounded:true,waterMode:'dry',ramp:null};a.update(c,1/120);for(let i=1;i<=120;i++){Object.assign(c,{x:i/6,y:12+8*Math.sin(i/120*Math.PI),grounded:false,playBounceRewardPending:trampoline&&i===1});a.update(c,1/120);if(a.flight)a.flight.trickBonus=bonus;}c.grounded=true;c.y=12;a.update(c,1/120);return a.notice.points;}
-test('V2.36 trampoline flights earn one fifth of normal Aura including chain and air tricks, with normal jumps unchanged',()=>{
+test('V2.36 trampoline flights earn one fifth of normal Aura including chains, with normal jumps unchanged and obsolete trick bonuses ignored',()=>{
  for(const chain of [0,2,4])for(const bonus of [0,.04]){
   const {a}=tracker();a.chainCount=chain;a.remaining=5;const reduced=flight(a,true,bonus),{a:normal}=tracker();normal.chainCount=chain;normal.remaining=5;const full=flight(normal,false,bonus);assert(Math.abs(reduced-full*.2)<=.6);assert.equal(normal.multiplier,Math.min(5,chain+1));
   a.interrupt();assert.equal(flight(a,false,bonus),flight(tracker().a,false,bonus),'discount must not leak to the next jump');

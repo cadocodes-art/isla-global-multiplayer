@@ -10,7 +10,7 @@
  const defaults={cactus:'#657e48',restaurant:'#d9bf98',fence:'#9a7951',lamp:'#42505e',palm:'#426941',pine:'#426941',oak:'#426941',bush:'#527642',rock:'#8d8d83',ramp:'#d8923e',car:'#ba6846',spawn:'#c9fc8a',signSmall:'#23634e',signLarge:'#23634e',signOverpass:'#23634e'};
  const defaultColor=(type,surface='asphalt')=>defaults[type]||(types[type]?.group==='Roads'?(surface==='stone'?'#a4a395':'#555e64'):'#c5bfae');
  const clamp=(n,a,b)=>Math.min(b,Math.max(a,n)),finite=(n,a,b)=>typeof n==='number'&&Number.isFinite(n)&&n>=a&&n<=b;
- function fresh(template='grass',size=1024){return {format:1,template,size,timeOfDay:14,objects:[{id:'spawn',type:'spawn',x:0,z:0,y:0,rotation:0,scale:1}],terrain:[],paint:{}};}
+ function fresh(template='grass',size=1024){return {format:1,template,size,timeOfDay:14,dayCycle:false,objects:[{id:'spawn',type:'spawn',x:0,z:0,y:0,rotation:0,scale:1}],terrain:[],paint:{}};}
  function validate(input){
   if(!input||input.format!==1||!templates.includes(input.template)||!sizes.includes(input.size))throw Error('Choose a valid template and map size.');
   if(!Array.isArray(input.objects)||input.objects.length>1200||!Array.isArray(input.terrain)||input.terrain.length>200)throw Error('Map limit: 1,200 objects and 200 terrain edits.');
@@ -22,7 +22,7 @@
   const terrain=input.terrain.map(s=>{if(!s||!finite(s.x,-half,half)||!finite(s.z,-half,half)||!finite(s.radius,2,160)||!finite(s.height,-80,600))throw Error('Invalid terrain elevation.');return {x:Math.round(s.x),z:Math.round(s.z),radius:s.radius,height:s.height};});
   if(!input.paint||typeof input.paint!=='object'||Array.isArray(input.paint)||Object.keys(input.paint).length>12000)throw Error('Map limit: 12,000 painted squares.');
   const paint={};for(const [k,v]of Object.entries(input.paint)){if(!/^-?\d+,-?\d+$/.test(k)||!['grass','sand','snow'].includes(v))throw Error('Invalid ground paint.');const [x,z]=k.split(',').map(Number);if(Math.abs(x)>half||Math.abs(z)>half)throw Error('Ground paint is outside the map.');paint[k]=v;}
-  return {format:1,template:input.template,size:input.size,timeOfDay:input.timeOfDay??14,objects,terrain,paint};
+  return {format:1,template:input.template,size:input.size,timeOfDay:input.timeOfDay??14,dayCycle:input.dayCycle===true,objects,terrain,paint};
  }
  function field(map){const base=map.template==='ocean'?-18:4,cells=new Map();for(const s of map.terrain){for(let x=Math.floor((s.x-s.radius)/64);x<=Math.floor((s.x+s.radius)/64);x++)for(let z=Math.floor((s.z-s.radius)/64);z<=Math.floor((s.z+s.radius)/64);z++){const k=x+','+z;if(!cells.has(k))cells.set(k,[]);cells.get(k).push(s);}}
   return (x,z)=>{let h=base;for(const s of cells.get(Math.floor(x/64)+','+Math.floor(z/64))||[]){const t=Math.max(0,1-Math.hypot(x-s.x,z-s.z)/s.radius);h+=(s.height-h)*t*t*(3-2*t);}return clamp(h,-80,650);};}

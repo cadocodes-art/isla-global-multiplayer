@@ -1,4 +1,5 @@
 import '../public/social-rules.js';
+import {notifySocial,notifyFollowers,notificationEventTime} from './v25-community.js';
 const R=globalThis.IslaSocialRules;
 const fail=(text,status=400)=>{throw Object.assign(Error(text),{status});};
 const pair=(a,b)=>[a,b].sort().join(':');
@@ -64,11 +65,11 @@ export async function socialRoute(h,{path,method,url,body,a,need,admin,censor}){
   return {posts:posts.slice(0,10).map(postView),more:posts.length>10,relationship:relationship(h,a?.id,u.id)};
  }
  need();
- const notificationFilter=`n.account=? AND (n.kind='milestone' AND EXISTS(SELECT 1 FROM maps WHERE id=n.target AND deleted=0 AND hidden=0) OR n.kind='message' AND EXISTS(SELECT 1 FROM messages WHERE id=n.target AND removed=0) AND NOT EXISTS(SELECT 1 FROM blocks WHERE (account=n.account AND target=n.actor) OR (account=n.actor AND target=n.account)))`;
+ const notificationFilter=`n.account=? AND EXISTS(SELECT 1 FROM accounts WHERE id=n.actor) AND NOT EXISTS(SELECT 1 FROM blocks WHERE (account=n.account AND target=n.actor) OR (account=n.actor AND target=n.account)) AND ((n.kind IN ('milestone','map') AND EXISTS(SELECT 1 FROM maps WHERE id=n.target AND published IS NOT NULL AND deleted=0 AND hidden=0)) OR (n.kind='message' AND EXISTS(SELECT 1 FROM messages WHERE id=n.target AND removed=0)) OR (n.kind='post' AND EXISTS(SELECT 1 FROM profile_posts WHERE id=n.target AND removed=0)) OR (n.kind='follower' AND EXISTS(SELECT 1 FROM follows f WHERE f.account=n.actor AND f.creator=n.account AND (f.at=n.marker OR (n.marker=0 AND n.at>=f.at)))) OR (n.kind='friend' AND EXISTS(SELECT 1 FROM friendships f WHERE f.requester=n.actor AND f.status='pending' AND (f.first=n.account OR f.second=n.account) AND (f.at=n.marker OR (n.marker=0 AND n.at>=f.at)))))`;
  if(path==='social/notifications'&&method==='GET'){
   const after=integer(url.searchParams.get('after')),before=integer(url.searchParams.get('before')),updates=url.searchParams.has('after');
-  const rows=h.rows(`SELECT n.*,a.username,m.name AS map_name FROM notifications n LEFT JOIN accounts a ON a.id=n.actor LEFT JOIN maps m ON n.kind='milestone' AND m.id=n.target WHERE ${notificationFilter} AND n.seq${updates?'>':'<'}? ORDER BY n.seq ${updates?'ASC':'DESC'} LIMIT 41`,a.id,updates?after:before||Number.MAX_SAFE_INTEGER);
-  const items=rows.slice(0,40).map(n=>({seq:n.seq,kind:n.kind,target:n.kind==='message'?n.actor:n.target,username:n.username||'Driver',mapName:n.map_name||'Your map',milestone:n.marker,at:n.at,seen:!!n.seen}));
+  const rows=h.rows(`SELECT n.*,a.username,m.name AS map_name FROM notifications n LEFT JOIN accounts a ON a.id=n.actor LEFT JOIN maps m ON n.kind IN ('milestone','map') AND m.id=n.target WHERE ${notificationFilter} AND n.seq${updates?'>':'<'}? ORDER BY n.seq ${updates?'ASC':'DESC'} LIMIT 41`,a.id,updates?after:before||Number.MAX_SAFE_INTEGER);
+  const items=rows.slice(0,40).map(n=>({seq:n.seq,kind:n.kind,target:['message','post','follower','friend'].includes(n.kind)?n.actor:n.target,username:n.username||'Driver',mapName:n.map_name||'Your map',milestone:n.marker,at:n.at,seen:!!n.seen}));
   return {items,more:rows.length>40,cursor:updates?(items.at(-1)?.seq||after):(items[0]?.seq||0),unread:h.count(`SELECT COUNT(*) n FROM notifications n WHERE ${notificationFilter} AND n.seen=0`,a.id)};
  }
  if(path==='social/notifications/read'&&method==='POST'){
@@ -83,7 +84,7 @@ export async function socialRoute(h,{path,method,url,body,a,need,admin,censor}){
    if(f)return relationship(h,a.id,u.id);
    h.limit('friend-request:'+a.id,15,3600000);
    if(h.count("SELECT COUNT(*) n FROM friendships WHERE requester=? AND status='pending'",a.id)>=50)fail('Cancel an older request before sending another.');
-   const [first,second]=[a.id,u.id].sort();h.db.exec('INSERT INTO friendships VALUES(?,?,?,?,?,?)',key,first,second,a.id,'pending',now);
+   const [first,second]=[a.id,u.id].sort(),at=notificationEventTime(h,u.id,'friend',a.id,now);h.db.exec('INSERT INTO friendships VALUES(?,?,?,?,?,?)',key,first,second,a.id,'pending',at);notifySocial(h,u.id,'friend',a.id,a.id,at);
   }else if(body.action==='accept'){
    if(!f||f.status!=='pending'||f.requester===a.id)fail('Only the recipient can accept this request.',403);
    h.db.exec("UPDATE friendships SET status='accepted',at=? WHERE pair=?",now,key);
@@ -109,7 +110,7 @@ export async function socialRoute(h,{path,method,url,body,a,need,admin,censor}){
  }
  if(path==='social/post'&&method==='POST'){
   const text=content(body.text,150);h.limit('profile-post:'+a.id,1,20000);h.limit('profile-post-day:'+a.id,100,86400000);
-  const post=id();h.db.exec('INSERT INTO profile_posts(id,author,text,at) VALUES(?,?,?,?)',post,a.id,text,now);return {post:postView(h.one('SELECT * FROM profile_posts WHERE id=?',post))};
+  const post=id();h.db.exec('INSERT INTO profile_posts(id,author,text,at) VALUES(?,?,?,?)',post,a.id,text,now);notifyFollowers(h,a.id,'post',post);return {post:postView(h.one('SELECT * FROM profile_posts WHERE id=?',post))};
  }
  if(path==='social/post/delete'&&method==='POST'){
   const p=visiblePost(body.id);if(p.author!==a.id)fail('You can only delete your own posts.',403);h.db.exec('UPDATE profile_posts SET removed=1,text=? WHERE id=?','Post removed',p.id);h.db.exec('DELETE FROM post_likes WHERE post=?',p.id);return {ok:true};

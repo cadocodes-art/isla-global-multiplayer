@@ -33,12 +33,12 @@
    };
    let jumpToWater=false;
    if(air){
-    if(!this.flight&&(trampoline||previous&&previous.waterMode==='dry'&&previous.grounded)){this.flight={seconds:0,distance:0,height:0,trickBonus:0,stickRoof:!!previous?.stickRoof};}
+    if(!this.flight&&(trampoline||previous&&previous.waterMode==='dry'&&previous.grounded)){this.flight={seconds:0,distance:0,height:0,stickRoof:!!previous?.stickRoof};}
     if(this.flight){if(trampoline)this.flight.trampoline=true;this.flight.seconds+=dt;this.flight.distance+=distance;this.flight.height=Math.max(this.flight.height,c.y-Math.max(0,W.driveHeight(c.x,c.z)));}
    }else if(this.flight){
     const f=this.flight,landed=c.grounded&&c.waterMode==='dry'||c.waterMode==='skimming';
     if(landed&&f.seconds>=.45&&f.distance>=6&&f.height>=.7){
-     award('JUMP',(100+f.seconds*120+f.distance*4+f.height*10)*(1+(f.trickBonus||0))*(f.trampoline ? 0.2 : 1),f.seconds.toFixed(1)+'s airtime · '+Math.round(f.distance)+' m',f.stickRoof?.25:1);
+     award('JUMP',(100+f.seconds*120+f.distance*4+f.height*10)*(f.trampoline ? 0.2 : 1),f.seconds.toFixed(1)+'s airtime · '+Math.round(f.distance)+' m',f.stickRoof?.25:1);
      jumpToWater=c.waterMode==='skimming';
     }
     this.flight=null;
