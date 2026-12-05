@@ -1,6 +1,7 @@
 ISLA V2.51 - UPDATE YOUR EXISTING V2.5 GAME
 
-1. Extract ISLA-V2.51-Online-Update.zip on your computer.
+1. Extract ISLA-V2.51-Laser-Fixes.zip (or the matching updated
+   ISLA-V2.51-Online-Update.zip) on your computer.
 2. Open the extracted ISLA-V2.51-Online-Update folder.
 3. Open your existing ISLA repository in GitHub at its main file list,
    where package.json and prepare-cloudflare.cjs are visible.
@@ -43,5 +44,6 @@ OFFLINE / MOBILE HTML VIEWERS
 QUICK ONLINE CHECK
 Use two signed-in accounts. Select The Arena, host/join the same code,
 choose teams and start. Try driving through the wide doorways, both
-raised routes, and firing at a car behind an angled wall. Check that
+raised routes, firing while turning, and tagging a glowing rectangular
+pad. Check the timer and ROUND OVER at zero. Check that
 Save map shows a bookmark in both its saved and unsaved states.

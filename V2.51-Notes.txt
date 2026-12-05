@@ -1,5 +1,23 @@
 ISLA V2.51
 
+LATEST LASER TAG FIXES
+- Arena floor area reduced to 30% of the previous version (about 438 by
+  416 meters); ceiling height above the floor reduced from 36 to 16.2 m.
+  Cars keep their normal size. Wall heights and door widths/heights vary.
+- Tall walls are trimmed below the upper walkway so they cannot block it.
+- Neon artwork is on the walls' own faces, removing overlapping layers
+  that could flicker. Ramp tread markings follow the slope properly.
+- Gun aim stays relative to your car until you adjust the aim controls.
+- Thicker colored pulses, muzzle flash and recoil follow the live gun.
+  Your shot appears immediately; the server still decides actual hits.
+- Larger flat rectangular team-colored pads replace the round targets.
+  Visible pads and server hitboxes agree, including tilted vehicles.
+- Garage buttons and the G shortcut are unavailable in The Arena;
+  select your owned car and upgrade in the match lobby instead.
+- Prominent TIME LEFT display uses the server clock. At zero, ROUND OVER
+  appears immediately, followed by the winner and results screen.
+- New room revision: everyone must refresh and host a NEW match.
+
 THE ARENA
 - An asymmetrical layout with 17 varied rooms, angled corridors, doglegs,
   diagonal cover and wide drive-through openings. Both teams can reach

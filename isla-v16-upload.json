@@ -1,5 +1,5 @@
 {
-  "version": "2.5",
+  "version": "2.51",
   "files": [
     {
       "name": "three.min.js",
@@ -59,7 +59,7 @@
     {
       "name": "maps.js",
       "destination": "public/maps.js",
-      "sha256": "4e05c8a92947d88264ce48fbca3e4ff75e5a74726291ae5fc8761061fe1aa6e7"
+      "sha256": "72f6bfe6028b18fb29bc4cdd708fc3b2b1937344954f6d6220eda972c032c23f"
     },
     {
       "name": "peaks.js",
@@ -79,7 +79,7 @@
     {
       "name": "multiplayer.js",
       "destination": "public/multiplayer.js",
-      "sha256": "37343df51db3a5fed4eaa77b4d42184ca68785dccd2270ef5c246e9c523cb52e"
+      "sha256": "4e5ab3bcbeb3edc583b9cd6626663573dad941d22f126342a677dd5eca5b23b8"
     },
     {
       "name": "maker-core.js",
@@ -119,7 +119,7 @@
     {
       "name": "community-ui.js",
       "destination": "public/community-ui.js",
-      "sha256": "388cb3a9d645b64e91ab65355209e7af21271dacec014dd7477720fda4413b71"
+      "sha256": "0a99fbf09f302de73dd7349fc340cea09e1a7cd01b3e57f0ab426c207728d76f"
     },
     {
       "name": "social-rules.js",
@@ -214,7 +214,7 @@
     {
       "name": "game.js",
       "destination": "public/game.js",
-      "sha256": "b7dc893550fbbe51e78e67ab83335c69b3176ece1103a91646972863e3b45c56"
+      "sha256": "a8393d8bca0140ac877259e1f23bd4c87fad41a8ffc35cd8d40dd27480692a4c"
     },
     {
       "name": "style.css",
@@ -234,7 +234,7 @@
     {
       "name": "index.html",
       "destination": "public/index.html",
-      "sha256": "1789e19de01b2cb9b30ddf47b71a87b3482fd51429537f201469d10dd6a8e0c1"
+      "sha256": "073707eb0c21edb628914b0157a0515584f6d49782b31d6099e593f2b275ef2d"
     },
     {
       "name": "player-collisions.js",
@@ -249,7 +249,7 @@
     {
       "name": "worker.js",
       "destination": "src/worker.js",
-      "sha256": "a05ba865f17ceca45d1d0596c370dd398f17b19c3f0ff908b48904989689349e"
+      "sha256": "bdddeadb6cce7025c4879c69aba4c0948eb7b673ce76bef03e9cc6370370e755"
     },
     {
       "name": "playground.js",
@@ -274,7 +274,7 @@
     {
       "name": "build-offline.cjs",
       "destination": "scripts/build-offline.cjs",
-      "sha256": "c2f05c47d2b72164e850d16210abefd72483da04a49cfe738ebe3a5ddb969649"
+      "sha256": "e03f19ed067fbb6d3fbc0c001fbdfb8e3801ebd4fbb215c1a122caca553c780c"
     },
     {
       "name": "build-world.cjs",
@@ -474,22 +474,22 @@
     {
       "name": "package.json",
       "destination": "package.json",
-      "sha256": "98c8e498b351228e5f057a09194c24da990ee01363c988a76497d237c02bd11b"
+      "sha256": "7e95177c95e7ff702dd125cf7857aa1b60b61f67cb956d69e38508c8183702a6"
     },
     {
       "name": "package-lock.json",
       "destination": "package-lock.json",
-      "sha256": "9aeaad4776cd8a1b0eae61f2fb49f7d5e6c276140f4c692e928117a624229375"
+      "sha256": "f112da1d1eed91c7a5cae0d90390088cbb45920494cc67a6af11abb1a867c2cc"
     },
     {
       "name": "prepare-cloudflare.cjs",
       "destination": "prepare-cloudflare.cjs",
-      "sha256": "f02391f7db1aab86ea0b58430218d3786142a1080c4737e6e5438f8824a668b2"
+      "sha256": "d5a0c8de8026bc755590b6d451e30f8add278712d8538cb738f5759878441644"
     },
     {
       "name": "README.txt",
       "destination": "README.txt",
-      "sha256": "8c924ee3fafa8b2d3837ee5b6c6e463d2c9b5f12cf759300f8b1571018ac18f2"
+      "sha256": "40dc9011f9ac5e9c9ff5a207bf5e53296d5b66ab9bf0e842c8ef81c1788652a1"
     },
     {
       "name": "v22-shared.js",
@@ -519,7 +519,7 @@
     {
       "name": "v22-people-buildings.js",
       "destination": "public/v22-people-buildings.js",
-      "sha256": "ed93aa04c95359fe628605249cbfbd7262322f690dfb33e1a4ea8ff34fed587b"
+      "sha256": "d231bde0a33a1b16ee6e1aa22524017f133d9c7d07327757ed6865b126f39f91"
     },
     {
       "name": "v22.css",
@@ -534,7 +534,7 @@
     {
       "name": "refresh-manifest.cjs",
       "destination": "refresh-manifest.cjs",
-      "sha256": "f74abe05b2979057345fd65c823b7cc9b45e92f94924d2a3b0b1d35909dfbd0a"
+      "sha256": "fdabc56feb1bde0ef6da3c7036aa398fbcb5e0c7a7d9de63dc6059cd3304fdfc"
     },
     {
       "name": "dev.cjs",
@@ -789,7 +789,7 @@
     {
       "name": "v24-client.js",
       "destination": "public/v24-client.js",
-      "sha256": "e0bd89bcaf5cc98f2e4c65c62b9cdddb99a561a0d5d9172639a3eff87471da1e"
+      "sha256": "9ce3c9169a6856f5a6bf1d7d0d3e97cb3f5c7bb742ab576c7fc1f4c924203035"
     },
     {
       "name": "v24-server.js",
@@ -814,7 +814,7 @@
     {
       "name": "v24-offline-source.json",
       "destination": "offline/v24-source.json",
-      "sha256": "d073aa0447f04726426b181f62f424ed3c97164609c045ed5b756b74dc6bdf49"
+      "sha256": "ef72cd5bbce9176e72aaf85336ce1bef6330c6085634a1ed65353090a61d315a"
     },
     {
       "name": "V2.4-Notes.md",
@@ -909,7 +909,7 @@
     {
       "name": "ironhaven.js",
       "destination": "public/ironhaven.js",
-      "sha256": "34cb9c9810669b6a3435a2725c452c7fe8725424597bf6a5dc30c1383cbfee04"
+      "sha256": "f70dd17b779fdf9fc0434e2611bd53187f651e6699a9abe11c4d3c6f9ce6568e"
     },
     {
       "name": "v25-daylight.js",
@@ -924,22 +924,22 @@
     {
       "name": "laser-shared.js",
       "destination": "public/laser-shared.js",
-      "sha256": "1e639ab73811ba473eaf28540b6c9b1ec82da962207bccdf07fc5460ebe15e78"
+      "sha256": "9b2f96f08e253b149ef2db6ca152266503e3728c5273d1538e263e3b02f0fc48"
     },
     {
       "name": "arena.js",
       "destination": "public/arena.js",
-      "sha256": "0a7d4796ee841a1aa408b31a8e869ecf665994ad78fb33739bc3a927a5338e5a"
+      "sha256": "ead16be8b416592a8c8f4ad8b53259a255fd4ddf5d47781dc33f0d6cef1347e0"
     },
     {
       "name": "laser-client.js",
       "destination": "public/laser-client.js",
-      "sha256": "356f72de1e6f391d08fd3f018d4d78a0569e9515bd6da5e94a10c491525e5969"
+      "sha256": "f4d448c2f9dba1ade90829214148ef4e796e389aadea1fe766399fa0b0953da1"
     },
     {
       "name": "laser.css",
       "destination": "public/laser.css",
-      "sha256": "fae671bbdef89fd1de9e097ce8b318ac63ec39bcc63bfc0dc18534de51ecc598"
+      "sha256": "5ae5dd4795f62e696d6472778fe2cbfe27975499be529d11e7fde98ca9ba8038"
     },
     {
       "name": "v25-community.js",
@@ -949,7 +949,7 @@
     {
       "name": "laser-room.js",
       "destination": "src/laser-room.js",
-      "sha256": "8befb2aacd06b54c166f6766015669b71a399689464b0d082a8a3671d2993233"
+      "sha256": "f33109763d9cb4255d6898e36084e1e675166be9cef76aada6320235023284fa"
     },
     {
       "name": "v25-account-check.cjs",
@@ -969,27 +969,27 @@
     {
       "name": "arena-physics.test.cjs",
       "destination": "test/arena-physics.test.cjs",
-      "sha256": "1f4f5c013c3c0dade598336fc8d5f881838976fc35d2ad0570bd9f32c579bf1f"
+      "sha256": "58ff3ea391b42d6aec69d8996a4c1e2033d5e9ba6ed131a3ccef9804b0cbad6c"
     },
     {
       "name": "laser-client.test.cjs",
       "destination": "test/laser-client.test.cjs",
-      "sha256": "ccc01b31a44e3e86fcee972e5ce95001d66e9779d366124e54f76b91f3f6c7b0"
+      "sha256": "087e59899b5d5ff7c101312e64d92f1fc9149aba1e6816da4ac807b5fb1fcc8e"
     },
     {
       "name": "laser-integration.test.cjs",
       "destination": "test/laser-integration.test.cjs",
-      "sha256": "64d24c47027dadd64e07d78c354fb37af523bf8d89af6fbcbcdf3dd2619a67c4"
+      "sha256": "7235ae772452273afc8187f59ecd22ecd55a3aab24bb2885bcf38bd5087d7241"
     },
     {
       "name": "laser-network.test.cjs",
       "destination": "test/laser-network.test.cjs",
-      "sha256": "4ded7e2b60fd07400f7a41265d3bc770a59ef4b500283ea6c7cbf071667356f2"
+      "sha256": "b4f974e20f13dea3e762dd30188d5ac4ce3a881ec9aae22816629ceb7522bdf4"
     },
     {
       "name": "laser.test.cjs",
       "destination": "test/laser.test.cjs",
-      "sha256": "9facab67aeb2133b31878c7168d27699d259a17e201ce6ec56abeaf86ae8bc9e"
+      "sha256": "3f2cc6584beeb8d0a66c6ca5036f2bb19036f0cb3f66afc4edf30479ab9ad4e6"
     },
     {
       "name": "v25-account-delete.test.cjs",
@@ -1010,6 +1010,21 @@
       "name": "V2.5-Setup.txt",
       "destination": "V2.5-Setup.txt",
       "sha256": "8c924ee3fafa8b2d3837ee5b6c6e463d2c9b5f12cf759300f8b1571018ac18f2"
+    },
+    {
+      "name": "v251.test.cjs",
+      "destination": "test/v251.test.cjs",
+      "sha256": "46f48b4a7ef66827a63dcc3cae37fa4eb5c8f4fa96c09ccadb64dc235c630fec"
+    },
+    {
+      "name": "V2.51-Notes.txt",
+      "destination": "V2.51-Notes.txt",
+      "sha256": "87183d93b83d66c64afee08f2d9b1653a1e702892ef254ee52720290026f04e3"
+    },
+    {
+      "name": "V2.51-Setup.txt",
+      "destination": "V2.51-Setup.txt",
+      "sha256": "40dc9011f9ac5e9c9ff5a207bf5e53296d5b66ab9bf0e842c8ef81c1788652a1"
     }
   ]
 }
