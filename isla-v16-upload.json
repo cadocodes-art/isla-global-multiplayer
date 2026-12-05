@@ -29,7 +29,7 @@
     {
       "name": "physics.js",
       "destination": "public/physics.js",
-      "sha256": "5b8537b465314e60e5ae3ee27baa541af4a0ca4b6b9782cc24b05804e7103975"
+      "sha256": "0ae44d1eb084a18a76220d869b42552fc225954e97c93444c1e63c398049dcb8"
     },
     {
       "name": "aura.js",
@@ -214,7 +214,7 @@
     {
       "name": "game.js",
       "destination": "public/game.js",
-      "sha256": "a8393d8bca0140ac877259e1f23bd4c87fad41a8ffc35cd8d40dd27480692a4c"
+      "sha256": "269443424c7efa71aa406d8abf1503ac9aa6a1439ff9ec7d18ea67536ed54af8"
     },
     {
       "name": "style.css",
@@ -249,7 +249,7 @@
     {
       "name": "worker.js",
       "destination": "src/worker.js",
-      "sha256": "fcb7ca81b8383b0a9517baee2258ba8d5ebe43352fb66eee4726c828fa0c9780"
+      "sha256": "7fd3c121b98f75f50421084e32c81d4591f692531a08f2757ab5fc631c1dbd6b"
     },
     {
       "name": "playground.js",
@@ -489,7 +489,7 @@
     {
       "name": "README.txt",
       "destination": "README.txt",
-      "sha256": "9090522368c15212d5e5ce2688d38cf618048088199f93704881d142d5a60dd6"
+      "sha256": "092895073e93d23a274644050d8e47ea72d6fe14d8b9298238debf03c1f45f83"
     },
     {
       "name": "v22-shared.js",
@@ -924,17 +924,17 @@
     {
       "name": "laser-shared.js",
       "destination": "public/laser-shared.js",
-      "sha256": "9b2f96f08e253b149ef2db6ca152266503e3728c5273d1538e263e3b02f0fc48"
+      "sha256": "ac8459201e041dddf4cd9a8749f1b541d1739a0c1bb6de050609e4e41a500454"
     },
     {
       "name": "arena.js",
       "destination": "public/arena.js",
-      "sha256": "ead16be8b416592a8c8f4ad8b53259a255fd4ddf5d47781dc33f0d6cef1347e0"
+      "sha256": "0bab820f489941031b842261805c9ea4b462809713ca422bb1f62e5fb9c36455"
     },
     {
       "name": "laser-client.js",
       "destination": "public/laser-client.js",
-      "sha256": "f4d448c2f9dba1ade90829214148ef4e796e389aadea1fe766399fa0b0953da1"
+      "sha256": "09f6709a500e9f3ba6d1984f1164d0a6110291ae75738fd34ffd07faa964cae0"
     },
     {
       "name": "laser.css",
@@ -949,7 +949,7 @@
     {
       "name": "laser-room.js",
       "destination": "src/laser-room.js",
-      "sha256": "d73cf9075df2ef3f9ec8fa4c32e923cb1adbb6883755c418f42c1a5ff4532ab7"
+      "sha256": "e5042178e8eb021f89b05b019d05025425a65b65522d0a67f07eac1567c3e576"
     },
     {
       "name": "v25-account-check.cjs",
@@ -969,27 +969,27 @@
     {
       "name": "arena-physics.test.cjs",
       "destination": "test/arena-physics.test.cjs",
-      "sha256": "58ff3ea391b42d6aec69d8996a4c1e2033d5e9ba6ed131a3ccef9804b0cbad6c"
+      "sha256": "11b16f6dea6d9eb925cf1c356badd914e579b3efc6634078ddf76a99bb28b67d"
     },
     {
       "name": "laser-client.test.cjs",
       "destination": "test/laser-client.test.cjs",
-      "sha256": "087e59899b5d5ff7c101312e64d92f1fc9149aba1e6816da4ac807b5fb1fcc8e"
+      "sha256": "4d33bfe572b660e29c9f7f3ec0edcffee7c743e541fb20d5757ae53b2035b14d"
     },
     {
       "name": "laser-integration.test.cjs",
       "destination": "test/laser-integration.test.cjs",
-      "sha256": "7235ae772452273afc8187f59ecd22ecd55a3aab24bb2885bcf38bd5087d7241"
+      "sha256": "bc51207e912bcf40d807b5e33530b95d6dcb86974773d53f6c95ad501fe1c54f"
     },
     {
       "name": "laser-network.test.cjs",
       "destination": "test/laser-network.test.cjs",
-      "sha256": "b4f974e20f13dea3e762dd30188d5ac4ce3a881ec9aae22816629ceb7522bdf4"
+      "sha256": "9d7e83f0d41840a267ae2c34d795c0c89735f7f1a38acf03a53778ea72154039"
     },
     {
       "name": "laser.test.cjs",
       "destination": "test/laser.test.cjs",
-      "sha256": "3f2cc6584beeb8d0a66c6ca5036f2bb19036f0cb3f66afc4edf30479ab9ad4e6"
+      "sha256": "3e4768fc4bd900d376622d7e8633dc16aa55e505344791c61c70e7bb6f4826bd"
     },
     {
       "name": "v25-account-delete.test.cjs",
@@ -1024,12 +1024,17 @@
     {
       "name": "V2.52-Notes.txt",
       "destination": "V2.52-Notes.txt",
-      "sha256": "090d7cb006f03433203428acf0acfa1d9c2425c71f5253974dd92a2217e882c0"
+      "sha256": "374018f7041483e104abad209fa7f7bc24b0d0d28ca2b7adb5dfaeb15afda9a4"
     },
     {
       "name": "V2.52-Setup.txt",
       "destination": "V2.52-Setup.txt",
-      "sha256": "9090522368c15212d5e5ce2688d38cf618048088199f93704881d142d5a60dd6"
+      "sha256": "092895073e93d23a274644050d8e47ea72d6fe14d8b9298238debf03c1f45f83"
+    },
+    {
+      "name": "arena-fittings.test.cjs",
+      "destination": "test/arena-fittings.test.cjs",
+      "sha256": "2b86b9a581528923199ce0b474e3ba206dccbbf3bb5b556ab4fb39d8213f8e76"
     }
   ]
 }

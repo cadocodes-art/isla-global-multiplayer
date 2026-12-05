@@ -1,48 +1,19 @@
-ISLA V2.52 - UPDATE YOUR EXISTING V2.5 / V2.51 GAME
+ISLA V2.52 - ARENA REFINEMENT
 
-1. Extract ISLA-V2.52-Online-Update.zip on your computer.
-2. Open the extracted ISLA-V2.52-Online-Update folder.
-3. Open your existing ISLA repository in GitHub at its main file list,
-   where package.json and prepare-cloudflare.cjs are visible.
-4. Choose Add file > Upload files. Drag ALL FILES INSIDE the extracted
-   folder into GitHub. Upload the files, not the ZIP or the outer folder.
-5. Commit to the branch Cloudflare already builds.
-6. Wait for the existing deployment to finish. Refresh ISLA and check
-   the menu says V2.52. Both Laser Tag players should refresh and the
-   host should create a NEW room after updating.
+1. Extract ISLA-V2.52-Arena-Refinement.zip.
+2. Open its ISLA-V2.52-Arena-Refinement folder.
+3. Open cadocodes-art/isla-global-multiplayer on GitHub, at the main file
+   list where package.json and prepare-cloudflare.cjs are visible.
+4. Add file > Upload files. Upload EVERY FILE inside the extracted folder.
+   Include isla-v16-upload.json and README.txt from THIS ZIP.
+   Do not upload the ZIP or enclosing folder, or mix older update files.
+5. Commit to the branch Cloudflare builds. Wait for deployment to finish.
+6. Refresh the game on every device and create a NEW Laser Tag room.
 
-KEEP YOUR EXISTING CLOUDFLARE SETTINGS
-- Keep the same Worker, database, secrets, OWNER_ACCOUNT_ID and build root.
-- Keep wrangler.jsonc. It is intentionally not included in these ZIPs.
-- Build command: npm run build
-- Deploy command: npx wrangler deploy
-- If a non-production preview command is required:
-  npx wrangler versions upload
-- No manual database change is needed for this update from V2.5.
-- Do not delete a Worker or a database to install this update.
+Keep the existing Worker, wrangler.jsonc, databases, secrets and owner ID.
+Build command remains: npm run build
+Deploy command remains: npx wrangler deploy
+No manual database changes are needed. The menu remains V2.52.
 
-This update ZIP contains only changes since the supplied V2.5 release.
-ISLA-V2.52-Complete-Source.zip is a full source backup if you need missing
-files or are on an older release. Its files may require more than one
-GitHub upload batch. Keep your existing wrangler.jsonc in either case.
-If the build names a missing or different file, upload that matching
-file from Complete-Source; the build checks the upload for completeness.
-
-OFFLINE / MOBILE HTML VIEWERS
-- Import the complete ISLA-V2.52-Offline.html into your viewer.
-- For copy/paste, use the ENTIRE
-  ISLA-V2.52-Offline-PASTE-SMALL-No-Music.txt.
-  Its contents are a complete HTML document, despite the .txt extension.
-- The engine and game code are embedded. No server or external engine
-  download is required. Existing offline save keys are retained.
-- No accounts, Search, Global rooms, Laser Tag or music are included.
-- Some viewers restrict storage or clear it when the preview closes.
-- The loader was checked for touch-device detection, restricted-storage
-  fallback and intact embedded modules. This is not a physical iPad test.
-
-QUICK ONLINE CHECK
-Use two signed-in accounts. Select The Arena, host/join the same code,
-choose teams and start. Try driving through the wide doorways, both
-raised routes, firing while turning, and tagging a glowing rectangular
-pad. Check the timer and ROUND OVER at zero. Check that
-Save map shows a bookmark in both its saved and unsaved states.
+This package includes all changes since V2.5, including the earlier build
+repair. The offline files need no replacement for this Arena-only update.

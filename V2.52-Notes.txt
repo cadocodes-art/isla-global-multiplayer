@@ -1,68 +1,31 @@
-ISLA V2.52
+ISLA V2.52 - ARENA REFINEMENT
 
-UPLOAD REPAIR
-- Repairs the four older files found in the failed GitHub upload.
-- All files are paired with a freshly verified V2.52 manifest.
-- An incomplete upload now lists all mismatches at once.
-- Exact checksum checks still protect against mixing releases.
+- Arena floor dimensions remain unchanged. Every playable car and remote
+  player's car is twice its ordinary size in Laser Tag only.
+- Physics, server collision capsules, aiming and tag hitboxes use that size.
+- Four compact rectangular sensors are fitted to the actual bodywork of
+  all 25 cars at all three upgrade levels. They have dark housings,
+  luminous team-colored frames and recessed centers.
+- Sensors follow the car body on flat-ground lean and banked roads.
+  The smaller tagger has a support fitted to each car's roof/hood.
+- 64 varied blacklight illustrations replace the repeating circuit tile:
+  planets, lightning, radar, contours, reactors, crystals and comets,
+  with quiet wall panels between the busier artwork.
+- Dark wall caps and kick plates, colored doorway strips, exposed ceiling
+  beams, short UV fixtures and a matte rubber floor complete the room.
+- Ordinary doorways are wider/taller for doubled cars. Two Micro
+  shortcuts remain small. The compact room keeps its asymmetric layout.
+- Raised ramps and upper walkway remain driveable. Spawns are spaced
+  for larger vehicles. Chase-camera clearance stays inside the room.
+- New room revision: refresh and create a NEW Laser Tag room after deploy.
 
-LATEST LASER TAG FIXES
-- Arena floor area reduced to 30% of the previous version (about 438 by
-  416 meters); ceiling height above the floor reduced from 36 to 16.2 m.
-  Cars keep their normal size. Wall heights and door widths/heights vary.
-- Tall walls are trimmed below the upper walkway so they cannot block it.
-- Neon artwork is on the walls' own faces, removing overlapping layers
-  that could flicker. Ramp tread markings follow the slope properly.
-- Gun aim stays relative to your car until you adjust the aim controls.
-- Thicker colored pulses, muzzle flash and recoil follow the live gun.
-  Your shot appears immediately; the server still decides actual hits.
-- Larger flat rectangular team-colored pads replace the round targets.
-  Visible pads and server hitboxes agree, including tilted vehicles.
-- Garage buttons and the G shortcut are unavailable in The Arena;
-  select your owned car and upgrade in the match lobby instead.
-- Prominent TIME LEFT display uses the server clock. At zero, ROUND OVER
-  appears immediately, followed by the winner and results screen.
-- New room revision: everyone must refresh and host a NEW match.
+VALIDATION
+44 automated checks cover car fitting, rotated sensor hitboxes, touch
+controls, pulse animation, two/four-player server matches, gameplay
+rewards, routes, spawn clearance, upload integrity and Harbor regressions.
+The actual car meshes were used to check all 75 sensor/tagger fittings.
+A browser visual playtest could not be completed because preview access
+was blocked. This is not a physical iPad/Safari playtest.
 
-THE ARENA
-- An asymmetrical layout with 17 varied rooms, angled corridors, doglegs,
-  diagonal cover and wide drive-through openings. Both teams can reach
-  every room. Two deliberately small Micro shortcuts remain.
-- Clean dark walls with neon circuit designs and bright direction strips.
-- Red Base and Blue Base are the two teams' starting areas.
-- Lower indoor ceiling, revised preview, and clear approaches to both
-  upper routes. No generic shop labels or NPC storefront interiors.
-- Laser hits now respect rotated walls instead of an unrotated hitbox.
-- Minimum two players; maximum remains 30. Car abilities still work.
-- The duplicate Play Laser Tag button is removed. Use Host / Join.
-- Refresh after deploying and host a NEW room. New room versions keep
-  old and new Arena geometry from mixing. Already-earned pending rewards
-  are preserved if an old room is restored.
-
-IRONHAVEN HARBOR
-- Cargo containers no longer receive generic ISLA Market/shop labels.
-- Authored warehouse and Harbor signs remain.
-- Repositioned obstructed jumps; cleared run-ups and landing corridors.
-- Removed freight stacks intersecting the container rooftop road,
-  ascent, descent or freight skybridge.
-- Old building damage is not replayed against a differently sized layout.
-
-COMMUNITY
-- Save map uses a bookmark, outlined when unsaved and filled when saved.
-  Approval stars remain stars. Rapid taps cannot send duplicate toggles.
-
-OFFLINE
-- Includes the Harbor fixes and V2.52 label, preserving the standalone
-  mobile-viewer loader, local garage, Map Maker and split-screen play.
-- Arena/Laser Tag and other online features remain excluded.
-- No music in the offline files.
-
-CHECKS AND LIMITS
-- Automated tests exercise Arena and Harbor driving, route clearance,
-  wall/laser intersections, two-player and four-player server matches,
-  mobile aiming controls, rewards, bookmarks and version handling.
-- The update is applied to a copy of V2.5 and rebuilt, checking retained
-  Worker configuration, source integrity and the offline module loader.
-- The top-down layout was inspected. A live multiplayer session and a
-  physical iPad/Safari playtest have not been performed for this release.
-- This update does not claim to fix Henry's deferred rendering issue.
+All previous V2.52 fixes are included. Other maps keep ordinary car sizes.
+Arena remains online-only; the existing offline HTML is unchanged.

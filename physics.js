@@ -22,7 +22,7 @@
  W.circleOBB=(x,z,r,b)=>{let co=Math.cos(b.yaw),si=Math.sin(b.yaw),dx=x-b.x,dz=z-b.z,lx=dx*co-dz*si,lz=dx*si+dz*co,hx=b.w*.5+.12,hz=b.d*.5+.12,qx=clamp(lx,-hx,hx),qz=clamp(lz,-hz,hz),ex=lx-qx,ez=lz-qz,dist=Math.hypot(ex,ez);if(dist>=r)return null;let nx,nz,depth;if(dist>.0001){nx=ex/dist;nz=ez/dist;depth=r-dist;}else{let px=hx-Math.abs(lx),pz=hz-Math.abs(lz);if(px<pz){nx=lx>=0?1:-1;nz=0;depth=r+px}else{nx=0;nz=lz>=0?1:-1;depth=r+pz}}return {nx:nx*co+nz*si,nz:-nx*si+nz*co,depth};};
  // Broad phase: nearby objects only. Both axles collide, rather than just the car's centre.
  const bins=new Map(),cs=45;
- W.buildCollisionIndex=()=>{bins.clear();for(let b of W.colliders){let radius=(b.r||Math.hypot(b.w,b.d)*.5)+4;for(let x=Math.floor((b.x-radius)/cs);x<=Math.floor((b.x+radius)/cs);x++)for(let z=Math.floor((b.z-radius)/cs);z<=Math.floor((b.z+radius)/cs);z++){let key=x+','+z;if(!bins.has(key))bins.set(key,[]);bins.get(key).push(b)}}};
+ W.buildCollisionIndex=()=>{bins.clear();for(let b of W.colliders){let radius=(b.r||Math.hypot(b.w,b.d)*.5)+(W.mapId==='arena'?9:4);for(let x=Math.floor((b.x-radius)/cs);x<=Math.floor((b.x+radius)/cs);x++)for(let z=Math.floor((b.z-radius)/cs);z<=Math.floor((b.z+radius)/cs);z++){let key=x+','+z;if(!bins.has(key))bins.set(key,[]);bins.get(key).push(b)}}};
  W.roofCandidates=(x,z)=>bins.get(Math.floor(x/cs)+','+Math.floor(z/cs))||[];
  // Search the whole playable terrain, so the nearest coast can belong to
  // either island or either side of a bay. Refine the closest safe patch to 0.5 m.
