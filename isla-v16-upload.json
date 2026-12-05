@@ -1,5 +1,5 @@
 {
-  "version": "2.51",
+  "version": "2.52",
   "files": [
     {
       "name": "three.min.js",
@@ -119,7 +119,7 @@
     {
       "name": "community-ui.js",
       "destination": "public/community-ui.js",
-      "sha256": "0a99fbf09f302de73dd7349fc340cea09e1a7cd01b3e57f0ab426c207728d76f"
+      "sha256": "93d0a089a5aa85a8914258e07f4e7c26ce49ee142b3350b9d8653030ad9b265e"
     },
     {
       "name": "social-rules.js",
@@ -234,7 +234,7 @@
     {
       "name": "index.html",
       "destination": "public/index.html",
-      "sha256": "073707eb0c21edb628914b0157a0515584f6d49782b31d6099e593f2b275ef2d"
+      "sha256": "03770012f372ce276b7453315794ddf3a2c41f6b261521a6aa845d0b94c07118"
     },
     {
       "name": "player-collisions.js",
@@ -249,7 +249,7 @@
     {
       "name": "worker.js",
       "destination": "src/worker.js",
-      "sha256": "bdddeadb6cce7025c4879c69aba4c0948eb7b673ce76bef03e9cc6370370e755"
+      "sha256": "fcb7ca81b8383b0a9517baee2258ba8d5ebe43352fb66eee4726c828fa0c9780"
     },
     {
       "name": "playground.js",
@@ -274,7 +274,7 @@
     {
       "name": "build-offline.cjs",
       "destination": "scripts/build-offline.cjs",
-      "sha256": "e03f19ed067fbb6d3fbc0c001fbdfb8e3801ebd4fbb215c1a122caca553c780c"
+      "sha256": "681853d9dd77e0cd1361ddf93e95ff071ca2f2340e940d5aa45b6d596f0ec97a"
     },
     {
       "name": "build-world.cjs",
@@ -474,22 +474,22 @@
     {
       "name": "package.json",
       "destination": "package.json",
-      "sha256": "7e95177c95e7ff702dd125cf7857aa1b60b61f67cb956d69e38508c8183702a6"
+      "sha256": "7562fc78d61ce39476bda0495f43baa2ef836f7eb36ef7e09bb7a2d23de8c054"
     },
     {
       "name": "package-lock.json",
       "destination": "package-lock.json",
-      "sha256": "f112da1d1eed91c7a5cae0d90390088cbb45920494cc67a6af11abb1a867c2cc"
+      "sha256": "65cabfa82650f5dcc7f7aa4bae5cb88cc75abad92a375f815d5a6909e14572ed"
     },
     {
       "name": "prepare-cloudflare.cjs",
       "destination": "prepare-cloudflare.cjs",
-      "sha256": "d5a0c8de8026bc755590b6d451e30f8add278712d8538cb738f5759878441644"
+      "sha256": "bf7bb1381b42d264c0586c8f8590b85d795d4c8cbc19fcc24450130ec89e5dfc"
     },
     {
       "name": "README.txt",
       "destination": "README.txt",
-      "sha256": "40dc9011f9ac5e9c9ff5a207bf5e53296d5b66ab9bf0e842c8ef81c1788652a1"
+      "sha256": "9090522368c15212d5e5ce2688d38cf618048088199f93704881d142d5a60dd6"
     },
     {
       "name": "v22-shared.js",
@@ -534,7 +534,7 @@
     {
       "name": "refresh-manifest.cjs",
       "destination": "refresh-manifest.cjs",
-      "sha256": "fdabc56feb1bde0ef6da3c7036aa398fbcb5e0c7a7d9de63dc6059cd3304fdfc"
+      "sha256": "133ff0765e4b506d1d6430ae650476566b9042b422275398e34151f69067ab27"
     },
     {
       "name": "dev.cjs",
@@ -789,7 +789,7 @@
     {
       "name": "v24-client.js",
       "destination": "public/v24-client.js",
-      "sha256": "9ce3c9169a6856f5a6bf1d7d0d3e97cb3f5c7bb742ab576c7fc1f4c924203035"
+      "sha256": "e6e5ce1cf0633d4a8837c6ede2e69e1e01cb68894c85d9fb0256cc30531c068f"
     },
     {
       "name": "v24-server.js",
@@ -814,7 +814,7 @@
     {
       "name": "v24-offline-source.json",
       "destination": "offline/v24-source.json",
-      "sha256": "ef72cd5bbce9176e72aaf85336ce1bef6330c6085634a1ed65353090a61d315a"
+      "sha256": "c43ba62df60c94b7bf65381e85ff3a07bc020f16d6e023ff885902c8e2d7c9f9"
     },
     {
       "name": "V2.4-Notes.md",
@@ -949,7 +949,7 @@
     {
       "name": "laser-room.js",
       "destination": "src/laser-room.js",
-      "sha256": "f33109763d9cb4255d6898e36084e1e675166be9cef76aada6320235023284fa"
+      "sha256": "d73cf9075df2ef3f9ec8fa4c32e923cb1adbb6883755c418f42c1a5ff4532ab7"
     },
     {
       "name": "v25-account-check.cjs",
@@ -1017,14 +1017,19 @@
       "sha256": "46f48b4a7ef66827a63dcc3cae37fa4eb5c8f4fa96c09ccadb64dc235c630fec"
     },
     {
-      "name": "V2.51-Notes.txt",
-      "destination": "V2.51-Notes.txt",
-      "sha256": "87183d93b83d66c64afee08f2d9b1653a1e702892ef254ee52720290026f04e3"
+      "name": "upload-check.test.cjs",
+      "destination": "test/upload-check.test.cjs",
+      "sha256": "a3d1121957c2a5ea704728fe7c019d9137d09f68928aefc67152b5af68b926d7"
     },
     {
-      "name": "V2.51-Setup.txt",
-      "destination": "V2.51-Setup.txt",
-      "sha256": "40dc9011f9ac5e9c9ff5a207bf5e53296d5b66ab9bf0e842c8ef81c1788652a1"
+      "name": "V2.52-Notes.txt",
+      "destination": "V2.52-Notes.txt",
+      "sha256": "090d7cb006f03433203428acf0acfa1d9c2425c71f5253974dd92a2217e882c0"
+    },
+    {
+      "name": "V2.52-Setup.txt",
+      "destination": "V2.52-Setup.txt",
+      "sha256": "9090522368c15212d5e5ce2688d38cf618048088199f93704881d142d5a60dd6"
     }
   ]
 }

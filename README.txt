@@ -1,15 +1,14 @@
-ISLA V2.51 - UPDATE YOUR EXISTING V2.5 GAME
+ISLA V2.52 - UPDATE YOUR EXISTING V2.5 / V2.51 GAME
 
-1. Extract ISLA-V2.51-Laser-Fixes.zip (or the matching updated
-   ISLA-V2.51-Online-Update.zip) on your computer.
-2. Open the extracted ISLA-V2.51-Online-Update folder.
+1. Extract ISLA-V2.52-Online-Update.zip on your computer.
+2. Open the extracted ISLA-V2.52-Online-Update folder.
 3. Open your existing ISLA repository in GitHub at its main file list,
    where package.json and prepare-cloudflare.cjs are visible.
 4. Choose Add file > Upload files. Drag ALL FILES INSIDE the extracted
    folder into GitHub. Upload the files, not the ZIP or the outer folder.
 5. Commit to the branch Cloudflare already builds.
 6. Wait for the existing deployment to finish. Refresh ISLA and check
-   the menu says V2.51. Both Laser Tag players should refresh and the
+   the menu says V2.52. Both Laser Tag players should refresh and the
    host should create a NEW room after updating.
 
 KEEP YOUR EXISTING CLOUDFLARE SETTINGS
@@ -23,16 +22,16 @@ KEEP YOUR EXISTING CLOUDFLARE SETTINGS
 - Do not delete a Worker or a database to install this update.
 
 This update ZIP contains only changes since the supplied V2.5 release.
-ISLA-V2.51-Complete-Source.zip is a full source backup if you need missing
+ISLA-V2.52-Complete-Source.zip is a full source backup if you need missing
 files or are on an older release. Its files may require more than one
 GitHub upload batch. Keep your existing wrangler.jsonc in either case.
 If the build names a missing or different file, upload that matching
 file from Complete-Source; the build checks the upload for completeness.
 
 OFFLINE / MOBILE HTML VIEWERS
-- Import the complete ISLA-V2.51-Offline.html into your viewer.
+- Import the complete ISLA-V2.52-Offline.html into your viewer.
 - For copy/paste, use the ENTIRE
-  ISLA-V2.51-Offline-PASTE-SMALL-No-Music.txt.
+  ISLA-V2.52-Offline-PASTE-SMALL-No-Music.txt.
   Its contents are a complete HTML document, despite the .txt extension.
 - The engine and game code are embedded. No server or external engine
   download is required. Existing offline save keys are retained.
