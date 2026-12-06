@@ -24,7 +24,7 @@ test('friend polling waits thirty seconds and ignores a reply for a logged-out a
 });
 test('labels stay within mobile and expanded maps and prefer above the marker',()=>{
  const f=fixture(),bounds={x:0,z:0,size:100},measure=(s,font)=>s.length*font*.55;
- for(const size of [76,100,140,210,256,620]){const markers=Array.from({length:32},(_,i)=>({id:String(i),x:i<20?50:i*7,z:i<20?50:i*9,name:'Twenty_Chars_12345678',friend:i%3===0,guest:i%3===1}));for(const m of f.P.layout(markers,bounds,size,measure)){assert(m.labelX-m.width/2>=1.99);assert(m.labelX+m.width/2<=size-1.99);assert(m.labelY>=m.font+1);assert(Number.isFinite(m.px+m.py));if(size<=300){assert(m.font<=4);assert(m.radius<=1.3);}}}
+ for(const size of [76,100,140,210,256,620]){const markers=Array.from({length:32},(_,i)=>({id:String(i),x:i<20?50:i*7,z:i<20?50:i*9,name:'Twenty_Chars_12345678',friend:i%3===0,guest:i%3===1}));for(const m of f.P.layout(markers,bounds,size,measure)){assert(m.labelX-m.width/2>=1.99);assert(m.labelX+m.width/2<=size-1.99);assert(m.labelY>=m.font+1);assert(Number.isFinite(m.px+m.py));assert.equal(m.font,(size>300?6:3.5)*1.75);assert.equal(m.radius,(size>300?1.8:1.25)*1.75);}}
  const m=f.P.layout([{id:'one',x:50,z:50,name:'Friend',friend:true}],bounds,210,measure)[0];assert(m.labelY<m.py);assert.equal(m.badge,'FRIEND');
 });
 test('canvas draws readable names, guest/friend badges, and contrasting dark/white outlines',async()=>{

@@ -1,0 +1,19 @@
+ISLA V2.56 - PROFILE BADGES AND PLAYER MAP
+
+1. PT badges are centered in their own row above DRIVER / CREATOR.
+2. An OWNER badge appears publicly on the configured owner's profile.
+   This follows OWNER_ACCOUNT_ID; usernames and profile edits cannot grant it.
+   The badge does not grant access to any owner controls.
+3. Global-room map dots and labels are 1.75 times their V2.55 sizes.
+   Names stay directly above car-colored dots without background boxes.
+   Friend/guest labels and touch-to-expand behavior remain available.
+
+All V2.55 Playtester access, separate test saves, Playplace entrance starts
+and the waterpark conveyor fix are included. No raw V2.6 build is released
+by this update. Owner dashboard > Playtesters manages access as before.
+
+VALIDATION
+Account checks verify public owner identity and owner-only permissions.
+Map checks cover the larger dots/labels, map edges, friends, paint colors
+and expand/close controls. Upload integrity, Playtester isolation and the
+Cloudflare build are checked on the finished package.

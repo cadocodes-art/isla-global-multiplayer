@@ -1,16 +1,16 @@
 'use strict';
 // Recover folder structure when a manual upload placed every file at the root.
-// A checked V2.55 manifest takes precedence over older structured files.
+// A checked V2.56 manifest takes precedence over older structured files.
 const fs = require('node:fs');
 const path = require('node:path');
 const root = __dirname;
-// A complete V2.55 flat upload replaces its matching structured files atomically
+// A complete V2.56 flat upload replaces its matching structured files atomically
 // after every checksum passes. This prevents old folders shadowing new uploads.
 const manifestPath=path.join(root,'isla-v16-upload.json');
 const deferredAssets=["drive.html", "inferno.js", "inferno-shared.js", "music-shell.js", "music-route.js", "soundtrack.js", "soundtrack.css", "isla-project13.m4a"];
 if(fs.existsSync(manifestPath)){
   const crypto=require('node:crypto'),manifest=JSON.parse(fs.readFileSync(manifestPath,'utf8'));
-  if(!['1.6','1.7','1.71','1.72','1.8','1.81','1.9','1.91','1.92','1.93','2.0','2.01','2.1','2.2','2.21','2.22','2.23','2.24','2.3','2.31','2.32','2.33','2.34','2.35','2.36','2.37','2.38','2.4','2.41','2.42','2.5','2.51','2.52','2.53','2.54','2.55'].includes(manifest.version)||!Array.isArray(manifest.files))throw Error('Invalid V2.55 upload manifest.');
+  if(!['1.6','1.7','1.71','1.72','1.8','1.81','1.9','1.91','1.92','1.93','2.0','2.01','2.1','2.2','2.21','2.22','2.23','2.24','2.3','2.31','2.32','2.33','2.34','2.35','2.36','2.37','2.38','2.4','2.41','2.42','2.5','2.51','2.52','2.53','2.54','2.55','2.56'].includes(manifest.version)||!Array.isArray(manifest.files))throw Error('Invalid V2.56 upload manifest.');
   const incomplete=[];
   for(const f of manifest.files){
     if(typeof f.name!=='string'||typeof f.destination!=='string'||!/[A-Za-z0-9_]/.test(f.name)||!/^[\w .()-]+$/.test(f.name)||!/^((public|src|scripts|test|offline)(\/regression)?\/)?[\w .()-]+$/.test(f.destination)||f.name==='.'||f.name==='..'||f.destination.split('/').some(part=>part==='.'||part==='..'))throw Error('Invalid upload path.');

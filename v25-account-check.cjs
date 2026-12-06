@@ -18,6 +18,18 @@ const fs=require('fs'),path=require('path'),assert=require('node:assert/strict')
  for(let i=2;i<=3;i++)assert.equal((await signup('Device_'+i,{device:'test-device-owner-123',garage:guest})).status,200);
  assert.equal((await signup('Device_4',{device:'test-device-owner-123'})).status,403);assert.equal(JSON.parse(db.prepare('SELECT garage FROM accounts WHERE username=?').get('Device_2').garage).balance,0,'guest progress only imported once');
  hub.env.OWNER_ACCOUNT_ID=a.body.account.id;const id=b.body.account.id,operation={id,action:'currency',currency:'aura',direction:'give',amount:500000,operation:'unique-currency-op-01'};
+
+ // Owner identity is public display metadata; authorization remains server-side.
+ let ownerProfile=(await api('profile?id='+a.body.account.id)).body.account;
+ assert.equal(ownerProfile.isOwner,true,'owner badge visible to guests');
+ assert.equal(ownerProfile.owner,undefined,'public badge does not expose private owner controls');
+ assert.equal((await api('profile?id='+a.body.account.id,undefined,b.cookie)).body.account.isOwner,true,'other accounts can see the owner tag');
+ assert.equal((await api('profile?id='+b.body.account.id)).body.account.isOwner,false);
+ assert.equal((await api('me',undefined,b.cookie)).body.account.owner,false);
+ hub.env.OWNER_ACCOUNT_ID=b.body.account.id;
+ assert.equal((await api('profile?id='+a.body.account.id)).body.account.isOwner,false,'badge follows configured account ID');
+ assert.equal((await api('profile?id='+b.body.account.id)).body.account.isOwner,true);
+ hub.env.OWNER_ACCOUNT_ID=a.body.account.id;
  assert.equal((await api('admin/v25/garage',operation,b.cookie)).status,403);assert.equal((await api('admin/v25/garage',operation)).status,401);
  let r=await api('admin/v25/garage',operation,a.cookie);assert.equal(r.status,200,JSON.stringify(r.body));assert.equal(r.body.garage.balance,500000);assert.equal(r.body.garage.earned,0);
  r=await api('admin/v25/garage',operation,a.cookie);assert.equal(r.body.garage.balance,500000,'duplicate operation cannot double credit');
