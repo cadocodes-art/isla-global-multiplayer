@@ -1,21 +1,21 @@
-ISLA V2.56 - UPDATE INSTRUCTIONS
+ISLA V2.57 - UPDATE INSTRUCTIONS
 
-1. Extract ISLA-V2.56-Online-Update.zip and open the folder inside it.
+1. Extract ISLA-V2.57-Online-Update.zip and open the folder inside it.
 2. Open cadocodes-art/isla-global-multiplayer on GitHub at the main file list.
-3. Add file > Upload files. Upload EVERY FILE from the extracted folder in
-   ONE commit, including isla-v16-upload.json. Upload the files, not the ZIP
-   or enclosing folder. Do not mix files from older update ZIPs.
-4. Commit to the branch Cloudflare builds. Wait for deployment to finish.
-5. Refresh ISLA on all devices. The menu should say V2.56.
+3. Add file > Upload files. Upload EVERY FILE from that folder in ONE commit,
+   including isla-v16-upload.json. Upload files, not the ZIP or its folder.
+4. Wait for the existing Cloudflare deployment, then refresh ISLA.
+5. The menu should say V2.57. Open your profile > Owner dashboard >
+   Owner Controls, find a player, and choose Manage garage.
 
-Your existing owner account automatically gets the OWNER profile badge.
-PT badges now sit above DRIVER / CREATOR. Global dots/names are 1.75x larger.
+To lock several cars: Cars > Action: Lock cars > select cars > Lock selected
+cars. The confirmation lists them. Locking resets those cars' upgrades.
+Keep one car unlocked. The player's balances are not changed.
 
 Keep your existing Worker, wrangler.jsonc, databases, secrets and owner ID.
+No Cloudflare settings changes are needed.
 Build: npm run build
 Deploy: npx wrangler deploy
-No new variables, services or account changes are needed.
 
-All V2.55 changes are included. The separate Playtester build system is
-preserved; no raw V2.6 is included in this update.
-ISLA-V2.56-Complete-Source.zip is an optional full source backup.
+Upload this matching batch together; do not mix files from earlier ZIPs.
+ISLA-V2.57-Complete-Source.zip is an optional full source backup.

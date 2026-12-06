@@ -59,6 +59,30 @@ const fs=require('fs'),path=require('path'),assert=require('node:assert/strict')
  const freshId=db.prepare('SELECT id FROM accounts WHERE username=?').get('Device_3').id;
  const fresh=await api('admin/v25/garage',{id:freshId,action:'bulk',cars:['f1','inferno'],level:3,operation:'fresh-bulk-owner-01'},a.cookie);assert.equal(fresh.status,200);assert.equal(fresh.body.garage.starterPending,false);assert(fresh.body.garage.owned.includes(fresh.body.garage.selected),'first grant selects an owned car');
  console.log('PASS V2.54 bulk owner grants: authorization, validation, atomicity, all cars, preserved balances/equipped levels, no downgrades, audit records, retries and cross-device saves.');
+ // Locking a batch must be atomic, preserve balances, and leave a usable garage.
+ const beforeLock=readGarage(),lockPayload={id,action:'bulk-lock',cars:[beforeLock.selected,'f1','inferno'],operation:'bulk-lock-fixture-01'};
+ assert.equal((await api('admin/v25/garage',lockPayload)).status,401);
+ assert.equal((await api('admin/v25/garage',lockPayload,b.cookie)).status,403);
+ const beforeLockAudit=db.prepare('SELECT COUNT(*) n FROM v24_audit').get().n;
+ for(const cars of [[],['f1','invalid-car'],['constructor'],'f1',Array(26).fill('f1'),beforeLock.owned]){
+  const bad=await mutate('bulk-lock',{cars});assert.equal(bad.status,400,JSON.stringify(bad.body));assert.deepEqual(readGarage(),beforeLock,'invalid or all-car locks leave every car unchanged');
+ }
+ assert.equal(db.prepare('SELECT COUNT(*) n FROM v24_audit').get().n,beforeLockAudit,'failed locks create no audit records');
+ const locked=await api('admin/v25/garage',lockPayload,a.cookie);assert.equal(locked.status,200,JSON.stringify(locked.body));
+ for(const car of lockPayload.cars){assert(!locked.body.garage.owned.includes(car));assert.equal(locked.body.garage.upgrades[car],1);assert.equal(locked.body.garage.levels[car],1);}
+ assert(locked.body.garage.owned.includes(locked.body.garage.selected),'equipped locked car switches to an unlocked car');
+ for(const field of ['balance','earned','iscoins','colors','trailColor'])assert.deepEqual(locked.body.garage[field],beforeLock[field],field+' is preserved');
+ for(const car of locked.body.garage.owned){assert.equal(locked.body.garage.upgrades[car],beforeLock.upgrades[car]);assert.equal(locked.body.garage.levels[car],beforeLock.levels[car]);}
+ const lockAudit=db.prepare('SELECT COUNT(*) n FROM v24_audit').get().n;assert.equal(lockAudit,beforeLockAudit+new Set(lockPayload.cars).size+1);
+ assert.deepEqual((await api('admin/v25/garage',lockPayload,a.cookie)).body.garage,locked.body.garage);assert.equal(db.prepare('SELECT COUNT(*) n FROM v24_audit').get().n,lockAudit);
+ const lockOtherDevice=await api('auth/login',{username:'Friend_QA',password:'Fixture-only-long-password'},undefined,'lock-other-device');assert.deepEqual(lockOtherDevice.body.garage,locked.body.garage);
+ const noOp=await mutate('bulk-lock',{cars:['f1','f1','inferno']});assert.equal(noOp.status,200);assert.deepEqual(noOp.body.garage,locked.body.garage,'already locked cars do not change other data');
+ const relockedCar=locked.body.garage.owned[0],keep=locked.body.garage.owned.at(-1),lastBatch=locked.body.garage.owned.filter(car=>car!==keep);
+ const almostAll=await mutate('bulk-lock',{cars:lastBatch});assert.equal(almostAll.status,200);assert.deepEqual(almostAll.body.garage.owned,[keep]);assert.equal(almostAll.body.garage.selected,keep);
+ const lastAttempt=await mutate('bulk-lock',{cars:[keep,keep]});assert.equal(lastAttempt.status,400);assert.deepEqual(readGarage(),almostAll.body.garage);
+ await mutate('bulk',{cars:['f1'],level:2});const regrantGarage=readGarage();
+ assert.deepEqual((await api('admin/v25/garage',lockPayload,a.cookie)).body.garage,regrantGarage,'replaying old lock cannot remove a later unlock');
+ console.log('PASS V2.57 bulk locks: owner-only, whole-batch validation, last-car protection, selected-car fallback, upgrade resets, preserved wallets/other cars, audit records, retries and cross-device saves.');
  const map=globalThis.IslaMaker.fresh('grass',1024),preview='data:image/jpeg;base64,YQ==';
  r=await api('drafts/save',{slot:0,name:'QA saved world',description:'Fixture',document:map,preview},a.cookie);assert.equal(r.status,200,JSON.stringify(r.body));const mid=r.body.map.id;
  await api('follow',{id:a.body.account.id,follow:true},b.cookie);assert.equal((await api('maps/publish',{id:mid},a.cookie)).status,200);

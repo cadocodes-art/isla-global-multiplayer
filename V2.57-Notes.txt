@@ -1,0 +1,31 @@
+ISLA V2.57 - CLEANER OWNER CONTROLS
+
+Owner Dashboard > Owner Controls > Manage garage
+- Three separate tabs: Cars, Currency, Upgrade levels. One task at a time.
+- Player name and wallet balances stay at the top.
+- One car list replaces overlapping single-car and multi-car forms.
+- Search names and filter All / Unlocked / Locked. Select shown or clear.
+- Choose Unlock cars, Unlock cars & upgrades, or Lock cars, then apply.
+- Locking shows a confirmation listing affected cars and resets their
+  upgrades to Level 1. At least one car must remain unlocked.
+- If the equipped car is locked, another unlocked car is selected.
+- Higher upgrade grants are preserved; currency is not spent or refunded.
+- Currency controls change one chosen balance. Upgrade levels sets an exact
+  level for one owned car; bulk upgrade grants live in the Cars tab.
+- A failed request retains its selection and retry identifier.
+- Server checks owner authorization, validates the whole batch, writes it
+  atomically and records the result in Moderation history.
+
+Player accounts should refresh after an owner changes their garage.
+Existing owner and Playtester badges, test-build isolation, global map
+labels, Playplace fixes and gameplay are retained. No raw V2.6 is included.
+
+VALIDATION
+Real SQLite account checks cover bulk-lock permissions, invalid batches,
+last-car protection, equipped-car fallback, wallet and upgrade preservation,
+repeat requests and cross-device saves. UI event checks cover tabs, filters,
+selection, confirmation/cancel, retries, currency and exact upgrade controls.
+The prepared upload and Cloudflare Worker build are checked before packaging.
+
+Browser layout preview could not load in this environment. A visual check
+on the deployed game and physical mobile testing remain unverified.

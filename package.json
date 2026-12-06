@@ -1,8 +1,8 @@
 {
   "name": "isla-drive-cloudflare",
-  "version": "2.56.0",
+  "version": "2.57.0",
   "private": true,
-  "description": "ISLA V2.56 — Centered profile badges and clearer player markers",
+  "description": "ISLA V2.57 — Clearer owner controls and bulk car locking",
   "engines": {
     "node": ">=22.0.0"
   },
@@ -25,7 +25,8 @@
     "test:v253": "npm run build && node --test --test-concurrency=2 test/v251.test.cjs test/arena-physics.test.cjs test/arena-fittings.test.cjs test/arena-speed.test.cjs test/laser.test.cjs test/laser-client.test.cjs test/laser-integration.test.cjs test/upload-check.test.cjs test/f1-acceleration.test.cjs",
     "test:v254": "npm run build && node v25-account-check.cjs && node --test test/laser.test.cjs test/laser-integration.test.cjs test/upload-check.test.cjs test/player-map.test.cjs test/owner-bulk-ui.test.cjs",
     "test:v255": "npm run build && node v25-account-check.cjs && node --test test/player-map.test.cjs test/playtest.test.cjs test/playplace-v255.test.cjs test/laser-integration.test.cjs test/upload-check.test.cjs",
-    "test:v256": "npm run build && node v25-account-check.cjs && node --test test/player-map.test.cjs test/playtest.test.cjs test/upload-check.test.cjs"
+    "test:v256": "npm run build && node v25-account-check.cjs && node --test test/player-map.test.cjs test/playtest.test.cjs test/upload-check.test.cjs",
+    "test:v257": "npm run build && node v25-account-check.cjs && node --test test/owner-bulk-ui.test.cjs test/player-map.test.cjs test/playtest.test.cjs test/upload-check.test.cjs"
   },
   "devDependencies": {
     "miniflare": "5.20261012.1-beta",
