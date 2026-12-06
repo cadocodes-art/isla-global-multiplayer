@@ -27,6 +27,26 @@ const fs=require('fs'),path=require('path'),assert=require('node:assert/strict')
  assert.equal((await mutate('currency',{currency:'aura',direction:'give',amount:-5})).status,400);
  assert.equal((await mutate('car',{car:'truck',unlock:false})).status,400,'last car protected');
  assert.equal((await mutate('car',{car:'solstice',unlock:true})).status,200);assert.equal((await mutate('upgrade',{car:'solstice',level:3})).body.garage.upgrades.solstice,3);
+ // Bulk grants are owner-only, atomic, idempotent and never downgrade existing levels.
+ const bulkPayload={id,action:'bulk',cars:['f1','inferno','solstice'],level:2,operation:'bulk-owner-grant-01'};
+ assert.equal((await api('admin/v25/garage',bulkPayload)).status,401);
+ assert.equal((await api('admin/v25/garage',bulkPayload,b.cookie)).status,403);
+ const readGarage=()=>JSON.parse(db.prepare('SELECT garage FROM accounts WHERE id=?').get(id).garage),initialBulk=readGarage(),initialAudit=db.prepare('SELECT COUNT(*) n FROM v24_audit').get().n;
+ for(const invalid of [{cars:[]},{cars:['f1','not-a-car']},{cars:['constructor']},{cars:'f1'},{cars:Array(26).fill('f1')},{level:0},{level:4},{level:'3'}]){
+  const bad=await api('admin/v25/garage',{...bulkPayload,...invalid,operation:crypto.randomUUID()},a.cookie);assert.equal(bad.status,400,JSON.stringify(bad.body));assert.deepEqual(readGarage(),initialBulk,'invalid batches cannot partially change the garage');
+ }
+ assert.equal(db.prepare('SELECT COUNT(*) n FROM v24_audit').get().n,initialAudit);
+ let granted=await api('admin/v25/garage',bulkPayload,a.cookie);assert.equal(granted.status,200,JSON.stringify(granted.body));
+ assert(granted.body.garage.owned.includes('f1')&&granted.body.garage.owned.includes('inferno'));assert.equal(granted.body.garage.upgrades.f1,2);assert.equal(granted.body.garage.upgrades.inferno,2);assert.equal(granted.body.garage.upgrades.solstice,3,'higher levels are kept');
+ for(const field of ['balance','earned','iscoins','selected','colors','trailColor','levels'])assert.deepEqual(granted.body.garage[field],initialBulk[field],field+' must not be changed by grants');
+ const auditAfterBulk=db.prepare('SELECT COUNT(*) n FROM v24_audit').get().n;assert.equal(auditAfterBulk,initialAudit+4,'three car records plus batch summary');
+ const retried=await api('admin/v25/garage',bulkPayload,a.cookie);assert.deepEqual(retried.body.garage,granted.body.garage);assert.equal(db.prepare('SELECT COUNT(*) n FROM v24_audit').get().n,auditAfterBulk,'retry is not audited or applied twice');
+ const duplicate=await mutate('bulk',{cars:['f1','f1'],level:1});assert.equal(duplicate.status,200);assert.equal(duplicate.body.garage.owned.filter(c=>c==='f1').length,1);assert.equal(duplicate.body.garage.upgrades.f1,2);
+ const allCars=Object.keys(globalThis.IslaV22.prices),all=await mutate('bulk',{cars:allCars,level:3});assert.equal(all.status,200);assert.equal(all.body.garage.owned.length,allCars.length);for(const car of allCars)assert.equal(all.body.garage.upgrades[car],3);
+ const afterAll=await api('auth/login',{username:'Friend_QA',password:'Fixture-only-long-password'},undefined,'bulk-other-device');assert.deepEqual(afterAll.body.garage,all.body.garage,'bulk grants persist when signing in on another device');
+ const freshId=db.prepare('SELECT id FROM accounts WHERE username=?').get('Device_3').id;
+ const fresh=await api('admin/v25/garage',{id:freshId,action:'bulk',cars:['f1','inferno'],level:3,operation:'fresh-bulk-owner-01'},a.cookie);assert.equal(fresh.status,200);assert.equal(fresh.body.garage.starterPending,false);assert(fresh.body.garage.owned.includes(fresh.body.garage.selected),'first grant selects an owned car');
+ console.log('PASS V2.54 bulk owner grants: authorization, validation, atomicity, all cars, preserved balances/equipped levels, no downgrades, audit records, retries and cross-device saves.');
  const map=globalThis.IslaMaker.fresh('grass',1024),preview='data:image/jpeg;base64,YQ==';
  r=await api('drafts/save',{slot:0,name:'QA saved world',description:'Fixture',document:map,preview},a.cookie);assert.equal(r.status,200,JSON.stringify(r.body));const mid=r.body.map.id;
  await api('follow',{id:a.body.account.id,follow:true},b.cookie);assert.equal((await api('maps/publish',{id:mid},a.cookie)).status,200);
@@ -36,6 +56,17 @@ const fs=require('fs'),path=require('path'),assert=require('node:assert/strict')
  const notices=(await api('social/notifications?after=0',undefined,b.cookie)).body.items;assert(['map','friend','post'].every(kind=>notices.some(n=>n.kind===kind)),JSON.stringify(notices));
  const ownerNotices=(await api('social/notifications?after=0',undefined,a.cookie)).body.items;assert(ownerNotices.some(n=>n.kind==='follower'));
  await api('presence/pulse',{},b.cookie);assert.equal((await api('profile?id='+id,undefined,a.cookie)).body.account.online,true);db.prepare('UPDATE v25_online SET seen=0 WHERE account=?').run(id);assert.equal((await api('profile?id='+id,undefined,a.cookie)).body.account.online,false);
- const l1=await hub.internalLaserReward(id,'fixture-match-01',2000),l2=await hub.internalLaserReward(id,'fixture-match-01',2000);assert.equal(l1.balance,l2.balance);assert.equal(l1.balance,2000);await assert.rejects(()=>hub.internalLaserReward(id,'fixture-match-02',60001));
+ // Map badges query accepted account friendships only, never private conversations.
+ assert.equal((await api('social/friends')).status,401);
+ assert.deepEqual((await api('social/friends',undefined,a.cookie)).body.friends,[],'pending request is not a friend');
+ assert.equal((await api('social/friend',{id:a.body.account.id,action:'accept'},b.cookie)).status,200);
+ assert.deepEqual((await api('social/friends',undefined,a.cookie)).body.friends,[{id,username:'Friend_QA'}]);
+ assert.deepEqual((await api('social/friends',undefined,b.cookie)).body.friends,[{id:a.body.account.id,username:'Owner_QA'}]);
+ await api('social/friend',{id,action:'unfriend'},a.cookie);
+ assert.deepEqual((await api('social/friends',undefined,a.cookie)).body.friends,[]);
+ await api('social/friend',{id,action:'request'},a.cookie);await api('social/friend',{id:a.body.account.id,action:'accept'},b.cookie);
+ await api('social/block',{id:a.body.account.id,block:true},b.cookie);
+ assert.deepEqual((await api('social/friends',undefined,a.cookie)).body.friends,[],'blocked accounts cannot retain friend badges');
+ const l1=await hub.internalLaserReward(id,'fixture-match-01',2000),l2=await hub.internalLaserReward(id,'fixture-match-01',2000);assert.equal(l1.balance,l2.balance);assert.equal(l1.balance,2000);await assert.rejects(()=>hub.internalLaserReward(id,'fixture-match-02',180001));const maximum=await hub.internalLaserReward(id,'fixture-max-254',180000);assert.equal(maximum.balance,182000);assert.equal(maximum.earned,182000);const again=await hub.internalLaserReward(id,'fixture-max-254',180000);assert.equal(again.balance,182000);assert.equal(again.earned,182000);
  assert(db.prepare('SELECT COUNT(*) n FROM v24_audit').get().n>=5);db.close();fs.unlinkSync(out);console.log('PASS V2.5: cross-device starter, full guest garage migration, device signup cap, import once, owner authorization/idempotency/currencies/cars/upgrades, saved search, Potential filter, creator notifications, presence expiry, Laser reward deduplication.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

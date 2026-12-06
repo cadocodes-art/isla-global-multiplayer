@@ -1,0 +1,74 @@
+ISLA V2.54 - BULK OWNER CONTROLS, PLAYER MAP AND REWARDS
+
+- Owner dashboard > Owner Controls > Manage garage now has multi-select
+  car checkboxes. Select all, Locked only, Owned only, and Clear help select
+  a batch. Unlock selected cars grants them at no cost. Choose level 2 or 3
+  and Unlock through level to grant selected cars plus their upgrades.
+- Bulk grants keep higher unlocked levels, equipped levels, colors and
+  currency balances. They also work for new accounts without a starter car.
+- The server checks owner permission, validates the entire batch, saves it
+  together, and records each car plus a summary in Moderation history.
+  Retrying the same request never applies it twice. Existing single-car,
+  remove-car and currency controls remain available.
+- Global-room player dots match their current car paint. Account names
+  appear above the dots, with FRIEND for accepted account friendships.
+  Guests show their chosen names and GUEST, and cannot impersonate a friend
+  by choosing the same name. Your own map arrow also matches your paint.
+- Tap/click the map or its expand button to read names on a larger map.
+  Your car parks while it is open. Close, tap outside or press Escape to
+  return. High-contrast dot outlines keep black and white cars visible.
+- Friend badges refresh every 30 seconds while a global room is active.
+  Account changes clear previous badges. No teleporting is added.
+- Applies to ordinary global rooms, including community maps. Laser Tag
+  retains its competitive minimap behavior.
+- Laser Tag aura rewards are approximately three times V2.53:
+  450 per qualifying tag, 300 per active minute, 1,500 for a team win.
+- Reward cap: 6,000 per active minute, maximum 180,000 per round.
+  Five full active minutes: at most 30,000. Nine qualifying tags plus
+  a win in five active minutes: 7,050. Being tagged does not deduct aura.
+- The 20-second participation minimum and 15-second reward interval
+  for tagging the same opponent stay in place. Existing balances and
+  rewards already earned are not multiplied retroactively.
+- Account storage accepts the higher maximum and still prevents duplicate
+  payouts.
+- Arena walls are indestructible in both Big and Small: ramming, Beast
+  impacts and nukes cannot damage them. Protected walls remain solid
+  for cars and laser shots. Ordinary free-roam destruction is unchanged.
+- The Beast collides with protected walls instead of passing through them.
+- Old saved damage and stale damage updates cannot remove protected walls.
+- Separate host setup and joined-player waiting screens. Hosts see "You're
+  the host" and their controls; joining players see Joined, names and teams.
+- Host chooses Big or Small before starting. Small has 60% of Big's width
+  and length (36% of its floor area), with the same ceiling clearance.
+  Five cramped outer rooms become open cover bays for the larger cars.
+- Arena-only driving speed and acceleration doubled. Nitro duration,
+  recharge and ability cooldowns stay unchanged. F1 ramps up smoothly.
+- Staircases, elevated routes and upper walkway removed in both sizes.
+- Standalone round results with team score and player stats. Close or Home
+  leaves the finished room and returns to the main menu. No timed return.
+- Arena has one Host / Join entry; no solo driving or ordinary Global entry.
+- Prior compact body-mounted tag pads and varied blacklight murals remain.
+- Menu and source package are V2.54. Refresh all players and host a NEW room.
+
+VALIDATION
+Automated checks cover actual server handlers, two/four-player matches,
+layout persistence, host permissions, results-to-home, touch controls,
+all 75 vehicle sensor fittings, doubling acceleration, F1 regressions,
+both arenas' route connectivity, Harbor and upload integrity.
+The package is rebuilt over a copy of the repository and all manifest
+checksums are verified. Worker configuration is preserved.
+The local Cloudflare live-socket test failed with an internal test-server
+error during account signup, including on the unchanged V2.52 baseline.
+A browser visual and physical mobile playtest were not completed.
+Bulk checks use the real account database to verify permissions, invalid
+batches with no partial changes, all-car grants, no downgrades, preserved
+balances and equipped levels, audit records, retries and cross-device saves.
+UI handler checks cover multi-selection, level choice and error recovery.
+Player-map checks cover paint changes, account identity, accepted friends,
+blocking/unfriending, mobile label bounds, open/close controls and safe
+public roster/frame identity. Real SQLite checks verify the friends API.
+The V2.54 reward update also verifies real SQLite credits at the new
+180,000 maximum and checks that retrying never credits twice.
+
+Other maps keep their ordinary car sizes and speeds. Arena is online-only;
+the existing offline HTML needs no replacement for these online changes.

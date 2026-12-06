@@ -22,7 +22,7 @@
  };
  function dispose(root){W.scene.remove(root);const geometries=new Set(),materials=new Set();root.traverse(o=>{if(o.geometry&&o.geometry!==W.unitBox)geometries.add(o.geometry);if(o.material)materials.add(o.material);});geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());}
  W.blastDamage=blast=>{
-  for(const b of W.buildings){if(b.collapsed||!R.blastHits(blast,b))continue;b.hp=0;b.collapsed=true;W.onBuildingDamage?.(b,100,0);W.onCollapse?.(b);W.awardV22?.('nuke',{target:b.id});}
+  for(const b of W.buildings){if(b.indestructible||b.collapsed||!R.blastHits(blast,b))continue;b.hp=0;b.collapsed=true;W.onBuildingDamage?.(b,100,0);W.onCollapse?.(b);W.awardV22?.('nuke',{target:b.id});}
   for(const t of W.traffic||[])R.blastTraffic(blast,t);
  };
  W.showNukeBlast=blast=>{

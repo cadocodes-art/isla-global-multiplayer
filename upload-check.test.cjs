@@ -6,7 +6,7 @@ function fixture(files){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'isla-upload-check-'));
  fs.copyFileSync(path.join(root,'prepare-cloudflare.cjs'),path.join(dir,'prepare-cloudflare.cjs'));
  fs.mkdirSync(path.join(dir,'src'));fs.writeFileSync(path.join(dir,'src/worker.js'),'existing worker');
- fs.writeFileSync(path.join(dir,'isla-v16-upload.json'),JSON.stringify({version:'2.53',files}));
+ fs.writeFileSync(path.join(dir,'isla-v16-upload.json'),JSON.stringify({version:'2.54',files}));
  return {dir,run:()=>cp.spawnSync(process.execPath,[path.join(dir,'prepare-cloudflare.cjs')],{encoding:'utf8'})};
 }
 test('mixed uploads report every missing or outdated file before overwriting any installed source',()=>{
@@ -14,7 +14,7 @@ test('mixed uploads report every missing or outdated file before overwriting any
  const f=fixture(names.map(name=>({name,destination:name==='worker.js'?'src/worker.js':name,sha256:hash('latest')})));
  for(const name of names.slice(0,3))fs.writeFileSync(path.join(f.dir,name),'old upload');
  const result=f.run();assert.notEqual(result.status,0);
- assert.match(result.stderr,/Incomplete V2\.53 upload/);
+ assert.match(result.stderr,/Incomplete V2\.54 upload/);
  for(const name of names)assert(result.stderr.includes(name),name+' is reported');
  assert.equal(fs.readFileSync(path.join(f.dir,'src/worker.js'),'utf8'),'existing worker');
 });

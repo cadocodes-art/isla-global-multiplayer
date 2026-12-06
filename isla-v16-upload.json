@@ -1,5 +1,5 @@
 {
-  "version": "2.53",
+  "version": "2.54",
   "files": [
     {
       "name": "three.min.js",
@@ -29,7 +29,7 @@
     {
       "name": "physics.js",
       "destination": "public/physics.js",
-      "sha256": "b889ed8ba40b3a9470247f2b95956f1ff7acf8d66134329aa82febcf6e3b4179"
+      "sha256": "61afb62a47cc499fc9571dd5ccfded5434e9f7a3941b6f460cc33f0e921f075d"
     },
     {
       "name": "aura.js",
@@ -69,7 +69,7 @@
     {
       "name": "specials.js",
       "destination": "public/specials.js",
-      "sha256": "eddcbd12166d854929f5cfbc059b63bde35a4f2bbada734129858a1f4bbacb2a"
+      "sha256": "787761b1ab472155d2c9be90ba2221fb0d1cf47b7ec1fe1bed7ad79c901f4bf0"
     },
     {
       "name": "utility-cars.js",
@@ -79,7 +79,7 @@
     {
       "name": "multiplayer.js",
       "destination": "public/multiplayer.js",
-      "sha256": "2554efccaf66f4e09123a8f9abf8e625e85d1c4dbc3e25317a6c439bff807c09"
+      "sha256": "7398622e39513748ec9cdb29e9141257abcadc936a4049a9483a365d3a343238"
     },
     {
       "name": "maker-core.js",
@@ -119,7 +119,7 @@
     {
       "name": "community-ui.js",
       "destination": "public/community-ui.js",
-      "sha256": "9a046c1ab7542c57df0996dd847a62506145028290da2c6dc290e38dc8c35018"
+      "sha256": "6c13637c3971b0f967e243ca521ec3ae96c97917ad0c902791b23ede69981fc7"
     },
     {
       "name": "social-rules.js",
@@ -214,12 +214,12 @@
     {
       "name": "game.js",
       "destination": "public/game.js",
-      "sha256": "3d35512a74890713942a0b6a8906fceb3684ced31cdbda8dcd39a4b74d02a150"
+      "sha256": "37f654c86fa49ffb954e94b042a0a2ad8578d0041ce9885e266ec100480dae15"
     },
     {
       "name": "style.css",
       "destination": "public/style.css",
-      "sha256": "f4f6db7f44072868faa40516e7e8e5a3d41e1f31929b450cb7aa9ba3051b3b46"
+      "sha256": "638dc18b6092ac6a080fa4269a56b80f1085815379c699643c446c0ffe3a5572"
     },
     {
       "name": "community.css",
@@ -234,7 +234,7 @@
     {
       "name": "index.html",
       "destination": "public/index.html",
-      "sha256": "56f757584d2de1309d404e10c5a62712f8616ba6ea27eedad70a3a8d7758dd5f"
+      "sha256": "826f69d947c6cd1c0d2903a0f74a33037c6d5f4b9037dc4edf735dfd0d97d9b7"
     },
     {
       "name": "player-collisions.js",
@@ -249,7 +249,7 @@
     {
       "name": "worker.js",
       "destination": "src/worker.js",
-      "sha256": "9691947918cdf9a73af0ea2b744d8395846b93390cb6117a407f6762215b41ca"
+      "sha256": "927c0914fd4d245a5e1667e2ec1f6a6b96f2b88441e84f86257677d4ee75a155"
     },
     {
       "name": "playground.js",
@@ -259,12 +259,12 @@
     {
       "name": "community.js",
       "destination": "src/community.js",
-      "sha256": "b59cd1ed1076b6ecf86c2cefe127c6c64c7fcb486569f201f5e793893a349653"
+      "sha256": "5cfa1f0dbb9d383c7fbcc7cb1d6357d76824add1e2525d0570ae22bd5da40f6f"
     },
     {
       "name": "social.js",
       "destination": "src/social.js",
-      "sha256": "b9a963b155f2689b4cbfd0c650aff9f4cdf8f251b2b2c21d68b0e48344e37bea"
+      "sha256": "b76d300d82d6fdadfc40474a0856dc741fa5fd6b7557e7ac66093c57cbcc4ac9"
     },
     {
       "name": "traffic (1).js",
@@ -274,7 +274,7 @@
     {
       "name": "build-offline.cjs",
       "destination": "scripts/build-offline.cjs",
-      "sha256": "f61f0cb6610d52468dd68ab61436c6f011a8af3e7eec9c2c8e3d4f8d6c77196c"
+      "sha256": "68193fa76291a910d1e1681fa9ca6bbda9e9dc1fe9ba1c1c9e1718ffc949d7e7"
     },
     {
       "name": "build-world.cjs",
@@ -474,22 +474,22 @@
     {
       "name": "package.json",
       "destination": "package.json",
-      "sha256": "fce11a400565a4d51a9d0a649138034cfe12b6080ba7067485f1d0db996eb57e"
+      "sha256": "2423fc6783f42c3860235b4b4c64aebd85b825a77a43825e499fb8c846f352b0"
     },
     {
       "name": "package-lock.json",
       "destination": "package-lock.json",
-      "sha256": "24dee4f6736ee071408e46654b0a78c2a4db6d46ca549dcc04d55f11fd6927a6"
+      "sha256": "3e1ee5d39875d1569886ddcdeb846b0fa0eb6d764d38f404fba84f63f641587c"
     },
     {
       "name": "prepare-cloudflare.cjs",
       "destination": "prepare-cloudflare.cjs",
-      "sha256": "39661ee9833778ce4dc32b8f7cbb656f737359945ca7601f2b79fdce124a2641"
+      "sha256": "d5f6f41d2f83913ba3f4b9a738341db0a6be3113935003cbf4f28261bb1658e8"
     },
     {
       "name": "README.txt",
       "destination": "README.txt",
-      "sha256": "cbe4dc8b8bece228514b4e0462970a2094263804d1c6acb2c81a4ab979cb1bf7"
+      "sha256": "ada3e48b98814d63d2862e74f1abaf5a79b4e254d8e40ffda52a316ed9720f74"
     },
     {
       "name": "v22-shared.js",
@@ -534,7 +534,7 @@
     {
       "name": "refresh-manifest.cjs",
       "destination": "refresh-manifest.cjs",
-      "sha256": "1f6dfd30868d131bb044af599a27c810e0873f5fade68b56df504535976f5337"
+      "sha256": "2746e76c7133731677a4900d9448d7710567f7bb6c938a2f7ddccaefbd36c33e"
     },
     {
       "name": "dev.cjs",
@@ -789,7 +789,7 @@
     {
       "name": "v24-client.js",
       "destination": "public/v24-client.js",
-      "sha256": "bd9c45e088647bb89ac85214ebb70a14af927cb65b940322b9d27b85d67b81ed"
+      "sha256": "968b3647e219f573c233c0fd1267673914037d2c37b0e36750df1151bc94be31"
     },
     {
       "name": "v24-server.js",
@@ -814,7 +814,7 @@
     {
       "name": "v24-offline-source.json",
       "destination": "offline/v24-source.json",
-      "sha256": "ebcc7faf879b1e62fdff383bed4a06b7c1989ae8ec8db5b1a0698051f8941855"
+      "sha256": "81afb3d6cd94cb51049315b266eb0cf6d077b2fbe5287acb1807661983f6ce94"
     },
     {
       "name": "V2.4-Notes.md",
@@ -919,12 +919,12 @@
     {
       "name": "v25-ui.js",
       "destination": "public/v25-ui.js",
-      "sha256": "d5ba51cf96532ec02778e97e72053fee90af85859f7b5fd632732eea7ac6ff4a"
+      "sha256": "3a68003a192ea55c5abf5441ae37a5551481a461f09f4efd328770709d060334"
     },
     {
       "name": "laser-shared.js",
       "destination": "public/laser-shared.js",
-      "sha256": "0d8edf4c3060d9e3c986d31d52a0c27c5f6c58f0e07b4f253a420101a335f976"
+      "sha256": "1d764649c5952e08b239ba278e87685f63dc365957fe817abaa69c2dc2e2e7b1"
     },
     {
       "name": "arena.js",
@@ -944,17 +944,17 @@
     {
       "name": "v25-community.js",
       "destination": "src/v25-community.js",
-      "sha256": "a1ec71c3b225b738487e682a2a1a93fc810f01afb527d401ed2d0041e902e060"
+      "sha256": "7e5a3e9d4eb6767aad531afa9f52266c9de9726af4762976446ee3f979753fcb"
     },
     {
       "name": "laser-room.js",
       "destination": "src/laser-room.js",
-      "sha256": "c4b31c9378d087092304d0febadceac6dc3ef2bde955a3774d3e5c6fe5258975"
+      "sha256": "d77f4e5221f083bd101e64487fa133b3fac840ee729556903bd0b4990bbdff44"
     },
     {
       "name": "v25-account-check.cjs",
       "destination": "v25-account-check.cjs",
-      "sha256": "0e6e2b5235119b0bf2c9883297e1b60cd957b169a8305659f36fbaaab9cea012"
+      "sha256": "f1aeee96b3d1d24b41eebf911b42ccd04b03a3e9d78538a92546ee9f71bd92a8"
     },
     {
       "name": "v25-cars.test.cjs",
@@ -969,7 +969,7 @@
     {
       "name": "arena-physics.test.cjs",
       "destination": "test/arena-physics.test.cjs",
-      "sha256": "eaead75d6d815483dc5127d8cda2ae5fae8c8506ca0c32d49816d6ddcf293375"
+      "sha256": "be1743a2d42e5e685109491657c6d3489c179ba9cf6fa9a5035f4c32caae4827"
     },
     {
       "name": "laser-client.test.cjs",
@@ -979,17 +979,17 @@
     {
       "name": "laser-integration.test.cjs",
       "destination": "test/laser-integration.test.cjs",
-      "sha256": "ee23250d42b363b68d62c4986022683b323b1e5d686067420d6324272e56bdc5"
+      "sha256": "50fd986c739df904196b42f6f10697fc0cff613f3638782ed5466cd708801742"
     },
     {
       "name": "laser-network.test.cjs",
       "destination": "test/laser-network.test.cjs",
-      "sha256": "3abe508e72bc513607e705f2894d722641202770704128acfadf32c4ee85b911"
+      "sha256": "54222441ce8635e4ddf192c0cdd078b91aa9f3980af0a5794a5043a127ce5524"
     },
     {
       "name": "laser.test.cjs",
       "destination": "test/laser.test.cjs",
-      "sha256": "5e3ec468c1b0862bf068d158e3fde5bf591aaec3eb9e8882fc1c301922cd2421"
+      "sha256": "a3224a4d4a2af6766f5f7c9ddc864d434944e75c6450a7152e442bd737671bc7"
     },
     {
       "name": "v25-account-delete.test.cjs",
@@ -1019,7 +1019,7 @@
     {
       "name": "upload-check.test.cjs",
       "destination": "test/upload-check.test.cjs",
-      "sha256": "c694870ad6eb92036a6cf2e8a5fb1faa4f45fe17848cec8583973e456135bbd2"
+      "sha256": "5f2d8e66de50e7a8dd9f40d0172f9a24eaf7529519195acb98e9a5229e8a9ff3"
     },
     {
       "name": "V2.52-Notes.txt",
@@ -1044,12 +1044,37 @@
     {
       "name": "V2.53-Notes.txt",
       "destination": "V2.53-Notes.txt",
-      "sha256": "9a784553c4a959a7b18b9b30f934620124d20e56728d97d7bd2394461ba06c70"
+      "sha256": "90171bdeae3cd3aae994dacc0de3c1e0fa1accc64fafaeb32bc3f06eef4bc580"
     },
     {
       "name": "V2.53-Setup.txt",
       "destination": "V2.53-Setup.txt",
-      "sha256": "cbe4dc8b8bece228514b4e0462970a2094263804d1c6acb2c81a4ab979cb1bf7"
+      "sha256": "209a1efbee30a957c24c1d2844d613ec5eb7719190d277d302960d4fdcc3713a"
+    },
+    {
+      "name": "V2.54-Notes.txt",
+      "destination": "V2.54-Notes.txt",
+      "sha256": "94882332f73da81f7c389f8034324d10803f679868494d4388c02d431f481628"
+    },
+    {
+      "name": "V2.54-Setup.txt",
+      "destination": "V2.54-Setup.txt",
+      "sha256": "ada3e48b98814d63d2862e74f1abaf5a79b4e254d8e40ffda52a316ed9720f74"
+    },
+    {
+      "name": "player-map.js",
+      "destination": "public/player-map.js",
+      "sha256": "34233a2ee8f223c95dd78e7a4cbece03656c0c5621ba57a58a3d849bc6fa7650"
+    },
+    {
+      "name": "player-map.test.cjs",
+      "destination": "test/player-map.test.cjs",
+      "sha256": "4f66348215237c512775c12700721e930be0fb260f91ce865b339b1e4def3d26"
+    },
+    {
+      "name": "owner-bulk-ui.test.cjs",
+      "destination": "test/owner-bulk-ui.test.cjs",
+      "sha256": "cff821aab755d9e28eb3104a6319dcaef3e8cef3ac34140a71d5deeb12447501"
     }
   ]
 }

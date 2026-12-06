@@ -97,3 +97,12 @@ body.paused #touchControls,body:not(.playing) #touchControls{display:none!import
 @media(max-width:700px) and (orientation:portrait){#intro .menu-version{position:absolute;top:28px;left:100px;right:auto;bottom:auto}}
 
 #cannonStatus{position:fixed;top:18%;left:50%;transform:translateX(-50%);z-index:45;max-width:85vw;padding:14px 22px;border-radius:12px;background:#18323bf2;color:#ffe6a4;font:700 18px system-ui;text-align:center;pointer-events:none}#cannonStatus[hidden]{display:none}@media(max-width:700px){#cannonStatus{top:14%;font-size:13px;padding:10px 12px}}
+
+/* V2.54 player map: readable names and a touch-friendly expanded view. */
+#playerMapToggle{position:absolute;left:0;top:0;z-index:3;min-width:44px;min-height:44px;border:0;border-radius:0 0 10px 0;color:white;background:#081b24c9;font:24px Arial;pointer-events:auto;touch-action:manipulation}
+#playerMapToggle[hidden],#playerMapShade[hidden]{display:none!important}
+#playerMapShade{position:fixed;inset:0;z-index:104;background:#031016b8;pointer-events:auto}
+.bottom-left:has(.player-map-expanded){z-index:105}
+.map-shell.player-map-expanded{position:fixed!important;left:50%!important;top:50%!important;bottom:auto!important;width:min(90vw,80dvh,620px)!important;height:min(90vw,80dvh,620px)!important;transform:translate(-50%,-50%);z-index:105;background:#10272a;border:1px solid #c2f5cd;border-radius:12px;pointer-events:auto}
+.player-map-expanded .map-caption{font-size:10px;padding:8px}.player-map-expanded .north{font-size:12px;right:12px}
+body.paused .bottom-left:has(.player-map-expanded){display:block!important;opacity:1!important}

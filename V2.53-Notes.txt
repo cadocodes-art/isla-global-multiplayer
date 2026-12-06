@@ -1,5 +1,10 @@
-ISLA V2.53 - LASER TAG MATCH UPDATE
+ISLA V2.53 - LASER TAG WALL FIX
 
+- Arena walls are indestructible in both Big and Small: ramming, Beast
+  impacts and nukes cannot damage them. Protected walls remain solid
+  for cars and laser shots. Ordinary free-roam destruction is unchanged.
+- The Beast collides with protected walls instead of passing through them.
+- Old saved damage and stale damage updates cannot remove protected walls.
 - Separate host setup and joined-player waiting screens. Hosts see "You're
   the host" and their controls; joining players see Joined, names and teams.
 - Host chooses Big or Small before starting. Small has 60% of Big's width

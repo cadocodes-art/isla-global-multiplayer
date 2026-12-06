@@ -101,6 +101,9 @@ export async function socialRoute(h,{path,method,url,body,a,need,admin,censor}){
   if(body.block){h.db.exec('INSERT OR IGNORE INTO blocks VALUES(?,?,?)',a.id,u.id,now);h.db.exec('DELETE FROM friendships WHERE pair=?',pair(a.id,u.id));h.db.exec('DELETE FROM follows WHERE (account=? AND creator=?) OR (account=? AND creator=?)',a.id,u.id,u.id,a.id);}else h.db.exec('DELETE FROM blocks WHERE account=? AND target=?',a.id,u.id);
   return relationship(h,a.id,u.id);
  }
+ if(path==='social/friends'&&method==='GET'){
+  const friends=h.rows("SELECT u.id,u.username FROM friendships f JOIN accounts u ON u.id=CASE WHEN f.first=? THEN f.second ELSE f.first END WHERE (f.first=? OR f.second=?) AND f.status='accepted' AND u.verified=1",a.id,a.id,a.id).filter(u=>!blocked(h,a.id,u.id));return {friends};
+ }
  if(path==='social/inbox'&&method==='GET'){
   const connections=h.rows('SELECT f.*,a.id,a.username FROM friendships f JOIN accounts a ON a.id=CASE WHEN f.first=? THEN f.second ELSE f.first END WHERE f.first=? OR f.second=?',a.id,a.id,a.id);
   const friends=connections.filter(f=>f.status==='accepted').map(person),incoming=connections.filter(f=>f.status==='pending'&&f.requester!==a.id).map(person),outgoing=connections.filter(f=>f.status==='pending'&&f.requester===a.id).map(person);

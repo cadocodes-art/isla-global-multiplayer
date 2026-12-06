@@ -1,9 +1,9 @@
 /* V2.5: deterministic Arena geometry and laser rules, used by browser and server. */
 (()=>{'use strict';
- const floor=12,scale=Math.sqrt(.3),verticalScale=.45,halfX=400*scale,halfZ=380*scale,roof=floor+36*verticalScale,teams=['red','blue'],revision=2530,gunHeight=1.8,vehicleScale=2,muzzleLength=.92;
+ const floor=12,scale=Math.sqrt(.3),verticalScale=.45,halfX=400*scale,halfZ=380*scale,roof=floor+36*verticalScale,teams=['red','blue'],revision=2531,gunHeight=1.8,vehicleScale=2,muzzleLength=.92;
  function layout(){
   const blocks=[],shell=[],routes=[],passages=[],zones=[];
-  const box=(name,x,z,w,d,h=16,y=floor,team='neutral',yaw=0)=>{const b={id:blocks.length,name,x,y,z,w,d,h,yaw,team,noAutoFacade:true,preciseHeight:true};blocks.push(b);return b;};
+  const box=(name,x,z,w,d,h=16,y=floor,team='neutral',yaw=0)=>{const b={id:blocks.length,name,x,y,z,w,d,h,yaw,team,noAutoFacade:true,preciseHeight:true,indestructible:true};blocks.push(b);return b;};
   const wall=(name,a,b,team='neutral',h=16,y=floor)=>box(name,(a[0]+b[0])/2,(a[1]+b[1])/2,Math.hypot(b[0]-a[0],b[1]-a[1]),3.2,h,y,team,-Math.atan2(b[1]-a[1],b[0]-a[0]));
   const path=(name,points,team='neutral',h=16)=>{for(let i=1;i<points.length;i++)wall(name,points[i-1],points[i],team,h);};
   const portal=(name,a,b,width=22,height=12,team='neutral',total=16)=>{if(name!=='Micro gate'){width=Math.min(Math.hypot(b[0]-a[0],b[1]-a[1])-4,Math.max(width,22+width*.12));height=Math.max(height+6.7,15.7);total=Math.max(total,height+2);}else height=4.8;const dx=b[0]-a[0],dz=b[1]-a[1],n=Math.hypot(dx,dz),mx=(a[0]+b[0])/2,mz=(a[1]+b[1])/2,ux=dx/n,uz=dz/n,p=[mx-ux*width/2,mz-uz*width/2],q=[mx+ux*width/2,mz+uz*width/2];wall(name+' left',a,p,team,total);wall(name+' right',q,b,team,total);wall(name+' lintel',p,q,team,total-height,floor+height);passages.push({name,x:mx,z:mz,width,height,yaw:-Math.atan2(dz,dx)});};
@@ -77,7 +77,7 @@
  function direction(yaw,pitch){const c=Math.cos(pitch);return {x:Math.sin(yaw)*c,y:Math.sin(pitch),z:Math.cos(yaw)*c};}
  function aimDirection(s,yaw,pitch,relative=false){const d=direction(yaw,pitch);return relative?bodyVector(s,d):d;}
  function muzzle(s,size,yaw,pitch,relative=false){const d=aimDirection(s,yaw,pitch,relative),pivot=bodyVector(s,fittings(s).gun);return {x:s.x+(pivot.x+d.x*muzzleLength)*size,y:s.y+(pivot.y+d.y*muzzleLength)*size,z:s.z+(pivot.z+d.z*muzzleLength)*size};}
- function reward(p,match,winningTeam){const active=Math.max(0,Math.min(match.duration*60,p.activeSeconds||0));if(active<20)return 0;const cap=Math.min(60000,Math.floor(active/60*2000)),participation=Math.floor(active/60*100),win=winningTeam&&p.team===winningTeam?500:0;return Math.min(cap,participation+Math.min(p.rewardTags||0,Math.floor(active/2))*150+win);}
+ function reward(p,match,winningTeam){const active=Math.max(0,Math.min(match.duration*60,p.activeSeconds||0));if(active<20)return 0;const cap=Math.min(180000,Math.floor(active/60*6000)),participation=Math.floor(active/60*300),win=winningTeam&&p.team===winningTeam?1500:0;return Math.min(cap,participation+Math.min(p.rewardTags||0,Math.floor(active/2))*450+win);}
  function forSize(choice='big'){
   const arenaSize=choice==='small'?'small':'big',factor=arenaSize==='small'?.6:1;
   const rules={...api,arenaSize,arenaScale:factor,scale:scale*factor,halfX:halfX*factor,halfZ:halfZ*factor};

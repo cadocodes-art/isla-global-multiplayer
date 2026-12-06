@@ -85,14 +85,14 @@
   $('rooms').scrollTop=0;document.querySelector('.room-panel').scrollTop=0;(net.active?$('roomClose'):$('driverName')).focus({preventScroll:true});
  }
  function closeRoom(){open=false;$('rooms').classList.add('hidden');if(ui.started())ui.pause(false);else $('startBtn').focus();}
- net.closePanel=()=>{if(W.laser?.opened){W.laser.close();return true;}if(chatOpen){closeChat();return true;}if(!open)return false;closeRoom();return true;};
- net.panelOpen=()=>open||chatOpen||!!W.laser?.opened;
+ net.closePanel=()=>{if(W.playerMap?.close())return true;if(W.laser?.opened){W.laser.close();return true;}if(chatOpen){closeChat();return true;}if(!open)return false;closeRoom();return true;};
+ net.panelOpen=()=>open||chatOpen||!!W.playerMap?.opened||!!W.laser?.opened;
  function disposeRemote(remote){W.scene.remove(remote.mesh.root);const geometries=new Set(),materials=new Set(),textures=new Set();remote.mesh.root.traverse(o=>{if(o.geometry&&o.geometry!==W.unitBox&&!o.isSprite)geometries.add(o.geometry);if(o.material)for(const m of Array.isArray(o.material)?o.material:[o.material]){materials.add(m);if(m.map)textures.add(m.map);}});for(const g of geometries)g.dispose();for(const m of materials)m.dispose();for(const t of textures)t.dispose();}
  function clearRemotes(){for(const r of net.remotes.values())disposeRemote(r);net.remotes.clear();}
  function nameTag(name){const texture=W.textureCanvas(512,(c,s)=>{c.fillStyle='#10272be8';c.fillRect(0,160,s,110);c.strokeStyle='#b8edcb';c.lineWidth=4;c.strokeRect(2,162,s-4,106);c.fillStyle='#effff2';c.font='600 34px Arial';c.textAlign='center';c.fillText(name,256,228,480);});const sprite=new T.Sprite(new T.SpriteMaterial({map:texture,transparent:true,depthTest:false,depthWrite:false}));sprite.position.set(0,2.4,0);sprite.scale.set(2.6,2.6,1);return sprite;}
  function remoteFor(p){let remote=net.remotes.get(p.id);if(remote&&(remote.car!==p.state.car||remote.level!==IslaV22.level(p.state.upgradeLevel))){disposeRemote(remote);net.remotes.delete(p.id);remote=null;}
   if(!remote){const model=IslaV22.spec(W.carModels.find(m=>m.id===p.state.car)||W.carModels[0],p.state.upgradeLevel),mesh=W.makeCar({...model,color:IslaRules.validColor(p.state.color)?p.state.color:model.color},true);const tag=nameTag(p.name+(p.guest?' · Guest':''));mesh.root.add(tag);remote={mesh,tag,car:p.state.car,level:IslaV22.level(p.state.upgradeLevel),current:{...p.state},target:{...p.state},at:performance.now(),connected:p.connected};net.remotes.set(p.id,remote);}
-  if(IslaRules.validColor(p.state.color))remote.mesh.paint.color.set(p.state.color).convertSRGBToLinear();remote.target={...p.state};remote.at=performance.now();remote.connected=p.connected;return remote;
+  if(IslaRules.validColor(p.state.color))remote.mesh.paint.color.set(p.state.color).convertSRGBToLinear();remote.target={...p.state};remote.at=performance.now();remote.connected=p.connected;remote.name=p.name;remote.guest=p.guest!==false;remote.accountId=p.accountId||null;return remote;
  }
  function disconnectToSolo(message){closeChat(false);clearBubbles();chatReadyAt=chatPendingUntil=0;clearTimeout(retry);clearTimeout(connectTimeout);leaving=true;const old=socket;socket=null;old?.close();identity=null;saveIdentity();intent=null;connecting=false;net.active=net.connected=false;W.playSync?.clear();net.code='';net.id='';net.players=[];pendingAura=0;trafficTargets=null;clearRemotes();ui.restore();W.initTraffic();W.resetVehicle(true);drawRoster();status(message);}
  net.sendV24=send;
