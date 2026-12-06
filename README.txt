@@ -1,28 +1,26 @@
-ISLA V2.54 - UPDATE INSTRUCTIONS
+ISLA V2.55 - UPDATE INSTRUCTIONS
 
-1. Extract ISLA-V2.54-Bulk-Owner-Update.zip.
-2. Open the ISLA-V2.54-Bulk-Owner-Update folder inside it.
-3. On GitHub, open cadocodes-art/isla-global-multiplayer at the main file
-   list where package.json and prepare-cloudflare.cjs are visible.
-4. Choose Add file > Upload files. Upload EVERY FILE inside the extracted
-   folder in ONE commit. Include isla-v16-upload.json and README.txt.
-   Upload the files themselves, not the ZIP or the enclosing folder.
-5. Commit to the branch Cloudflare builds and wait for the deploy to finish.
-6. Refresh ISLA on all devices. The menu should say V2.54.
-7. Join a Global Room with a friend. Dots show car colors, account names
-   and FRIEND for accepted friends. Tap the map to expand it.
-8. To grant cars: open your owner dashboard > Owner Controls, find the
-   player, and choose Manage garage. Tick cars or use Select all. Choose
-   Unlock selected cars, or choose a level and Unlock through level.
-   The player should refresh ISLA to load changes made while they are driving.
-9. For Laser Tag, create a NEW room to test the higher rewards.
+1. Extract ISLA-V2.55-Online-Update.zip and open the folder inside it.
+2. Open cadocodes-art/isla-global-multiplayer on GitHub at the main file list.
+3. Add file > Upload files. Upload EVERY FILE from the extracted folder in
+   ONE commit, including isla-v16-upload.json, README.txt and playtest-release.json.
+   Upload the files, not the ZIP or enclosing folder.
+4. Commit to the branch Cloudflare builds. Wait for deployment to finish.
+5. Refresh ISLA on all devices. The menu should say V2.55. Rejoin Playplace.
+6. Existing Potatocubed and coolguy accounts receive PT badges. You can manage
+   roles under Owner dashboard > Playtesters. If either name was not found
+   in the database, search the account there and choose Make Playtester.
 
 Keep the existing Worker, wrangler.jsonc, databases, secrets and owner ID.
-Build command: npm run build
-Deploy command: npx wrangler deploy
-No manual database changes are required.
+Build: npm run build
+Deploy: npx wrangler deploy
+No new variables or Cloudflare services are required for this update.
+The build preserves your settings and adds protected Playtester asset routes.
 
-The update contains all changed files since V2.5, including the previous
-upload repairs and Arena refinements. Do not mix files from older ZIPs.
-ISLA-V2.54-Bulk-Owner-Complete-Source.zip is an optional complete source backup.
-The offline HTML does not need replacing for this online update.
+There is no raw V2.6 yet. When ready, request a PT release package; uploading
+that package will make its Playtest button available to PTs and the owner.
+Test saves are separate; the regular version stays available to everyone.
+
+This update includes the V2.54 player-map, bulk owner controls and triple
+Laser Tag aura changes. Do not mix files from older ZIPs.
+ISLA-V2.55-Complete-Source.zip is an optional full source backup.

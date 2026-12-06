@@ -1,0 +1,53 @@
+ISLA V2.55 - PLAYTESTERS AND PLAYPLACE FIXES
+
+1. Player map: tiny, unboxed names directly above smaller car-colored dots.
+   Compact labels use 3.5px text instead of 10-12px boxed labels. Friends
+   retain a small FRIEND suffix. The expanded map uses slightly larger text.
+2. Playplace global starts: 32 spaced entrance-area positions. They no longer
+   use the road segment through the maze. Refresh before rejoining; the
+   corrected Playplace room uses a new layout revision.
+3. Waterpark: the conveyor levels off before reaching the slide landing.
+   Its visible slats, driving surface and carrying force agree in height.
+   A starter-car simulation drives from the floor to the landing without a jump.
+4. Playtesters: existing accounts Potatocubed and coolguy get a large PT badge.
+   Roles bind to account IDs; a new account reusing a deleted name cannot
+   inherit the role. Owner dashboard > Playtesters can grant/remove access.
+   The owner can access raw builds too, without needing a PT badge.
+
+PLAYTEST WORKFLOW
+No raw V2.6 exists in this package. Eligible players see Playtester builds
+on their profile/main menu, with a no-build-yet message. When you request a
+raw release later, its update ZIP will include the test build alongside the
+regular game. Upload that ZIP's files together, as usual. The button will
+then say Playtest V2.6 (or that raw build's version).
+
+The first visit copies their normal garage into a separate test save.
+Test progress, created maps, account/social data and multiplayer rooms stay
+separate. Return to regular ISLA goes back to their normal progress.
+Use regular ISLA for passwords, recovery and signing out. The protected
+test pages use the player's existing sign-in; no new account or domain is
+needed. Main-game maps are available in the raw build; community content
+starts in the separate test database. Removing PT access blocks new requests.
+
+PACKAGING FUTURE BUILDS (for the developer)
+The normal release remains the primary public assets/server. pack-playtest.cjs
+can snapshot a raw public folder into playtest-release.json. Give every raw
+release a new ID, regenerate the upload manifest, and include the bundle in
+one matching update ZIP. build-playtest.cjs validates hashes, materializes
+the test assets and emits compact server metadata. Include any version-aware
+server changes a future release needs; the bundle alone contains client assets.
+Protected /playtest routes check the live account before returning assets or
+opening test APIs/sockets. Global/Laser storage names and account reward
+destinations stay in the test channel, including after hibernation.
+Cloudflare worker-first asset routing reference:
+https://developers.cloudflare.com/workers/static-assets/routing/worker-script/
+
+VALIDATION
+Real SQLite account checks cover both designated roles, owner authorization,
+revocation, test garage/map isolation and persistent test progress. Automated
+checks cover role-gated assets, isolated API/socket namespaces, browser save
+prefixes, checked raw bundles, tiny map labels, all 32 starts, conveyor geometry
+and a real starter-car drive onto the landing. Prior owner bulk controls and
+Laser Tag reward/wall behavior are retained. Worker build and upload checks
+are run on the finished update. Physical mobile and live online playtests
+are still needed after deployment.

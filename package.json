@@ -1,13 +1,13 @@
 {
   "name": "isla-drive-cloudflare",
-  "version": "2.54.0",
+  "version": "2.55.0",
   "private": true,
-  "description": "ISLA V2.54 — bulk owner unlocks, player map colors and triple Laser Tag rewards",
+  "description": "ISLA V2.55 — Playtesters and Playplace fixes",
   "engines": {
     "node": ">=22.0.0"
   },
   "scripts": {
-    "build": "node prepare-cloudflare.cjs && node scripts/build-world.cjs",
+    "build": "node prepare-cloudflare.cjs && node scripts/build-world.cjs && node scripts/build-playtest.cjs",
     "dev": "npm run build && node dev.cjs",
     "deploy": "npm run build && wrangler deploy",
     "check:worker": "wrangler deploy --dry-run --outdir build",
@@ -23,7 +23,8 @@
     "test:v251": "npm run build && node --test --test-concurrency=2 test/v251.test.cjs test/arena-physics.test.cjs test/laser.test.cjs test/laser-client.test.cjs test/laser-integration.test.cjs test/v25-harbor.test.cjs",
     "test:v252": "npm run build && node --test --test-concurrency=2 test/v251.test.cjs test/arena-physics.test.cjs test/laser.test.cjs test/laser-client.test.cjs test/laser-integration.test.cjs test/v25-harbor.test.cjs test/upload-check.test.cjs",
     "test:v253": "npm run build && node --test --test-concurrency=2 test/v251.test.cjs test/arena-physics.test.cjs test/arena-fittings.test.cjs test/arena-speed.test.cjs test/laser.test.cjs test/laser-client.test.cjs test/laser-integration.test.cjs test/upload-check.test.cjs test/f1-acceleration.test.cjs",
-    "test:v254": "npm run build && node v25-account-check.cjs && node --test test/laser.test.cjs test/laser-integration.test.cjs test/upload-check.test.cjs test/player-map.test.cjs test/owner-bulk-ui.test.cjs"
+    "test:v254": "npm run build && node v25-account-check.cjs && node --test test/laser.test.cjs test/laser-integration.test.cjs test/upload-check.test.cjs test/player-map.test.cjs test/owner-bulk-ui.test.cjs",
+    "test:v255": "npm run build && node v25-account-check.cjs && node --test test/player-map.test.cjs test/playtest.test.cjs test/playplace-v255.test.cjs test/laser-integration.test.cjs test/upload-check.test.cjs"
   },
   "devDependencies": {
     "miniflare": "5.20261012.1-beta",

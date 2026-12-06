@@ -1,7 +1,7 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const root=__dirname,file=path.join(root,'isla-v16-upload.json'),manifest=JSON.parse(fs.readFileSync(file,'utf8'));
-const additions={'owner-bulk-ui.test.cjs':'test/owner-bulk-ui.test.cjs','player-map.js':'public/player-map.js','player-map.test.cjs':'test/player-map.test.cjs','arena-speed.test.cjs':'test/arena-speed.test.cjs',
+const additions={'playtest-accounts.js':'src/playtest-accounts.js','playtest-router.js':'src/playtest-router.js','playtest-release.json':'playtest-release.json','playtest-meta.json':'src/playtest-meta.json','playtest-ui.js':'public/playtest-ui.js','playtest-runtime.js':'playtest-runtime.js','build-playtest.cjs':'scripts/build-playtest.cjs','pack-playtest.cjs':'scripts/pack-playtest.cjs','playtest.test.cjs':'test/playtest.test.cjs','playplace-v255.test.cjs':'test/playplace-v255.test.cjs','owner-bulk-ui.test.cjs':'test/owner-bulk-ui.test.cjs','player-map.js':'public/player-map.js','player-map.test.cjs':'test/player-map.test.cjs','arena-speed.test.cjs':'test/arena-speed.test.cjs',
  'F1-Fix-Notes.md':'F1-Fix-Notes.md',
  'f1-acceleration.test.cjs':'test/f1-acceleration.test.cjs',
  'grapple-timer.test.cjs':'test/grapple-timer.test.cjs',
@@ -47,7 +47,7 @@ const additions={'owner-bulk-ui.test.cjs':'test/owner-bulk-ui.test.cjs','player-
  'refresh-manifest.cjs':'refresh-manifest.cjs','dev.cjs':'dev.cjs'
 };
 for(const [name,destination] of Object.entries(additions))if(fs.existsSync(path.join(root,name))&&!manifest.files.some(f=>f.name===name))manifest.files.push({name,destination});
-manifest.version='2.54';
+manifest.version='2.55';
 for(const entry of manifest.files){const bytes=fs.readFileSync(path.join(root,entry.name));entry.sha256=crypto.createHash('sha256').update(bytes).digest('hex');if('size' in entry)entry.size=bytes.length;}
 fs.writeFileSync(file,JSON.stringify(manifest,null,2)+'\n');
-console.log('V2.54 manifest: '+manifest.files.length+' verified source files.');
+console.log('V2.55 manifest: '+manifest.files.length+' verified source files.');

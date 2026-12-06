@@ -4,7 +4,7 @@
  const road=(name,points,width,color)=>{const samples=points.map((p,i)=>{const a=points[Math.max(0,i-1)],b=points[Math.min(points.length-1,i+1)],t=new T.Vector3(b.x-a.x,b.y-a.y,b.z-a.z).normalize(),right=new T.Vector3(t.z,0,-t.x).normalize(),up=new T.Vector3().crossVectors(t,right).normalize();return {...p,tangent:{x:t.x,y:t.y,z:t.z},right:{x:right.x,y:0,z:right.z},up:{x:up.x,y:up.y,z:up.z},width};}),r={name,width,color,thickness:.7,surface:'asphalt',conform:false,elevated:true,v20:true,samples};samples.forEach((p,index)=>{p.road=r;p.index=index;});P.roads.push(r);return r;};
  P.addWaterRoad=road;
  const line=(a,b,n=60)=>Array.from({length:n+1},(_,i)=>({x:W.mix(a.x,b.x,i/n),y:W.mix(a.y,b.y,i/n),z:W.mix(a.z,b.z,i/n)}));
- for(const b of L.belts){const sx=Math.sin(b.yaw),sz=Math.cos(b.yaw);road('CONVEYOR '+(b.id+1),line({x:b.x-sx*b.d/2,y:b.y+.03,z:b.z-sz*b.d/2},{x:b.x+sx*b.d/2,y:b.y+b.rise+.03,z:b.z+sz*b.d/2}),b.w,'#425467');}
+ for(const b of L.belts){const sx=Math.sin(b.yaw),sz=Math.cos(b.yaw);road('CONVEYOR '+(b.id+1),Array.from({length:131},(_,i)=>{const along=b.d*(i/130-.5);return {x:b.x+sx*along,y:IslaConveyorSurface(b,along).height+.03,z:b.z+sz*along};}),b.w,'#425467');}
  road('Water park landing',line({x:258,y:37.03,z:-307},{x:548,y:37.03,z:-307}),26,'#74d6d1');
  for(const [x,color]of [[337,'#f2ac5d'],[468,'#70d8da']])road('Water slide',Array.from({length:91},(_,i)=>{const t=i/90,u=W.clamp((t-.07)/.86,0,1);return {x,y:12.05+25*(1-u*u*(3-2*u)),z:-307+t*110};}),20,color);
  W.installMakerDriving(P.roads,W.height);P.sports.addTriangles(W.makerRoadTriangles.filter(d=>d.road.v20));
@@ -21,6 +21,6 @@
   label(fixed,['WATER PARK','RIDE THE BELT UP'],270,24,-155,42);label(fixed,['GIANT BOWLING','2 LANES · 2 ROLLS'], -105,38,347,68);
  };
  const animate=W.animateMap;W.animateMap=(dt,time)=>{animate(dt,time);for(const l of A.lanes){l.pinMeshes?.forEach((g,i)=>{const p=l.pins[i];g.visible=!p.removed;g.position.set(p.x,12.1,p.z);g.rotation.set(p.tilt, p.yaw,0,'YXZ');});const text=[l.owner?l.name+' · ROLL '+l.roll:'LANE '+(l.id+1)+' · OPEN',l.result,l.phase==='rolling'?'BALL IN PLAY':l.phase==='returning'?'BALL RETURNING…':l.phase==='ready'&&l.owner?'YOUR SECOND ROLL':'PUSH THE BALL'];const key=text.join('|');if(l.board&&key!==l.labelText){l.board.draw(text);l.labelText=key;}}
-  for(const b of A.belts)for(let i=0;i<(b.slats?.length||0);i++){const u=((i*3+P.clock*b.speed*b.dir)%b.d+b.d)%b.d-b.d/2,si=Math.sin(b.yaw),co=Math.cos(b.yaw),s=b.slats[i];s.position.set(b.x+si*u,b.y+.13+b.rise*(u/b.d+.5),b.z+co*u);s.rotation.set(-Math.atan2(b.rise,b.d),b.yaw,0,'YXZ');}for(const m of P.poolMeshes||[])m.material.opacity=.67+Math.sin(time*1.5)*.025;
+  for(const b of A.belts)for(let i=0;i<(b.slats?.length||0);i++){const u=((i*3+P.clock*b.speed*b.dir)%b.d+b.d)%b.d-b.d/2,si=Math.sin(b.yaw),co=Math.cos(b.yaw),s=b.slats[i],surface=IslaConveyorSurface(b,u);s.position.set(b.x+si*u,surface.height+.13,b.z+co*u);s.rotation.set(-Math.atan(surface.slope),b.yaw,0,'YXZ');}for(const m of P.poolMeshes||[])m.material.opacity=.67+Math.sin(time*1.5)*.025;
  };
 })();

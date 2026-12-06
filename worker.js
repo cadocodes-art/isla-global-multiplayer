@@ -1,4 +1,5 @@
 
+import {handlePlaytest,playtestCommunity,validPlaytestId} from './playtest-router.js';
 import {createLaserRoom} from './laser-room.js';
 import {createPlayground} from './playground.js';
 import {DurableObject} from 'cloudflare:workers';
@@ -22,9 +23,10 @@ function serial(p){const {ws,previous,...saved}=p;return saved;}
 export class GlobalRoom extends DurableObject {
  modelFor(state){const model=modelFor(state);return this.mapId==='arena'?globalThis.IslaLaser.carSpec(model):model;}
  constructor(ctx,env){
-  super(ctx,env);this.ctx=ctx;this.env=env;this.players=new Map();this.meta=new Map();this.attempts=new Map();this.configureMap('islands');this.mapBound=false;this.lastTick=Date.now();this.lastFrame=0;this.emptyAt=Date.now();this.nextAlarm=0;
+  super(ctx,env);this.ctx=ctx;this.baseEnv=env;this.env=env;this.players=new Map();this.meta=new Map();this.attempts=new Map();this.configureMap('islands');this.mapBound=false;this.lastTick=Date.now();this.lastFrame=0;this.emptyAt=Date.now();this.nextAlarm=0;
   ctx.blockConcurrencyWhile(async()=>{
 
+   const channel=await ctx.storage.get('playtest-channel');if(channel){this.playtestRelease=channel;this.env=playtestCommunity(this.baseEnv,channel);}
    const saved=await ctx.storage.get('world-v2');
    if(saved){if(saved.custom)this.configureCustom(saved.custom);else this.configureMap(saved.arenaSize||saved.mapId||'islands');this.mapBound=true;this.v24.restore(saved.v24);if(saved.playground&&this.playground)this.playground.restore(saved.playground);const sameBuildings=Array.isArray(saved.hp)&&saved.hp.length===this.hp.length;if(sameBuildings)this.hp=saved.hp.map((hp,i)=>this.world.buildings[i].indestructible?100:hp);this.fallenTrees=saved.fallenTrees||[];this.props=saved.props||[];this.hits=sameBuildings?(saved.hits||[]):[];this.nukes=saved.nukes||[];this.emptyAt=saved.emptyAt||0;
     if(saved.traffic?.length===this.world.traffic.length)this.traffic=saved.traffic.map(t=>place(t,this.world));
@@ -36,6 +38,7 @@ export class GlobalRoom extends DurableObject {
    this.nextAlarm=await ctx.storage.getAlarm()||0;this.cleanup();
   });
  }
+ async preparePlaytest(id){if(!validPlaytestId(id))throw Error('Invalid playtest release');if(this.playtestRelease&&this.playtestRelease!==id)throw Error('Wrong playtest release');if(this.playtestRelease===id)return;this.playtestRelease=id;this.env=playtestCommunity(this.baseEnv,id);await this.ctx.storage.put('playtest-channel',id);}
  configureMap(mapId){this.mapId=['city','peaks','playplace','fern','harbor'].includes(mapId)?mapId:'islands';this.world=this.mapId==='islands'?world:world.maps[this.mapId];this.hp=this.world.buildings.map(()=>100);this.hits=[];this.fallenTrees=[];this.props=[];this.nukes=[];this.traffic=freshTraffic(this.world);this.playground=this.mapId==='playplace'?createPlayground(this.world.playground,world.cars):null;this.v24=createV24(this.world);}
  configureCustom(info){this.custom=info;this.mapId='custom:'+info.id;this.world=globalThis.IslaMaker.worldData(info.document);this.hp=this.world.buildings.map(()=>100);this.hits=[];this.fallenTrees=[];this.props=[];this.nukes=[];this.traffic=freshTraffic(this.world);this.v24=createV24(this.world,info.document);}
  async prepareCustom(info){if(this.mapBound){if(!this.custom||this.custom.id!==info.id||this.custom.revision!==info.revision)throw Error('Map version mismatch');return;}this.configureCustom(info);this.mapBound=true;await this.checkpoint();}
@@ -70,7 +73,7 @@ export class GlobalRoom extends DurableObject {
  }
  async join(ws,data){
   if(this.playerFor(ws))return reply(ws,{type:'error',message:'You are already in the global room.'});
-  if(this.mapId==='playplace'&&data.playplaceRevision!==9)return reply(ws,{type:'error',message:'Refresh the game to load the updated Playplace.'});
+  if(this.mapId==='playplace'&&data.playplaceRevision!==10)return reply(ws,{type:'error',message:'Refresh the game to load the updated Playplace.'});
   if(this.mapId==='peaks'&&data.peaksRevision!==5)return reply(ws,{type:'error',message:'Refresh the game to load Islayan Peak V2.37.'});
   if(data.v!==rules.protocol)return reply(ws,{type:'error',message:'Refresh the game to join this version.'});
   const account=this.meta.get(ws)?.account;if(account)data.name=account.username;
@@ -187,7 +190,7 @@ export class GlobalRoom extends DurableObject {
  async alarm(){this.nextAlarm=0;this.detonateNukes(Date.now());this.cleanup();await this.checkpoint();if(this.players.size||this.meta.size||this.nukes.length)await this.schedule();}
 }
 export const LaserRoom=createLaserRoom(GlobalRoom,{world,createV24,models});
-export default {
+export const game = {
  async fetch(request,env){
   const url=new URL(request.url);
   if(url.pathname.startsWith('/api/laser/')||url.pathname==='/laser-ws'){
@@ -200,7 +203,7 @@ export default {
    return Response.json({error:'Not found'},{status:404});
   }
   if(url.pathname.startsWith('/api/')){if(!env.COMMUNITY)return Response.json({error:'Complete the V1.6 CommunityHub setup.'},{status:503});return env.COMMUNITY.getByName('isla-community-v16').fetch(request);}
-  if(url.pathname==='/healthz')return Response.json({ok:true,release:'2.52',room:'GLOBAL',capacity:rules.capacity,version:rules.protocol,maps:['islands','city','peaks','playplace','fern','harbor','arena']});
+  if(url.pathname==='/healthz')return Response.json({ok:true,release:'2.55',room:'GLOBAL',capacity:rules.capacity,version:rules.protocol,maps:['islands','city','peaks','playplace','fern','harbor','arena']});
   if(url.pathname==='/ws'){
    if(url.searchParams.get('map')==='obstacle')return new Response('Void Run has been replaced by Islayan Peak. Refresh your game.',{status:410});
    if(request.method!=='GET'||request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return new Response('WebSocket required',{status:426});
@@ -210,9 +213,11 @@ export default {
    if(!headers.has('X-Isla-Account'))return new Response('Sign in to join a global room.',{status:401});
    const mapId=url.searchParams.get('map');if(mapId==='arena')return new Response('Use Host or Join in the Arena menu.',{status:400});let room;
    if(mapId?.startsWith('custom:')){if(!hub)return new Response('Community maps are unavailable',{status:503});try{const info=await hub.internalMap(mapId.slice(7));if(Number(url.searchParams.get('revision'))!==info.revision)return new Response('A new version of this map is available. Refresh before joining.',{status:409});room=env.GLOBAL.getByName('custom-'+info.id+'-r'+info.revision);await room.prepareCustom(info);}catch{return new Response('This map is not available. Refresh the map page.',{status:404});}}
-   else room=env.GLOBAL.getByName(mapId==='harbor'?'isla-global-harbor-v1':mapId==='fern'?'isla-global-fern-v1':mapId==='playplace'?'isla-global-playplace-v9':mapId==='peaks'?'isla-global-peaks-v5':mapId==='city'?'isla-global-city-v4':'isla-global-v2');
+   else room=env.GLOBAL.getByName(mapId==='harbor'?'isla-global-harbor-v1':mapId==='fern'?'isla-global-fern-v1':mapId==='playplace'?'isla-global-playplace-v10':mapId==='peaks'?'isla-global-peaks-v5':mapId==='city'?'isla-global-city-v4':'isla-global-v2');
    return room.fetch(new Request(request,{headers}));
   }
   return env.ASSETS?env.ASSETS.fetch(request):new Response('Not found',{status:404});
  }
 };
+
+export default {async fetch(request,env){return await handlePlaytest(request,env,(req,bindings)=>game.fetch(req,bindings))||game.fetch(request,env);}};
