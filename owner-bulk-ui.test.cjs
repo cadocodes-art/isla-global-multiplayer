@@ -17,6 +17,7 @@ function fixture(owner=true,owned=['classic']){
   if(body.action==='bulk-lock'){g.owned=g.owned.filter(id=>!body.cars.includes(id));for(const id of body.cars)g.upgrades[id]=g.levels[id]=1;if(!g.owned.includes(g.selected))g.selected=g.owned[0];}
   if(body.action==='currency'){const field={aura:'balance',lifetime:'earned',iscoins:'iscoins'}[body.currency];g[field]+=body.amount*(body.direction==='give'?1:-1);}
   if(body.action==='upgrade')g.upgrades[body.car]=body.level;
+  if(body.action==='bulk-level')for(const id of body.cars){g.upgrades[id]=body.level;g.levels[id]=Math.min(g.levels[id],body.level);}
   return {username:'Player',garage:structuredClone(g)};
  }};
  const context={Isla:{carModels:[{id:'classic',name:'Bahia Classic',price:1},{id:'f1',name:'F1',price:2},{id:'inferno',name:'Inferno',price:3}],garage:{}},IslaV22:{prices:{classic:1,f1:2,inferno:3}},IslaCommunity:C,localStorage:{getItem:()=>null,setItem(){}},crypto:require('node:crypto').webcrypto,document:{head:{append(){}},createElement:tag=>new El(tag),addEventListener(){},getElementById:()=>null},setInterval(){},FormData:Form};vm.runInNewContext(fs.readFileSync(path.join(root,'v25-ui.js'),'utf8'),context);const box=new El();return {C,box,calls,errors,modals,g};
@@ -24,16 +25,18 @@ function fixture(owner=true,owned=['classic']){
 async function open(f){await f.C.openV25OwnerControls(f.box);await f.box.querySelector('[data-garage]').onclick();}
 const bulk=f=>f.box.querySelector('[data-action="bulk"]'),submit=f=>bulk(f).onsubmit({preventDefault(){}}),choose=(f,value)=>{const el=f.box.querySelector('#v257CarAction');el.value=value;el.onchange();};
 function check(f,id,value=true){const el=bulk(f).querySelector('input[value="'+id+'"]');el.checked=value;el.onchange();}
+function setLevel(f,value){const el=bulk(f).querySelector('[name="level"]');el.value=String(value);el.onchange();}
 
-test('owner sees one task at a time, with enabled car choices and current upgrade levels',async()=>{
+test('only Cars and Currency remain; the combined list handles all car and upgrade actions',async()=>{
  const f=fixture();await open(f);assert.equal(f.box.querySelectorAll('[data-owner-panel]').filter(el=>!el.hidden).length,1);assert.equal(f.box.querySelector('[data-owner-panel="cars"]').hidden,false);assert(!bulk(f).querySelector('input[name="cars"]').disabled);assert(f.box.querySelector('#v257ApplyCars').disabled);
  f.box.querySelector('[data-owner-tab="currency"]').onclick();assert(!f.box.querySelector('[data-owner-panel="currency"]').hidden);assert(f.box.querySelector('[data-owner-panel="cars"]').hidden);
- f.box.querySelector('[data-owner-tab="upgrade"]').onclick();assert(!f.box.querySelector('[data-owner-panel="upgrade"]').hidden);assert.equal(f.box.querySelector('[data-action="upgrade"]').querySelector('[name="level"]').value,'3');assert(!f.box.querySelector('[data-action="car"]'),'single and multi-car controls are unified');
+ assert.equal(f.box.querySelectorAll('[data-owner-tab]').length,2);assert(!f.box.querySelector('[data-owner-tab="upgrade"]'));assert(!f.box.querySelector('[data-action="upgrade"]'));assert(!f.box.querySelector('[data-action="car"]'));
+ f.box.querySelector('[data-owner-tab="cars"]').onclick();choose(f,'set-level');assert(!f.box.querySelector('#v257GrantLevel').hidden);assert.equal(f.box.querySelector('#v257LevelCaption').textContent,'Set exact level');assert(bulk(f).querySelector('input[value="f1"]').disabled,'exact levels apply to unlocked cars only');
 });
 test('search and ownership filters preserve selection; one batch grants cars or upgrades',async()=>{
  const f=fixture();await open(f);const q=f.box.querySelector('#v257CarSearch');q.value='F1';q.oninput();bulk(f).querySelector('[data-pick="shown"]').onclick();assert(f.box.querySelector('#v257Selected').textContent.startsWith('1 selected'));
  const filter=f.box.querySelector('#v257CarFilter');filter.value='owned';filter.onchange();assert(!f.box.querySelector('#v257NoCars').hidden);assert(bulk(f).querySelector('input[value="f1"]').checked,'filtered-out selections remain selected');
- q.value='';q.oninput();filter.value='all';filter.onchange();bulk(f).querySelector('[data-pick="shown"]').onclick();choose(f,'upgrades');bulk(f).querySelector('[name="level"]').value='2';await submit(f);
+ q.value='';q.oninput();filter.value='all';filter.onchange();bulk(f).querySelector('[data-pick="shown"]').onclick();choose(f,'upgrades');setLevel(f,2);await submit(f);
  let p=f.calls.at(-1).body;assert.equal(p.action,'bulk');assert.equal(p.level,2);assert.deepEqual([...p.cars].sort(),['classic','f1','inferno']);assert.equal(f.g.upgrades.classic,3,'higher unlocked levels retained');
  choose(f,'cars');await submit(f);p=f.calls.at(-1).body;assert.equal(p.level,1);assert.equal(p.id,'player');assert(p.operation);bulk(f).querySelector('[data-pick="clear"]').onclick();assert(f.box.querySelector('#v257ApplyCars').disabled);
 });
@@ -47,7 +50,14 @@ test('non-owners are denied; a failed request keeps selections and reuses its re
  assert.equal(f.box.querySelector('#v25OwnerResult').textContent,'Try again');assert(!f.box.querySelector('#v257ApplyCars').disabled);assert.equal(bulk(f).querySelectorAll('input[name="cars"]').filter(n=>n.checked).length,3);assert(!f.box.querySelector('#v25ChooseAccount').disabled);
  f.C.fail=false;await submit(f);assert.equal(f.calls.at(-1).body.operation,operation,'network retry does not duplicate a saved owner operation');
 });
-test('currency and exact upgrade controls submit the chosen action and retain their active panel',async()=>{
+test('currency and bulk level setting retain their active panel and chosen level',async()=>{
  const f=fixture(true,['classic','f1']);await open(f);f.box.querySelector('[data-owner-tab="currency"]').onclick();let form=f.box.querySelector('[data-action="currency"]');form.querySelector('[name="currency"]').value='iscoins';form.querySelector('[name="direction"]').value='take';form.querySelector('[name="amount"]').value='2';await form.onsubmit({preventDefault(){}});assert.equal(f.g.iscoins,5);assert.equal(f.g.balance,42);assert(!f.box.querySelector('[data-owner-panel="currency"]').hidden);
- f.box.querySelector('[data-owner-tab="upgrade"]').onclick();form=f.box.querySelector('[data-action="upgrade"]');const car=form.querySelector('[name="car"]');car.value='f1';car.onchange();assert.equal(form.querySelector('[name="level"]').value,'2');form.querySelector('[name="level"]').value='3';await form.onsubmit({preventDefault(){}});assert.equal(f.calls.at(-1).body.level,3);assert.equal(f.calls.at(-1).body.car,'f1');assert(!f.box.querySelector('[data-owner-panel="upgrade"]').hidden);
+ f.box.querySelector('[data-owner-tab="cars"]').onclick();choose(f,'set-level');bulk(f).querySelector('[data-pick="shown"]').onclick();setLevel(f,3);await submit(f);assert.equal(f.calls.at(-1).body.level,3);assert.equal(f.calls.at(-1).body.action,'bulk-level');assert.deepEqual([...f.calls.at(-1).body.cars],['classic','f1']);assert(!f.box.querySelector('[data-owner-panel="cars"]').hidden);assert.equal(f.modals.length,0,'raising levels needs no downgrade confirmation');assert.equal(f.g.levels.f1,2,'equipped level is kept when granting higher unlocks');
+});
+test('resetting several cars confirms, can be cancelled, and keeps cars unlocked after approval',async()=>{
+ const f=fixture(true,['classic','f1','inferno']);await open(f);choose(f,'set-level');check(f,'classic');check(f,'f1');setLevel(f,1);assert(f.box.querySelector('#v257ApplyCars').textContent.includes('Level 1'));f.C.confirmed=false;const before=f.calls.length;await submit(f);assert.equal(f.calls.length,before);assert.equal(f.g.upgrades.classic,3);assert(f.modals[0][1].includes('cars stay unlocked'));
+ f.C.confirmed=true;await submit(f);const p=f.calls.at(-1).body;assert.equal(p.action,'bulk-level');assert.equal(p.level,1);assert.deepEqual([...p.cars],['classic','f1']);assert.equal(f.g.upgrades.classic,1);assert.equal(f.g.levels.classic,1);assert.equal(f.g.upgrades.f1,1);assert.deepEqual(f.g.owned,['classic','f1','inferno']);assert.equal(f.g.balance,42);assert.equal(f.g.iscoins,7);assert.equal(bulk(f).querySelector('[name="level"]').value,'1','chosen target level survives saving');assert.equal(f.box.querySelector('#v257CarAction').value,'set-level');
+});
+test('bulk sets drop locked selections and retain retry identifiers after a failed downgrade',async()=>{
+ const f=fixture(true,['classic','f1']);await open(f);bulk(f).querySelector('[data-pick="shown"]').onclick();choose(f,'set-level');assert(!bulk(f).querySelector('input[value="inferno"]').checked);assert(bulk(f).querySelector('input[value="inferno"]').disabled);setLevel(f,2);f.C.fail=true;await submit(f);const p=f.calls.at(-1).body;assert.deepEqual([...p.cars],['classic','f1']);assert.equal(p.level,2);assert(!f.box.querySelector('#v257ApplyCars').disabled);assert(f.box.querySelector('#v25OwnerResult').textContent.includes('Try again'));f.C.fail=false;await submit(f);assert.equal(f.calls.at(-1).body.operation,p.operation);assert.equal(f.g.upgrades.classic,2);assert.equal(f.g.upgrades.f1,2);assert.equal(f.g.levels.classic,2);
 });

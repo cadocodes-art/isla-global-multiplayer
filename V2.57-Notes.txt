@@ -1,31 +1,36 @@
-ISLA V2.57 - CLEANER OWNER CONTROLS
+ISLA V2.57 REVISED - COMBINED OWNER CAR CONTROLS
 
-Owner Dashboard > Owner Controls > Manage garage
-- Three separate tabs: Cars, Currency, Upgrade levels. One task at a time.
-- Player name and wallet balances stay at the top.
-- One car list replaces overlapping single-car and multi-car forms.
-- Search names and filter All / Unlocked / Locked. Select shown or clear.
-- Choose Unlock cars, Unlock cars & upgrades, or Lock cars, then apply.
-- Locking shows a confirmation listing affected cars and resets their
-  upgrades to Level 1. At least one car must remain unlocked.
-- If the equipped car is locked, another unlocked car is selected.
-- Higher upgrade grants are preserved; currency is not spent or refunded.
-- Currency controls change one chosen balance. Upgrade levels sets an exact
-  level for one owned car; bulk upgrade grants live in the Cars tab.
-- A failed request retains its selection and retry identifier.
-- Server checks owner authorization, validates the whole batch, writes it
-  atomically and records the result in Moderation history.
+Owner Dashboard > Owner Controls > Manage garage now has just Cars and Currency.
+The separate Upgrade Levels tab has been removed.
 
-Player accounts should refresh after an owner changes their garage.
-Existing owner and Playtester badges, test-build isolation, global map
-labels, Playplace fixes and gameplay are retained. No raw V2.6 is included.
+CARS ACTIONS
+- Unlock cars: grants ownership and preserves higher upgrades.
+- Unlock cars & upgrades: grants ownership and unlocks through your chosen
+  level for multiple cars; existing higher levels are kept.
+- Set / reset upgrades: select already-unlocked cars and set their upgrade
+  unlocks to exactly Level 1, 2 or 3. Level 1 resets upgrades without locking
+  the cars. Equipped levels are lowered only if above the new limit.
+  Raising the unlocked level does not force a higher equipped level.
+- Lock cars: removes ownership and resets those cars' upgrades. At least
+  one car must remain unlocked. A locked equipped car is replaced by an
+  unlocked car. This retains the previous V2.57 behavior.
+
+Search/filter the shared car list, select cars, choose a level if needed,
+and apply. Lowering upgrades shows a confirmation with affected cars and
+old/new levels. Locked cars cannot be selected for exact upgrade changes.
+The selected action and target level stay selected after saving.
+
+Available Aura, lifetime Aura, Iscoins, colors and unselected cars remain
+unchanged by upgrade actions. Each batch is checked and saved together on
+the server, requires the owner account, and is logged in Moderation history.
+Repeated requests use the same operation ID to avoid applying changes twice.
+Players already signed in should refresh to load changed garages.
 
 VALIDATION
-Real SQLite account checks cover bulk-lock permissions, invalid batches,
-last-car protection, equipped-car fallback, wallet and upgrade preservation,
-repeat requests and cross-device saves. UI event checks cover tabs, filters,
-selection, confirmation/cancel, retries, currency and exact upgrade controls.
-The prepared upload and Cloudflare Worker build are checked before packaging.
-
-Browser layout preview could not load in this environment. A visual check
-on the deployed game and physical mobile testing remain unverified.
+UI event tests cover the two tabs, ownership filters, exact multi-car sets,
+confirmation/cancel, resets that preserve ownership, retries, lock/grant
+controls and currency controls. Real SQLite account tests cover permissions,
+whole-batch validation, equipped-level limits, balances, unselected cars,
+audit records, idempotency and cross-device saves.
+The update manifest, Cloudflare build and ZIP contents are verified.
+Browser appearance and physical mobile playtesting remain unverified.

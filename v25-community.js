@@ -44,7 +44,7 @@ export async function v25Route(h,{path,method,url,body,a,need,admin}){
   label=(body.unlock?'Unlocked ':'Removed ')+body.car;
  }else if(body.action==='upgrade'){
   if(!g.owned.includes(body.car)||![1,2,3].includes(body.level))fail('Choose an owned car and level 1, 2 or 3.');g.upgrades[body.car]=body.level;g.levels[body.car]=Math.min(g.levels[body.car]||1,body.level);label=body.car+' upgrade unlocked through '+body.level;
- }else if(body.action==='bulk'||body.action==='bulk-lock'){
+ }else if(body.action==='bulk'||body.action==='bulk-lock'||body.action==='bulk-level'){
   const prices=globalThis.IslaV22.prices;
   if(!Array.isArray(body.cars)||!body.cars.length||body.cars.length>Object.keys(prices).length||body.cars.some(car=>typeof car!=='string'||!Object.hasOwn(prices,car)))fail('Select one or more valid cars.');
   const cars=[...new Set(body.cars)];
@@ -55,6 +55,11 @@ export async function v25Route(h,{path,method,url,body,a,need,admin}){
    for(const car of locked){delete g.upgrades[car];delete g.levels[car];audit(h,a,'Bulk car lock',id,account.username+': '+car+' locked; upgrades reset');}
    if(!remaining.includes(g.selected))g.selected=remaining[0];
    label='Locked '+locked.length+' selected car'+(locked.length===1?'':'s')+'; upgrades reset; balances unchanged';
+  }else if(body.action==='bulk-level'){
+   if(![1,2,3].includes(body.level))fail('Choose upgrade level 1, 2 or 3.');
+   if(cars.some(car=>!g.owned.includes(car)))fail('Select unlocked cars to set or reset their upgrades.');
+   for(const car of cars){const before=g.upgrades[car]||1;g.upgrades[car]=body.level;g.levels[car]=Math.min(g.levels[car]||1,body.level);audit(h,a,'Bulk upgrade level',id,account.username+': '+car+' level '+before+' → '+body.level);}
+   label='Set '+cars.length+' selected car'+(cars.length===1?'':'s')+' to upgrade level '+body.level+'; ownership and balances unchanged';
   }else{
   if(![1,2,3].includes(body.level))fail('Choose upgrade level 1, 2 or 3.');
   g.owned=[...new Set([...g.owned,...cars])];g.starterPending=false;if(!g.owned.includes(g.selected))g.selected=cars[0];

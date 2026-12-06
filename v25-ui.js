@@ -31,7 +31,7 @@
  `;document.head.append(style);
  C.openV25OwnerControls=async box=>{
   if(!C.account?.owner)return;
-  let target=null,busy=false,selected=new Set(),panel='cars',mode='cars',filter='all',carQuery='',retry=null,searchRequest=0;
+  let target=null,busy=false,selected=new Set(),panel='cars',mode='cars',upgradeLevel='3',filter='all',carQuery='',retry=null,searchRequest=0;
   const catalog=()=>[...W.carModels].sort((a,b)=>(IslaV22.prices[a.id]||a.price)-(IslaV22.prices[b.id]||b.price));
   async function search(q=''){
    const request=++searchRequest,d=await C.api('admin/v24/list?kind=accounts&q='+encodeURIComponent(q));if(!box.isConnected||request!==searchRequest)return;
@@ -39,10 +39,10 @@
    box.querySelector('form').onsubmit=e=>{e.preventDefault();search(e.target.querySelector('input').value).catch(e=>C.toast(e.message,true));};
    box.querySelectorAll('[data-garage]').forEach(b=>b.onclick=async()=>{if(busy)return;busy=true;try{await open(b.dataset.garage);}catch(e){C.toast(e.message,true);}finally{busy=false;}});
   }
-  async function open(id){target=await C.api('admin/v25/garage?id='+encodeURIComponent(id));selected.clear();panel='cars';mode='cars';filter='all';carQuery='';retry=null;busy=false;draw();}
+  async function open(id){target=await C.api('admin/v25/garage?id='+encodeURIComponent(id));selected.clear();panel='cars';mode='cars';upgradeLevel='3';filter='all';carQuery='';retry=null;busy=false;draw();}
   function carForm(cars,g){return `<form data-action="bulk" class="v257-panel" data-owner-panel="cars">
    <div><h3>Cars</h3><p class="o-muted">Choose an action, then select the cars it should affect.</p></div>
-   <div class="v257-action-row"><label>Action<select id="v257CarAction"><option value="cars">Unlock cars</option><option value="upgrades">Unlock cars & upgrades</option><option value="lock">Lock cars</option></select></label><label id="v257GrantLevel">Unlock through<select name="level"><option value="2">Level 2</option><option value="3" selected>Level 3 · all upgrades</option></select></label></div>
+   <div class="v257-action-row"><label>Action<select id="v257CarAction"><option value="cars">Unlock cars</option><option value="upgrades">Unlock cars & upgrades</option><option value="set-level">Set / reset upgrades</option><option value="lock">Lock cars</option></select></label><label id="v257GrantLevel"><b id="v257LevelCaption">Unlock through</b><select name="level"><option value="1">Level 1</option><option value="2">Level 2</option><option value="3" selected>Level 3 · all upgrades</option></select></label></div>
    <div class="v257-find-row"><label>Find a car<input id="v257CarSearch" type="search" placeholder="Search car names" value="${E(carQuery)}"></label><label>Show<select id="v257CarFilter"><option value="all">All cars</option><option value="owned">Unlocked cars</option><option value="locked">Locked cars</option></select></label></div>
    <div class="v257-selection-tools"><button type="button" data-pick="shown">Select shown</button><button type="button" data-pick="clear">Clear selection</button><span id="v257Selected" role="status"></span></div>
    <div class="v257-car-list">${cars.map(m=>`<label class="v257-car-choice" data-car="${E(m.id)}"><input type="checkbox" name="cars" value="${E(m.id)}" ${selected.has(m.id)?'checked':''}><span><strong>${E(m.name)}</strong><small>${g.owned.includes(m.id)?'Unlocked · level '+g.upgrades[m.id]:'Locked'}</small></span></label>`).join('')}</div><p id="v257NoCars" class="o-muted" hidden>No cars match this search.</p>
@@ -51,45 +51,47 @@
    if(!box.isConnected)return;const g=target.garage,cars=catalog();
    box.innerHTML=`<div class="v257-owner"><div class="v257-account-head"><div><small>MANAGING PLAYER</small><h3>${E(target.username)}</h3></div><button id="v25ChooseAccount">Change player</button></div>
     <div class="v25-owner-wallets">${[['Available Aura',g.balance],['Lifetime Aura',g.earned],['Iscoins',g.iscoins]].map(([label,n])=>`<div><small>${label}</small><strong>${Number(n||0).toLocaleString()}</strong></div>`).join('')}</div>
-    <nav class="v257-owner-tabs" aria-label="Garage management">${[['cars','Cars'],['currency','Currency'],['upgrade','Upgrade levels']].map(([id,label])=>`<button type="button" data-owner-tab="${id}" aria-pressed="${panel===id}">${label}</button>`).join('')}</nav>
+    <nav class="v257-owner-tabs" aria-label="Garage management">${[['cars','Cars'],['currency','Currency']].map(([id,label])=>`<button type="button" data-owner-tab="${id}" aria-pressed="${panel===id}">${label}</button>`).join('')}</nav>
     <p id="v25OwnerResult" role="status" data-error="${isError}">${E(message)}</p>${carForm(cars,g)}
     <form data-action="currency" class="v257-panel" data-owner-panel="currency"><div><h3>Currency</h3><p class="o-muted">Available Aura and lifetime Aura are separate balances.</p></div><div class="v257-action-row"><label>Balance<select name="currency"><option value="aura">Available Aura</option><option value="lifetime">Lifetime Aura</option><option value="iscoins">Iscoins</option></select></label><label>Action<select name="direction"><option value="give">Give</option><option value="take">Remove</option></select></label></div><label>Amount<input name="amount" type="number" min="1" max="1000000000" step="1" required inputmode="numeric" placeholder="Enter amount"></label><div class="v257-apply"><p class="o-muted">Only the balance you choose will change.</p><button class="v257-primary">Apply currency change</button></div></form>
-    <form data-action="upgrade" class="v257-panel" data-owner-panel="upgrade"><div><h3>Set upgrade level</h3><p class="o-muted">Set one owned car to an exact level. To grant upgrades to several cars, use Cars.</p></div><div class="v257-action-row"><label>Owned car<select name="car">${cars.filter(m=>g.owned.includes(m.id)).map(m=>`<option value="${E(m.id)}">${E(m.name)} · level ${g.upgrades[m.id]}</option>`).join('')}</select></label><label>Unlocked through<select name="level"><option value="1">Level 1</option><option value="2">Level 2</option><option value="3">Level 3</option></select></label></div><div class="v257-apply"><p class="o-muted">Lowering the level removes higher upgrades and lowers the equipped level if needed.</p><button class="v257-primary" ${g.owned.length?'':'disabled'}>Set upgrade level</button></div></form>
     <p class="o-muted">Changes are saved to this account and recorded in Moderation history. Players already in the game should refresh to load them.</p></div>`;
    box.querySelector('#v25ChooseAccount').onclick=()=>{if(!busy)search().catch(e=>C.toast(e.message,true));};
    const bulk=box.querySelector('[data-action="bulk"]'),choices=[...bulk.querySelectorAll('input[name="cars"]')],rows=[...bulk.querySelectorAll('[data-car]')];
    const modeInput=box.querySelector('#v257CarAction'),queryInput=box.querySelector('#v257CarSearch'),filterInput=box.querySelector('#v257CarFilter');modeInput.value=mode;filterInput.value=filter;
    function showPanel(){box.querySelectorAll('[data-owner-panel]').forEach(el=>el.hidden=el.dataset.ownerPanel!==panel);box.querySelectorAll('[data-owner-tab]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.ownerTab===panel)));}
    box.querySelectorAll('[data-owner-tab]').forEach(el=>el.onclick=()=>{if(!busy){panel=el.dataset.ownerTab;showPanel();}});showPanel();
-   const eligible=id=>mode!=='lock'||g.owned.includes(id);
+   const levelInput=bulk.querySelector('[name="level"]');levelInput.value=upgradeLevel;
+   const eligible=id=>!['lock','set-level'].includes(mode)||g.owned.includes(id);
    function updateCars(){
     let shown=0;for(const row of rows){const model=cars.find(m=>m.id===row.dataset.car),owned=g.owned.includes(model.id);row.hidden=!(model.name.toLowerCase().includes(carQuery.trim().toLowerCase())&&(filter==='all'||(filter==='owned'?owned:!owned)));if(!row.hidden)shown++;}
     for(const el of choices){if(!eligible(el.value))selected.delete(el.value);el.checked=selected.has(el.value);el.disabled=busy||!eligible(el.value);}
-    const locking=mode==='lock',remaining=g.owned.filter(id=>!selected.has(id)).length,invalid=locking&&remaining===0;
-    box.querySelector('#v257Selected').textContent=selected.size+' selected · '+shown+' shown';box.querySelector('#v257NoCars').hidden=!!shown;box.querySelector('#v257GrantLevel').hidden=mode!=='upgrades';
-    const apply=box.querySelector('#v257ApplyCars');apply.textContent=(locking?'Lock':mode==='upgrades'?'Unlock & upgrade':'Unlock')+' selected cars'+(selected.size?' ('+selected.size+')':'');apply.setAttribute('data-danger',String(locking));apply.disabled=busy||!selected.size||invalid;
-    box.querySelector('#v257SelectionNote').textContent=locking?(invalid?'Keep at least one car unlocked. Deselect a car to continue.':'Locking resets upgrades for these cars. '+remaining+' car'+(remaining===1?' remains':'s remain')+' unlocked.'):(mode==='upgrades'?'Higher unlocked levels are kept. Equipped levels stay the same. No currency is spent.':'Unlocks ownership without lowering existing upgrades. No currency is spent.');
+    const locking=mode==='lock',setting=mode==='set-level',remaining=g.owned.filter(id=>!selected.has(id)).length,invalid=locking&&remaining===0;
+    box.querySelector('#v257Selected').textContent=selected.size+' selected · '+shown+' shown';box.querySelector('#v257NoCars').hidden=!!shown;box.querySelector('#v257GrantLevel').hidden=mode!=='upgrades'&&!setting;box.querySelector('#v257LevelCaption').textContent=setting?'Set exact level':'Unlock through';
+    const apply=box.querySelector('#v257ApplyCars');apply.textContent=(setting?'Set selected cars to Level '+upgradeLevel:(locking?'Lock':mode==='upgrades'?'Unlock & upgrade':'Unlock')+' selected cars')+(selected.size?' ('+selected.size+')':'');apply.setAttribute('data-danger',String(locking||setting&&[...selected].some(id=>g.upgrades[id]>Number(upgradeLevel))));apply.disabled=busy||!selected.size||invalid;
+    box.querySelector('#v257SelectionNote').textContent=locking?(invalid?'Keep at least one car unlocked. Deselect a car to continue.':'Locking resets upgrades for these cars. '+remaining+' car'+(remaining===1?' remains':'s remain')+' unlocked.'):(setting?'Sets unlocked cars to exactly this upgrade level. Level 1 resets upgrades; the cars stay unlocked. No currency is spent or refunded.':mode==='upgrades'?'Higher unlocked levels are kept. Equipped levels stay the same. No currency is spent.':'Unlocks ownership without lowering existing upgrades. No currency is spent.');
    }
    choices.forEach(el=>el.onchange=()=>{if(el.checked)selected.add(el.value);else selected.delete(el.value);updateCars();});
    bulk.querySelectorAll('[data-pick]').forEach(el=>el.onclick=()=>{if(busy)return;if(el.dataset.pick==='clear')selected.clear();else for(const row of rows)if(!row.hidden&&eligible(row.dataset.car))selected.add(row.dataset.car);updateCars();});
-   modeInput.onchange=()=>{mode=modeInput.value;updateCars();};queryInput.oninput=()=>{carQuery=queryInput.value;updateCars();};filterInput.onchange=()=>{filter=filterInput.value;updateCars();};updateCars();
-   const upgrade=box.querySelector('[data-action="upgrade"]'),upgradeCar=upgrade.querySelector('[name="car"]');const syncLevel=()=>{upgrade.querySelector('[name="level"]').value=String(g.upgrades[upgradeCar.value]||1);};upgradeCar.onchange=syncLevel;syncLevel();
-   function controls(disabled){box.querySelectorAll('button,input,select').forEach(el=>el.disabled=disabled);updateCars();if(!g.owned.length)upgrade.querySelector('button').disabled=true;}
+   modeInput.onchange=()=>{mode=modeInput.value;updateCars();};levelInput.onchange=()=>{upgradeLevel=levelInput.value;updateCars();};queryInput.oninput=()=>{carQuery=queryInput.value;updateCars();};filterInput.onchange=()=>{filter=filterInput.value;updateCars();};updateCars();
+   function controls(disabled){box.querySelectorAll('button,input,select').forEach(el=>el.disabled=disabled);updateCars();}
    for(const form of box.querySelectorAll('[data-action]'))form.onsubmit=async e=>{
     e.preventDefault();if(busy)return;const action=form.dataset.action,values=new FormData(form),p={...Object.fromEntries(values),id:target.id,action};
     if(action==='currency')p.amount=Number(p.amount);
-    if(action==='upgrade')p.level=Number(p.level);
-    if(action==='bulk'){p.cars=[...selected];if(!p.cars.length)return;if(mode==='lock'){if(!g.owned.some(id=>!selected.has(id)))return;p.action='bulk-lock';delete p.level;}else p.level=mode==='upgrades'?Number(p.level):1;}
+    if(action==='bulk'){p.cars=[...selected];if(!p.cars.length)return;if(mode==='lock'){if(!g.owned.some(id=>!selected.has(id)))return;p.action='bulk-lock';delete p.level;}else if(mode==='set-level'){p.action='bulk-level';p.level=Number(p.level);}else p.level=mode==='upgrades'?Number(p.level):1;}
     busy=true;controls(true);
     try{
      if(p.action==='bulk-lock'){
       const names=cars.filter(m=>selected.has(m.id)).map(m=>m.name);
       const yes=await C.modal('Lock '+names.length+' car'+(names.length===1?'':'s')+' for '+target.username+'?',`<p>These cars will become locked, and their upgrades will reset to Level 1.</p><ul>${names.map(n=>'<li>'+E(n)+'</li>').join('')}</ul><p>Aura and Iscoins stay unchanged. You can unlock the cars again later.</p>`,[{label:'Lock selected cars',value:true,primary:true},{label:'Cancel',value:false}]);if(!yes)return;
      }
+     if(p.action==='bulk-level'&&p.cars.some(id=>g.upgrades[id]>p.level)){
+      const names=cars.filter(m=>p.cars.includes(m.id));
+      const yes=await C.modal('Set '+names.length+' car'+(names.length===1?'':'s')+' to Level '+p.level+' for '+target.username+'?',`<p>Higher upgrade unlocks will be removed. Equipped levels above Level ${p.level} will also be lowered. The cars stay unlocked; Aura and Iscoins stay unchanged.</p><ul>${names.map(m=>'<li>'+E(m.name)+' · Level '+g.upgrades[m.id]+' → '+p.level+'</li>').join('')}</ul>`,[{label:p.level===1?'Reset selected upgrades':'Set selected upgrade levels',value:true,primary:true},{label:'Cancel',value:false}]);if(!yes)return;
+     }
      const signature=JSON.stringify(p);if(!retry||retry.signature!==signature)retry={signature,operation:crypto.randomUUID()};p.operation=retry.operation;
      const data=await C.api('admin/v25/garage',p);target={...target,...data};retry=null;if(target.id===C.account?.id)C.reflectGarage(data.garage);busy=false;
      if(p.action==='bulk-lock')selected.clear();
-     const message=p.action==='bulk-lock'?'Locked '+p.cars.length+' car'+(p.cars.length===1?'':'s')+'. ':action==='bulk'?'Unlocked '+p.cars.length+' selected car'+(p.cars.length===1?'':'s')+(p.level>1?' through level '+p.level:'')+'. ':'';
+     const message=p.action==='bulk-level'?'Set '+p.cars.length+' selected car'+(p.cars.length===1?'':'s')+' to Level '+p.level+'. ':p.action==='bulk-lock'?'Locked '+p.cars.length+' car'+(p.cars.length===1?'':'s')+'. ':action==='bulk'?'Unlocked '+p.cars.length+' selected car'+(p.cars.length===1?'':'s')+(p.level>1?' through level '+p.level:'')+'. ':'';
      draw(message+'Saved to '+target.username+'.');
     }catch(err){const result=box.querySelector('#v25OwnerResult');if(result){result.textContent=err.message;result.setAttribute('data-error','true');}}
     finally{busy=false;if(form.isConnected)controls(false);}

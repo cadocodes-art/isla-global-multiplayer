@@ -83,6 +83,28 @@ const fs=require('fs'),path=require('path'),assert=require('node:assert/strict')
  await mutate('bulk',{cars:['f1'],level:2});const regrantGarage=readGarage();
  assert.deepEqual((await api('admin/v25/garage',lockPayload,a.cookie)).body.garage,regrantGarage,'replaying old lock cannot remove a later unlock');
  console.log('PASS V2.57 bulk locks: owner-only, whole-batch validation, last-car protection, selected-car fallback, upgrade resets, preserved wallets/other cars, audit records, retries and cross-device saves.');
+ // Exact multi-car upgrade changes are owned-only and may raise, lower or reset levels.
+ await mutate('bulk',{cars:['f1','solstice','inferno'],level:3});
+ const equippedFixture=readGarage();equippedFixture.levels.f1=3;equippedFixture.levels.solstice=2;equippedFixture.levels.inferno=3;db.prepare('UPDATE accounts SET garage=? WHERE id=?').run(JSON.stringify(equippedFixture),id);
+ const beforeLevels=readGarage(),levelsPayload={id,action:'bulk-level',cars:['f1','solstice'],level:2,operation:'bulk-exact-level-01'};
+ assert.equal((await api('admin/v25/garage',levelsPayload)).status,401);assert.equal((await api('admin/v25/garage',levelsPayload,b.cookie)).status,403);
+ const levelsAuditStart=db.prepare('SELECT COUNT(*) n FROM v24_audit').get().n,unowned=allCars.find(car=>!beforeLevels.owned.includes(car));assert(unowned);
+ for(const invalid of [{cars:[]},{cars:['f1','not-a-car']},{cars:['f1',unowned]},{cars:['constructor']},{cars:'f1'},{cars:Array(26).fill('f1')},{level:0},{level:4},{level:'2'},{level:1.5}]){
+  const bad=await api('admin/v25/garage',{...levelsPayload,...invalid,operation:crypto.randomUUID()},a.cookie);assert.equal(bad.status,400,JSON.stringify(bad.body));assert.deepEqual(readGarage(),beforeLevels,'bad batches never partly change upgrade levels');
+ }
+ assert.equal(db.prepare('SELECT COUNT(*) n FROM v24_audit').get().n,levelsAuditStart);
+ const lowered=await api('admin/v25/garage',levelsPayload,a.cookie);assert.equal(lowered.status,200,JSON.stringify(lowered.body));
+ for(const car of levelsPayload.cars){assert.equal(lowered.body.garage.upgrades[car],2);assert.equal(lowered.body.garage.levels[car],2);}
+ for(const field of ['owned','selected','balance','earned','iscoins','colors','trailColor'])assert.deepEqual(lowered.body.garage[field],beforeLevels[field],field+' stays unchanged');
+ assert.equal(lowered.body.garage.upgrades.inferno,3);assert.equal(lowered.body.garage.levels.inferno,3,'unselected car remains equipped at level 3');
+ const levelsAuditEnd=db.prepare('SELECT COUNT(*) n FROM v24_audit').get().n;assert.equal(levelsAuditEnd,levelsAuditStart+3);
+ assert.deepEqual((await api('admin/v25/garage',levelsPayload,a.cookie)).body.garage,lowered.body.garage);assert.equal(db.prepare('SELECT COUNT(*) n FROM v24_audit').get().n,levelsAuditEnd);
+ const raised=await mutate('bulk-level',{cars:['f1','solstice'],level:3});assert.equal(raised.status,200);assert.equal(raised.body.garage.upgrades.f1,3);assert.equal(raised.body.garage.levels.f1,2,'raising unlocks does not force the equipped level');
+ const reset=await mutate('bulk-level',{cars:['f1','f1','solstice'],level:1});assert.equal(reset.status,200);for(const car of ['f1','solstice']){assert(reset.body.garage.owned.includes(car));assert.equal(reset.body.garage.upgrades[car],1);assert.equal(reset.body.garage.levels[car],1);}
+ assert.deepEqual(reset.body.garage.owned,beforeLevels.owned);assert.equal(reset.body.garage.balance,beforeLevels.balance);assert.equal(reset.body.garage.iscoins,beforeLevels.iscoins);
+ const resetLogin=await api('auth/login',{username:'Friend_QA',password:'Fixture-only-long-password'},undefined,'levels-other-device');assert.deepEqual(resetLogin.body.garage,reset.body.garage);
+ assert.deepEqual((await api('admin/v25/garage',levelsPayload,a.cookie)).body.garage,reset.body.garage,'retrying a past operation cannot undo a later reset');
+ console.log('PASS combined owner upgrades: owned-only batch sets, reset without locking, equipped-level clamps, higher grants, untouched wallets/other cars, atomic validation, audits, retries and cross-device persistence.');
  const map=globalThis.IslaMaker.fresh('grass',1024),preview='data:image/jpeg;base64,YQ==';
  r=await api('drafts/save',{slot:0,name:'QA saved world',description:'Fixture',document:map,preview},a.cookie);assert.equal(r.status,200,JSON.stringify(r.body));const mid=r.body.map.id;
  await api('follow',{id:a.body.account.id,follow:true},b.cookie);assert.equal((await api('maps/publish',{id:mid},a.cookie)).status,200);

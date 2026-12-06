@@ -474,7 +474,7 @@
     {
       "name": "package.json",
       "destination": "package.json",
-      "sha256": "ec87d27d6581fe3d3f5e81063e87fc0118a5ffb3ca725f7ed3c86206bd75ce17"
+      "sha256": "c6e6ef174ffb9cedcc453978068f4777af7d6254556eb87ccf646a5700744056"
     },
     {
       "name": "package-lock.json",
@@ -489,7 +489,7 @@
     {
       "name": "README.txt",
       "destination": "README.txt",
-      "sha256": "ed9f3e8f7ae201f4e909bbbfd6c265c38198f791afb87bf14d8a3e00365bdfd2"
+      "sha256": "72adbee431b0431059b7cccf20252f6fccb6add8e331b332e3694e2f4e78cd5e"
     },
     {
       "name": "v22-shared.js",
@@ -919,7 +919,7 @@
     {
       "name": "v25-ui.js",
       "destination": "public/v25-ui.js",
-      "sha256": "8e10226eea82803d5bc233340e0c61881288acb023efa828ac6eecb8a939dbb7"
+      "sha256": "5d98476eb120d11ea97d8a27e838957486477c019156891ca60a5fbdebb24160"
     },
     {
       "name": "laser-shared.js",
@@ -944,7 +944,7 @@
     {
       "name": "v25-community.js",
       "destination": "src/v25-community.js",
-      "sha256": "8c7f88360d45c6b6e75a43590204472616c75c006de9f95a4c84a94981fa2919"
+      "sha256": "1a4929b620be70e7ba33c8618134a677857f9e2b5e521c5724c8dc37bef18428"
     },
     {
       "name": "laser-room.js",
@@ -954,7 +954,7 @@
     {
       "name": "v25-account-check.cjs",
       "destination": "v25-account-check.cjs",
-      "sha256": "2b14c66d6353dee4fb28f9b96b287838d5eda147e26de5f95b126507fcfaf05d"
+      "sha256": "f50014b0b581be79282f0d6ac43858f1283d67fd411085e25d272f87c2d0415e"
     },
     {
       "name": "v25-cars.test.cjs",
@@ -1074,7 +1074,7 @@
     {
       "name": "owner-bulk-ui.test.cjs",
       "destination": "test/owner-bulk-ui.test.cjs",
-      "sha256": "26ab8fbb9c38a62ddfeea9208aa3313e7afa7268d5be46ceb03877ceb0e2949c"
+      "sha256": "4e71ef84a76be3b23e1bab38a32d69ccf21db6aa385d7f6554ff1e3994201a07"
     },
     {
       "name": "playtest-accounts.js",
@@ -1149,12 +1149,12 @@
     {
       "name": "V2.57-Notes.txt",
       "destination": "V2.57-Notes.txt",
-      "sha256": "4d3fd7bf736537bcb3f87ae7cf0147c15f2567cdb1b4cdb3476e86240ea60560"
+      "sha256": "26aa40dd01c124a814167f742ce9de69c0390e13142f0e95f16462b2d8d9d11c"
     },
     {
       "name": "V2.57-Setup.txt",
       "destination": "V2.57-Setup.txt",
-      "sha256": "ed9f3e8f7ae201f4e909bbbfd6c265c38198f791afb87bf14d8a3e00365bdfd2"
+      "sha256": "72adbee431b0431059b7cccf20252f6fccb6add8e331b332e3694e2f4e78cd5e"
     }
   ]
 }
