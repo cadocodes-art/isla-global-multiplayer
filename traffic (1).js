@@ -1,5 +1,5 @@
 import '../public/v20-rules.js';
-import defaultData from './world-data.json';
+import defaultData from './world-data.js';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export function place(t,data=defaultData){
  const r=data.routes[t.route],s=(t.distance%r.length+r.length)%r.length,points=r.lanes[t.direction<0?0:1];

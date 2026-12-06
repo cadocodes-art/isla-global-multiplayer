@@ -1,6 +1,6 @@
 import bundle from './playtest-meta.json';
 export const validPlaytestId=id=>typeof id==='string'&&/^[a-z0-9][a-z0-9-]{0,39}$/.test(id);
-export function playtestCommunity(env,id){if(!validPlaytestId(id))throw Error('Invalid playtest release');return {...env,COMMUNITY:{getByName:()=>env.COMMUNITY.getByName('isla-playtest-'+id)}};}
+export function playtestCommunity(env,id){if(!validPlaytestId(id))throw Error('Invalid playtest release');return {...env,ISLA_PLAYTEST_ID:id,COMMUNITY:{getByName:()=>env.COMMUNITY.getByName('isla-playtest-'+id)}};}
 function testRooms(binding,id){return {getByName(name){const room=binding.getByName('pt-'+id+'-'+name),call=method=>async(...args)=>{await room.preparePlaytest(id);return room[method](...args);};return {fetch:call('fetch'),create:call('create'),information:call('information'),prepareCustom:call('prepareCustom')};}};}
 const json=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'private, no-store','Vary':'Cookie','X-Content-Type-Options':'nosniff'}});
 export function makePlaytestRouter(manifest){return async function route(request,env,gameFetch){
@@ -19,7 +19,7 @@ export function makePlaytestRouter(manifest){return async function route(request
  if(inner==='/api/playtest/status')return json({allowed:true,available:true,release:{id:release.id,version:release.version}});
  if(inner.startsWith('/api/auth/'))return json({error:'Manage your sign-in and password in regular ISLA. Use Return to regular ISLA.'},403);
  if(inner.startsWith('/api/')||inner==='/ws'||inner==='/laser-ws'){
-  const testEnv=playtestCommunity(env,release.id),testHub=testEnv.COMMUNITY.getByName('isla-community-v16');await testHub.internalSeedPlaytester(seed,cookie);
+  const testEnv=playtestCommunity(env,release.id),testHub=testEnv.COMMUNITY.getByName('isla-community-v16');await testHub.internalSeedPlaytester(seed,cookie,release.id);
   testEnv.GLOBAL=testRooms(env.GLOBAL,release.id);testEnv.LASER_ROOMS=env.LASER_ROOMS?testRooms(env.LASER_ROOMS,release.id):undefined;
   return gameFetch(new Request(next,request),testEnv);
  }

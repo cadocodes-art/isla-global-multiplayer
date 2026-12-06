@@ -1,0 +1,36 @@
+RAW V2.6 - MOUNT INFERNO
+
+Based on the creator's north-up IMG_3415 drawing:
+- Large eastern volcano, roughly 470 m rim, a sunken crater and animated lava.
+- Winding gray ascent road plus connected village roads.
+- Galapo Village Ruins in the west/southwest: 22 sites, with 66 independently
+  destructible wall sections and open space between them.
+- Riptide Valley: a winding dry riverbed across the northwest.
+- Haly Hill in the northeast, approximately 177 m high.
+- Inferno Lake in the southeast; South Pond in the south.
+- Burnt orange terrain, scattered hills, dark rocks, charred vegetation,
+  crater smoke, 10 ramps and named landmarks on the minimap.
+- Invisible driving boundary; volcanic scenery continues past the boundary.
+- Touch controls, existing cars/abilities, garage, test Aura and Iscoins,
+  and shared test global driving use the existing game systems.
+
+RAW DESIGN CHOICES
+The orange South Pond is interpreted as a small lava pool. Lava contact slows
+the car and recovers it onto safe ground. Flying above lava remains possible.
+There is no civilian traffic in the abandoned village. No eruptions or
+Hide and Seek mode are included in this first raw build.
+
+VALIDATION
+Terrain/road geometry, spawn safety, open ruin footprints, lava surfaces,
+lava recovery, invisible borders, destruction snapshots, two-driver global
+join/restore, permission guards, separate test rewards/saves, source syntax
+and asset references have automated coverage. Server terrain compression
+is lossless: decoded coordinates/heights match the original world data.
+Existing owner controls and Laser Tag handler checks pass as well.
+Cloudflare packaging is checked without deploying. The regular public client
+is unchanged from V2.57. Existing Worker configuration is preserved.
+
+Visual browser/mobile playtesting was unavailable in this environment:
+the local preview connection timed out and file previews were blocked.
+Please test the crater road, ruin collisions and lava on real devices.
+The accompanying PNG is a terrain/route overview, not an in-game screenshot.

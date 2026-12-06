@@ -1,5 +1,5 @@
 import '../public/v22-shared.js';
-import world from './world-data.json';
+import world from './world-data.js';
 const V=globalThis.IslaV22,fail=(m,s=400)=>{throw Object.assign(Error(m),{status:s});};
 const maps=new Set(['islands','city','peaks','playplace','fern','harbor']);
 export function installV22(h){
@@ -19,7 +19,7 @@ export function installV22(h){
   h.db.exec('INSERT INTO v22_grants VALUES(?,?,?,?,?)',id,a.id,5000000,10000,Date.now());
  });
 }
-function context(h,a,runId,withCoins=false){const run=h.one('SELECT * FROM rewards WHERE id=? AND account=?',runId,a.id);if(!run||Date.now()-run.at>8*3600000)fail('Start driving again to refresh this session.',409);let data;if(maps.has(run.map))data=run.map==='islands'?world:world.maps[run.map];else{const map=h.publicMap(run.map);if(!map.approved||map.revision!==run.revision)fail('This map revision is not approved for rewards.',403);data=globalThis.IslaMaker.worldData(JSON.parse(map.published),withCoins?run.id:'');}if(withCoins&&maps.has(run.map)){h.v233Layouts??=new Map();let coins=h.v233Layouts.get(run.id);if(!coins){coins=V.visitCoins(data,run.id);if(h.v233Layouts.size>=24)h.v233Layouts.delete(h.v233Layouts.keys().next().value);h.v233Layouts.set(run.id,coins);}data={...data,coins};}return {run,data};}
+function context(h,a,runId,withCoins=false){const run=h.one('SELECT * FROM rewards WHERE id=? AND account=?',runId,a.id);if(!run||Date.now()-run.at>8*3600000)fail('Start driving again to refresh this session.',409);let data;if((maps.has(run.map)||(run.map==='inferno'&&h.playtestRelease&&world.maps.inferno)))data=run.map==='islands'?world:world.maps[run.map];else{const map=h.publicMap(run.map);if(!map.approved||map.revision!==run.revision)fail('This map revision is not approved for rewards.',403);data=globalThis.IslaMaker.worldData(JSON.parse(map.published),withCoins?run.id:'');}if(withCoins&&(maps.has(run.map)||(run.map==='inferno'&&h.playtestRelease&&world.maps.inferno))){h.v233Layouts??=new Map();let coins=h.v233Layouts.get(run.id);if(!coins){coins=V.visitCoins(data,run.id);if(h.v233Layouts.size>=24)h.v233Layouts.delete(h.v233Layouts.keys().next().value);h.v233Layouts.set(run.id,coins);}data={...data,coins};}return {run,data};}
 function position(p){return p&&['x','y','z'].every(k=>Number.isFinite(p[k])&&Math.abs(p[k])<20000);}
 export function rewardProfile(garage,own){const g=V.normalize(garage);return {showIscoins:g.showIscoins,iscoins:g.showIscoins||own?g.iscoins:null};}
 export async function v22Route(h,{path,method,body,a,need}){

@@ -249,7 +249,7 @@
     {
       "name": "worker.js",
       "destination": "src/worker.js",
-      "sha256": "1a536d78be4e57388823f20aef5ac16b79a24ebcc5b02b81edd99d0adab825b4"
+      "sha256": "57ef97f62fd388dc9770689dc19a07d71ac9d5339e664cba27f1d997ec53b8d9"
     },
     {
       "name": "playground.js",
@@ -259,7 +259,7 @@
     {
       "name": "community.js",
       "destination": "src/community.js",
-      "sha256": "089fe556fbed81eb722f0018395af75c7f966c78a4912646cf2e3f9988bbe912"
+      "sha256": "fe679a9eb7bfbefc532a3be284fa1fccf45beffb9fb98d15ce9f0a2da9011441"
     },
     {
       "name": "social.js",
@@ -269,7 +269,7 @@
     {
       "name": "traffic (1).js",
       "destination": "src/traffic.js",
-      "sha256": "2ef78e91746db227c8b6b0bb7d4e2f5f0a705d60c61ed08a5870a31afa84a710"
+      "sha256": "72be31e392bb35877e5edaf1fadb7b538fdab99c305af7952639a2566472d788"
     },
     {
       "name": "build-offline.cjs",
@@ -279,12 +279,12 @@
     {
       "name": "build-world.cjs",
       "destination": "scripts/build-world.cjs",
-      "sha256": "36bf9f69e8144c51b31064349db6178971d9e3b1970749ff39459eefb6ce9610"
+      "sha256": "e574549114e7f89e232ea60c95f5aa00e40446382a48c330a224662ba9350d8d"
     },
     {
       "name": "source-world.cjs",
       "destination": "scripts/source-world.cjs",
-      "sha256": "11a75b741bc8e9a8ad5c2692beaf57651f2247e86f6948a672ff99c8b8e1f5d2"
+      "sha256": "6a26503cbf3eddb5dac824d1d5d56f096038371d51e9540ce3e3d4312f98798b"
     },
     {
       "name": "upgrade-v16-config.cjs",
@@ -474,7 +474,7 @@
     {
       "name": "package.json",
       "destination": "package.json",
-      "sha256": "c6e6ef174ffb9cedcc453978068f4777af7d6254556eb87ccf646a5700744056"
+      "sha256": "ff5b68a2ced1e49791abb36eadbed3d1147b0e824e2b4c17770f8fc679a70e84"
     },
     {
       "name": "package-lock.json",
@@ -484,12 +484,12 @@
     {
       "name": "prepare-cloudflare.cjs",
       "destination": "prepare-cloudflare.cjs",
-      "sha256": "33083d1d48751ab18c60f2c3293a7020fbe9281d77f12e8fc5b2be498737214f"
+      "sha256": "8c1c4ec101c2b2f948715ee9107dc989d013dd3e0a5d7606bac71e878613329f"
     },
     {
       "name": "README.txt",
       "destination": "README.txt",
-      "sha256": "72adbee431b0431059b7cccf20252f6fccb6add8e331b332e3694e2f4e78cd5e"
+      "sha256": "cd6c6dc1b74400997259a23d97152c2e0661a73573ba6297a41ad25612f42170"
     },
     {
       "name": "v22-shared.js",
@@ -529,7 +529,7 @@
     {
       "name": "v22-economy.js",
       "destination": "src/v22-economy.js",
-      "sha256": "2616ccc04795214b9c325038f9fce7a2e2e6a5b422262af67acc95f5faedb599"
+      "sha256": "29f96f1a27cb6ab6b67542cd6694c968b6601ea961147cfd1513690e3ef94980"
     },
     {
       "name": "refresh-manifest.cjs",
@@ -954,7 +954,7 @@
     {
       "name": "v25-account-check.cjs",
       "destination": "v25-account-check.cjs",
-      "sha256": "f50014b0b581be79282f0d6ac43858f1283d67fd411085e25d272f87c2d0415e"
+      "sha256": "ab57646e77df214a409aa4265f423bfa544449fd21c779cadf023a9bc05a1b61"
     },
     {
       "name": "v25-cars.test.cjs",
@@ -994,12 +994,12 @@
     {
       "name": "v25-account-delete.test.cjs",
       "destination": "test/v25-account-delete.test.cjs",
-      "sha256": "27e233848871f0c2e87df1094d422ea6d124b1cb155dc41f26b6dce15a7c4383"
+      "sha256": "70e723b70e1bd9505f760afe0b3ad9e3339da943d2f9f16a3be911e236f79699"
     },
     {
       "name": "v25-notifications.test.cjs",
       "destination": "test/v25-notifications.test.cjs",
-      "sha256": "f32136091a7d0aa1a4cf87a25dac560eea2494e03b628c1c7dd2c419644e825a"
+      "sha256": "dc0b0ddd86a71a752ab809b487dbaa595aaaa771b7b28480b31067d7986c576f"
     },
     {
       "name": "V2.5-Notes.txt",
@@ -1084,17 +1084,17 @@
     {
       "name": "playtest-router.js",
       "destination": "src/playtest-router.js",
-      "sha256": "e746baa56dca55c62a6da6243bda4d51e616164d40051d0c6194d710ce7f747e"
+      "sha256": "7428c62b78dfa1bc62a09e8e48e99cae6b7ce62b11854682407807134ceef259"
     },
     {
       "name": "playtest-release.json",
       "destination": "playtest-release.json",
-      "sha256": "1cb61d63512bda11b6711b87faaf1243f87207c9de6a689945f3ef02350229d6"
+      "sha256": "06610871a5b35b0809fe73fbf1b47871fe5e0cd39504914a916fb00584c3fd75"
     },
     {
       "name": "playtest-meta.json",
       "destination": "src/playtest-meta.json",
-      "sha256": "a5fdb391de8749c07d18e54823cd23f0c27f4de66faabedc531f25eb3d804d8b"
+      "sha256": "1d4a9d893ebb08d846af78432d9bb46be99c6953fc99ee99e827ccf984e1954f"
     },
     {
       "name": "playtest-ui.js",
@@ -1104,7 +1104,7 @@
     {
       "name": "playtest-runtime.js",
       "destination": "playtest-runtime.js",
-      "sha256": "b3d2d509dd4b69fc5988cb35ed667c05844bb70ae2f92fe217c1ea7853ffeade"
+      "sha256": "762c1fa16c9f7749f3554969e5229a0e34fd500611c1498fda9592361010507d"
     },
     {
       "name": "build-playtest.cjs",
@@ -1155,6 +1155,32 @@
       "name": "V2.57-Setup.txt",
       "destination": "V2.57-Setup.txt",
       "sha256": "72adbee431b0431059b7cccf20252f6fccb6add8e331b332e3694e2f4e78cd5e"
+    },
+    {
+      "name": "world-data.js",
+      "destination": "src/world-data.js",
+      "sha256": "c5785e13d386e90d9a3b0ab74e57e632aab95d44220273861749eaa551614c4b"
+    },
+    {
+      "name": "pack-server-world.cjs",
+      "destination": "scripts/pack-server-world.cjs",
+      "sha256": "e5ff9220b98716795c88d159c0949ca4544e68744ea6407afa6636413c84b29d"
+    },
+    {
+      "name": "inferno.test.cjs",
+      "destination": "test/inferno.test.cjs",
+      "sha256": "cd04579737001b60e3010976eb0ed57e59e7908a7d1338b3d9fd290c1e3372fc"
+    },
+    {
+      "name": "V2.6-Raw-Notes.txt",
+      "destination": "V2.6-Raw-Notes.txt",
+      "sha256": "be37b03d7f9e26656c541e6c6e2c81c358246e99344ee8593e3bc2ed92e3bc71"
+    },
+    {
+      "name": "V2.6-Raw-Setup.txt",
+      "destination": "V2.6-Raw-Setup.txt",
+      "sha256": "cd6c6dc1b74400997259a23d97152c2e0661a73573ba6297a41ad25612f42170"
     }
-  ]
+  ],
+  "playtestVersion": "2.6"
 }

@@ -5,7 +5,7 @@ const fs=require('fs'),path=require('path'),assert=require('node:assert/strict')
  const entry=fs.existsSync(path.join(root,'community.js'))?path.join(root,'community.js'):path.join(root,'src/community.js');
  await esbuild.build({entryPoints:[entry],bundle:true,platform:'node',format:'cjs',outfile:out,logLevel:'silent',plugins:[{name:'local-fixture',setup(b){
   b.onResolve({filter:/^cloudflare:workers$/},()=>({path:'shim',namespace:'qa'}));b.onLoad({filter:/.*/,namespace:'qa'},()=>({contents:'export class DurableObject { constructor(ctx,env){this.ctx=ctx;this.env=env;} }'}));
-  b.onResolve({filter:/^\.\.?\//},a=>{const basename=path.basename(a.path);if(basename==='world-data.json'){const current=path.join(root,'src',basename),prior=path.resolve(root,'../f1-fix-pack-9jPtU5/verify/src',basename);return {path:fs.existsSync(current)?current:prior};}const p=path.join(root,basename);if(fs.existsSync(p))return {path:p};});
+  b.onResolve({filter:/^\.\.?\//},a=>{const basename=path.basename(a.path);if(['world-data.json','packed-world-data.json'].includes(basename)){const current=path.join(root,'src',basename),prior=path.resolve(root,'../f1-fix-pack-9jPtU5/verify/src',basename);return {path:fs.existsSync(current)?current:prior};}const p=path.join(root,basename);if(fs.existsSync(p))return {path:p};});
  }}]});
  const {CommunityHub}=require(out),db=new DatabaseSync(':memory:');let ready;
  const storage={sql:{exec(q,...args){if(!args.length&&q.split(';').filter(v=>v.trim()).length>1){db.exec(q);return [];}return db.prepare(q).all(...args);}},transactionSync(fn){db.exec('BEGIN');try{const r=fn();db.exec('COMMIT');return r;}catch(e){db.exec('ROLLBACK');throw e;}},getAlarm:async()=>1,setAlarm:async()=>{}};

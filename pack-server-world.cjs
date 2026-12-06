@@ -1,0 +1,2 @@
+const fs=require('fs');
+module.exports=function pack(file){const data=JSON.parse(fs.readFileSync(file));for(const world of [data,...Object.values(data.maps)]){const g=world.ground,bytes=[];let last=0;for(let i=0;i<g.h.length;i++){const h=Math.round(g.h[i]*100),delta=h-(i%g.nx?last:0);let n=delta<0?-delta*2-1:delta*2;do{bytes.push((n&127)|(n>127?128:0));n>>>=7;}while(n);last=h;}g.hPacked=Buffer.from(bytes).toString('base64');delete g.h;}fs.writeFileSync(file.replace('world-data.json','packed-world-data.json'),JSON.stringify(data));};

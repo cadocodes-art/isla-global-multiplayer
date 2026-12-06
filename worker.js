@@ -5,7 +5,7 @@ import {createPlayground} from './playground.js';
 import {DurableObject} from 'cloudflare:workers';
 import '../public/player-rules.js';
 import '../public/player-collisions.js';
-import world from './world-data.json';
+import world from './world-data.js';
 import {createV24} from './v24-server.js';
 import {freshTraffic,place,stepTraffic} from './traffic.js';
 import '../public/maker-core.js';
@@ -39,7 +39,7 @@ export class GlobalRoom extends DurableObject {
   });
  }
  async preparePlaytest(id){if(!validPlaytestId(id))throw Error('Invalid playtest release');if(this.playtestRelease&&this.playtestRelease!==id)throw Error('Wrong playtest release');if(this.playtestRelease===id)return;this.playtestRelease=id;this.env=playtestCommunity(this.baseEnv,id);await this.ctx.storage.put('playtest-channel',id);}
- configureMap(mapId){this.mapId=['city','peaks','playplace','fern','harbor'].includes(mapId)?mapId:'islands';this.world=this.mapId==='islands'?world:world.maps[this.mapId];this.hp=this.world.buildings.map(()=>100);this.hits=[];this.fallenTrees=[];this.props=[];this.nukes=[];this.traffic=freshTraffic(this.world);this.playground=this.mapId==='playplace'?createPlayground(this.world.playground,world.cars):null;this.v24=createV24(this.world);}
+ configureMap(mapId){this.mapId=mapId==='inferno'&&this.playtestRelease&&world.maps.inferno?'inferno':['city','peaks','playplace','fern','harbor'].includes(mapId)?mapId:'islands';this.world=this.mapId==='islands'?world:world.maps[this.mapId];this.hp=this.world.buildings.map(()=>100);this.hits=[];this.fallenTrees=[];this.props=[];this.nukes=[];this.traffic=freshTraffic(this.world);this.playground=this.mapId==='playplace'?createPlayground(this.world.playground,world.cars):null;this.v24=createV24(this.world);}
  configureCustom(info){this.custom=info;this.mapId='custom:'+info.id;this.world=globalThis.IslaMaker.worldData(info.document);this.hp=this.world.buildings.map(()=>100);this.hits=[];this.fallenTrees=[];this.props=[];this.nukes=[];this.traffic=freshTraffic(this.world);this.v24=createV24(this.world,info.document);}
  async prepareCustom(info){if(this.mapBound){if(!this.custom||this.custom.id!==info.id||this.custom.revision!==info.revision)throw Error('Map version mismatch');return;}this.configureCustom(info);this.mapBound=true;await this.checkpoint();}
  attach(ws,p){const meta=this.meta.get(ws);if(meta)ws.serializeAttachment({meta,player:p?serial(p):null});}
@@ -60,7 +60,8 @@ export class GlobalRoom extends DurableObject {
  playerFor(ws){return [...this.players.values()].find(p=>p.ws===ws);}
  async fetch(request){
 
-  const requested=new URL(request.url).searchParams.get('map'),mapId=requested?.startsWith('custom:')?requested:['city','peaks','playplace','fern','harbor'].includes(requested)?requested:'islands';
+  const requested=new URL(request.url).searchParams.get('map'),mapId=requested==='inferno'&&this.playtestRelease&&world.maps.inferno?'inferno':requested?.startsWith('custom:')?requested:['city','peaks','playplace','fern','harbor'].includes(requested)?requested:'islands';
+  if(requested==='inferno'&&mapId!=='inferno')return new Response('Playtester build required',{status:403});
   if(!this.mapBound){this.configureMap(mapId);this.mapBound=true;await this.checkpoint();}
   if(mapId!==this.mapId)return new Response('Wrong map',{status:409});
   this.cleanup();const now=Date.now(),ip=request.headers.get('CF-Connecting-IP')||'local';
@@ -211,9 +212,9 @@ export const game = {
    const headers=new Headers(request.headers);headers.delete('X-Isla-Account');
    const hub=env.COMMUNITY?.getByName('isla-community-v16');if(hub){const account=await hub.internalIdentity(request.headers.get('Cookie'));if(account)headers.set('X-Isla-Account',JSON.stringify(account));}
    if(!headers.has('X-Isla-Account'))return new Response('Sign in to join a global room.',{status:401});
-   const mapId=url.searchParams.get('map');if(mapId==='arena')return new Response('Use Host or Join in the Arena menu.',{status:400});let room;
+   const mapId=url.searchParams.get('map');if(mapId==='inferno'&&(!env.ISLA_PLAYTEST_ID||!world.maps.inferno))return new Response('Playtester build required',{status:403});if(mapId==='arena')return new Response('Use Host or Join in the Arena menu.',{status:400});let room;
    if(mapId?.startsWith('custom:')){if(!hub)return new Response('Community maps are unavailable',{status:503});try{const info=await hub.internalMap(mapId.slice(7));if(Number(url.searchParams.get('revision'))!==info.revision)return new Response('A new version of this map is available. Refresh before joining.',{status:409});room=env.GLOBAL.getByName('custom-'+info.id+'-r'+info.revision);await room.prepareCustom(info);}catch{return new Response('This map is not available. Refresh the map page.',{status:404});}}
-   else room=env.GLOBAL.getByName(mapId==='harbor'?'isla-global-harbor-v1':mapId==='fern'?'isla-global-fern-v1':mapId==='playplace'?'isla-global-playplace-v10':mapId==='peaks'?'isla-global-peaks-v5':mapId==='city'?'isla-global-city-v4':'isla-global-v2');
+   else room=env.GLOBAL.getByName(mapId==='inferno'?'isla-global-inferno-raw1':mapId==='harbor'?'isla-global-harbor-v1':mapId==='fern'?'isla-global-fern-v1':mapId==='playplace'?'isla-global-playplace-v10':mapId==='peaks'?'isla-global-peaks-v5':mapId==='city'?'isla-global-city-v4':'isla-global-v2');
    return room.fetch(new Request(request,{headers}));
   }
   return env.ASSETS?env.ASSETS.fetch(request):new Response('Not found',{status:404});

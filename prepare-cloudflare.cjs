@@ -17,7 +17,7 @@ if(fs.existsSync(manifestPath)){
     const source=path.join(root,f.name);
     if(!fs.existsSync(source)||!fs.statSync(source).isFile()||crypto.createHash('sha256').update(fs.readFileSync(source)).digest('hex')!==f.sha256)incomplete.push(f.name);
   }
-  if(incomplete.length)throw Error('Incomplete V'+manifest.version+' upload. Upload ALL files inside the matching update ZIP together. Missing or different files: '+incomplete.join(', ')+'. Keep your existing wrangler.jsonc.');
+  if(incomplete.length)throw Error('Incomplete V'+manifest.version+(manifest.playtestVersion?' + raw V'+manifest.playtestVersion:'')+' upload. Upload ALL files inside the matching update ZIP together. Missing or different files: '+incomplete.join(', ')+'. Keep your existing wrangler.jsonc.');
   for(const f of manifest.files){if(f.name===f.destination)continue;const destination=path.join(root,f.destination);fs.mkdirSync(path.dirname(destination),{recursive:true});fs.copyFileSync(path.join(root,f.name),destination);}
 }
 const looseFiles = fs.readdirSync(root, {withFileTypes:true})
