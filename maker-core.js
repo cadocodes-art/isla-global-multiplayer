@@ -6,8 +6,67 @@
   building:{label:'Building',w:14,d:12,h:15,group:'Buildings'},tower:{label:'Skyscraper',w:20,d:20,h:70,group:'Buildings'},home1:{label:'One-story home',w:12,d:10,h:4,group:'Buildings'},home2:{label:'Two-story home',w:12,d:10,h:7.4,group:'Buildings'},apartments:{label:'Apartment complex',w:24,d:16,h:22,group:'Buildings'},
   straight:{label:'Straight road',w:8,d:20,h:.12,group:'Roads'},curve:{label:'Curved road',w:24,d:24,h:.12,group:'Roads'},cross:{label:'Intersection',w:20,d:20,h:.12,group:'Roads'},ramp:{label:'Ramp',w:9,d:24,h:6,group:'Stunts'},car:{label:'Traffic car',w:2,d:4.4,h:1.6,group:'Traffic'},spawn:{label:'Starting diamond',w:3,d:3,h:3,group:'Stunts'}
  };
- Object.assign(types,{shop:{label:'Shop',w:16,d:12,h:5.5,group:'Buildings'},police:{label:'Police station',w:22,d:16,h:8,group:'Buildings'},clinic:{label:'Clinic',w:18,d:14,h:7,group:'Buildings'},cactus:{label:'Cactus',w:3.8,d:1.2,h:6,group:'Nature'},restaurant:{label:'Restaurant',w:20,d:14,h:6,group:'Buildings'},fence:{label:'Wooden fence',w:6,d:.3,h:2.2,group:'Fences'},lamp:{label:'Lamp post',w:2,d:3,h:8,group:'Lighting'},loop:{label:'Loop road',w:8,d:48,h:48,group:'Roads'},signSmall:{label:'Small sign',w:3,d:.5,h:3,group:'Signs'},signLarge:{label:'Large sign',w:8,d:.7,h:5,group:'Signs'},signOverpass:{label:'Overpass sign',w:18,d:1,h:14,group:'Signs'}});
- const defaults={cactus:'#657e48',restaurant:'#d9bf98',fence:'#9a7951',lamp:'#42505e',palm:'#426941',pine:'#426941',oak:'#426941',bush:'#527642',rock:'#8d8d83',ramp:'#d8923e',car:'#ba6846',spawn:'#c9fc8a',signSmall:'#23634e',signLarge:'#23634e',signOverpass:'#23634e'};
+ Object.assign(types,{shop:{label:'Shop',w:16,d:12,h:5.5,group:'Buildings'},police:{label:'Police station',w:22,d:16,h:8,group:'Buildings'},clinic:{label:'Clinic',w:18,d:14,h:7,group:'Buildings'},cactus:{label:'Cactus',w:3.8,d:1.2,h:6,group:'Nature'},restaurant:{label:'Restaurant',w:20,d:14,h:6,group:'Buildings'},fence:{label:'Wooden fence',w:12,d:.3,h:2.2,group:'Fences'},lamp:{label:'Lamp post',w:2,d:3,h:8,group:'Lighting'},loop:{label:'Loop road',w:8,d:48,h:48,group:'Roads'},signSmall:{label:'Small sign',w:3,d:.5,h:3,group:'Signs'},signLarge:{label:'Large sign',w:8,d:.7,h:5,group:'Signs'},signOverpass:{label:'Overpass sign',w:18,d:1,h:14,group:'Signs'}});
+
+ for(const [type,label] of [['bridgeConcrete','Concrete'],['bridgeWood','Wooden'],['bridgeSuspension','Suspension'],['bridgeTruss','Steel truss']])types[type]={label:label+' bridge',w:8,d:20,h:.2,group:'Roads',bridge:true};
+ function isBridge(o){return types[o?.type]?.bridge===true}
+ function bridgeFrom(o,a,b,h){
+  const x=(a.x+b.x)/2,z=(a.z+b.z)/2,dx=b.x-a.x,dz=b.z-a.z,dy=b.y-a.y,d=Math.hypot(dx,dz);
+  if(d<3)throw Error('Choose points at least 3 meters apart.');
+  return {...o,x,z,y:(a.y+b.y)/2-h(x,z),rotation:Math.atan2(dx,dz),pitch:-Math.atan2(dy,d),roll:0,align:false,locked:true,span:Math.hypot(d,dy)/(o.scale*(o.sz||1))};
+ }
+ // Outward-facing ends, in the same local frames as the road meshes.
+ function ports(o,h){
+  const r=[],add=(x,z,tx,tz)=>{
+    const p=point(o,{x,y:0,z},h);
+    if(!raised(o)&&o.type!=='fence')p.y=h(p.x,p.z)+(o.y||0);
+    r.push({...p,out:rotate(o,{x:tx,y:0,z:tz}),up:rotate(o,{x:0,y:1,z:0}),tx,tz});
+  };
+  if(isBridge(o)){add(0,-o.span/2,0,-1);add(0,o.span/2,0,1)}
+  if(o.type==='straight'||o.type==='cross'){add(0,-10,0,-1);add(0,10,0,1)}
+  if(o.type==='cross'){add(-10,0,-1,0);add(10,0,1,0)}
+  if(o.type==='curve'){add(-10,-10,-1,0);add(10,10,0,1)}
+  if(o.type==='loop'){add(0,0,0,-1);add(0,0,0,1)}
+  if(o.type==='fence'){add(-6,0,-1,0);add(6,0,1,0)}
+  return r;
+ }
+ function nearbyEnd(map,o,h,from,flat=false){
+  let best=null,cost=Infinity;
+  for(const other of map.objects){
+    if(other.id===o.id||(o.type==='fence'?other.type!=='fence':types[other.type].group!=='Roads'))continue;
+    const reach=7+Math.max(types[other.type].w,other.span||types[other.type].d)*other.scale*Math.max(other.sx||1,other.sz||1);
+    if(from.every(p=>Math.abs(p.x-other.x)>reach||Math.abs(p.z-other.z)>reach))continue;
+    for(const to of ports(other,h))for(const [i,p] of from.entries()){
+     const d=Math.hypot(p.x-to.x,p.z-to.z,flat?0:p.y-to.y),dot=p.out?p.out.x*to.out.x+p.out.y*to.out.y+p.out.z*to.out.z:-1;
+     if(d>(o.type==='fence'?3.5:6)||d<.012&&p.out&&(dot<-.999||o.type==='fence'||isBridge(o)))continue;
+     const score=d+(1+dot)*.75;
+     if(score<cost){cost=score;best={to,i,other,d}}
+    }
+  }return best
+ }
+ function snapTo(map,o,h=field(map)){
+  const ends=ports(o,h);if(!ends.length)return null;
+  const pair=nearbyEnd(map,o,h,ends);if(!pair)return null;
+  const {to,i,other}=pair,from=ends[i];let v={...o};
+  if(isBridge(o)){
+   ends[i]=to;try{v=bridgeFrom(v,...ends,h)}catch{return null}
+  }else{
+   // Parallel fences straighten, corner pieces keep their chosen turn.
+   const fence=o.type==='fence',dot=from.out.x*to.out.x+from.out.y*to.out.y+from.out.z*to.out.z;
+   if(!fence||dot<-.94){
+    const f=to.out,u=to.up,side={x:u.y*f.z-u.z*f.y,y:u.z*f.x-u.x*f.z,z:u.x*f.y-u.y*f.x};
+    const x=k=>-from.tx*f[k]-from.tz*side[k],z=k=>-from.tz*f[k]+from.tx*side[k];
+    v.rotation=Math.atan2(z('x'),z('z'));v.pitch=-Math.asin(clamp(z('y'),-1,1));v.roll=Math.atan2(x('y'),u.y);v.align=false;
+   }
+   const p=ports(v,h)[i];v.x+=to.x-p.x;v.z+=to.z-p.z;
+   v.y=(v.y||0)+to.y-ports(v,h)[i].y;
+   if(Math.abs(v.y)<.0001)v.y=0;
+   if(Math.abs(v.y)>.2||isBridge(other))v.locked=true;
+  }
+  if(!finite(v.y,-200,650)||Math.max(Math.abs(v.x),Math.abs(v.z))>map.size/2)return null;
+  return v
+ }
+ const defaults={bridgeWood:'#a57c55',bridgeConcrete:'#737e85',bridgeTruss:'#475966',bridgeSuspension:'#485460',cactus:'#657e48',restaurant:'#d9bf98',fence:'#9a7951',lamp:'#42505e',palm:'#426941',pine:'#426941',oak:'#426941',bush:'#527642',rock:'#8d8d83',ramp:'#d8923e',car:'#ba6846',spawn:'#c9fc8a',signSmall:'#23634e',signLarge:'#23634e',signOverpass:'#23634e'};
  const defaultColor=(type,surface='asphalt')=>defaults[type]||(types[type]?.group==='Roads'?(surface==='stone'?'#a4a395':'#555e64'):'#c5bfae');
  const clamp=(n,a,b)=>Math.min(b,Math.max(a,n)),finite=(n,a,b)=>typeof n==='number'&&Number.isFinite(n)&&n>=a&&n<=b;
  function fresh(template='grass',size=1024){return {format:1,template,size,timeOfDay:14,dayCycle:false,objects:[{id:'spawn',type:'spawn',x:0,z:0,y:0,rotation:0,scale:1}],terrain:[],paint:{}};}
@@ -16,8 +75,8 @@
   if(!Array.isArray(input.objects)||input.objects.length>5000||!Array.isArray(input.terrain)||input.terrain.length>3000)throw Error('Map limit: 5,000 objects and 3,000 terrain edits.');
   if(!finite(input.timeOfDay??14,0,24))throw Error('Choose a time between 12 AM and 12 AM.');
   if(input.objects.filter(o=>['seesaw','basketball','soccerball','bowlingball','foam','cannon'].includes(o.type)).length>128)throw Error('Map limit: 128 moving Playplace objects.');
-  const half=input.size/2,ids=new Set();let spawns=0,cars=0;
-  const objects=input.objects.map(o=>{if(!o||!Object.hasOwn(types,o.type)||typeof o.id!=='string'||o.id.length>64||ids.has(o.id)||!finite(o.x,-half,half)||!finite(o.z,-half,half)||!finite(o.y??0,-200,650)||!finite(o.pitch??0,-Math.PI*20,Math.PI*20)||!finite(o.roll??0,-Math.PI*20,Math.PI*20)||!finite(o.scale,.125,8)||!finite(o.rotation,-Math.PI*20,Math.PI*20))throw Error('An object has invalid placement or scale.');if(o.text!==undefined&&(typeof o.text!=='string'||o.text.length>75||/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(o.text)))throw Error('Sign text can contain up to 75 characters.');ids.add(o.id);if(o.type==='spawn')spawns++;if(o.type==='car')cars++;return {id:o.id,type:o.type,x:o.x,z:o.z,y:o.y||0,rotation:o.rotation,pitch:o.pitch||0,roll:o.roll||0,scale:o.scale,...options(o),text:o.type==='text'||types[o.type].group==='Signs'?(o.text??'Your text'):undefined,customColor:!!o.customColor,surface:o.surface==='stone'?'stone':'asphalt',color:/^#[0-9a-f]{6}$/i.test(o.color||'')?o.color:defaultColor(o.type,o.surface)};});
+  let bridgeLength=0;const half=input.size/2,ids=new Set();let spawns=0,cars=0;
+  const objects=input.objects.map(o=>{if(!o||!Object.hasOwn(types,o.type)||typeof o.id!=='string'||o.id.length>64||ids.has(o.id)||!finite(o.x,-half,half)||!finite(o.z,-half,half)||!finite(o.y??0,-200,650)||!finite(o.pitch??0,-Math.PI*20,Math.PI*20)||!finite(o.roll??0,-Math.PI*20,Math.PI*20)||!finite(o.scale,.125,8)||!finite(o.rotation,-Math.PI*20,Math.PI*20))throw Error('An object has invalid placement or scale.');if(o.text!==undefined&&(typeof o.text!=='string'||o.text.length>75||/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(o.text)))throw Error('Sign text can contain up to 75 characters.');if(isBridge(o)){if(!finite(o.span,.04,50000)||!finite(o.span*o.scale*(o.sz||1),.3,input.size*1.5))throw Error('Check the bridge length.');bridgeLength+=o.span*o.scale*(o.sz||1);if(bridgeLength>40000)throw Error('This map has reached 40 km of bridges.');}ids.add(o.id);if(o.type==='spawn')spawns++;if(o.type==='car')cars++;return {id:o.id,type:o.type,x:o.x,z:o.z,y:o.y||0,rotation:o.rotation,pitch:o.pitch||0,roll:o.roll||0,scale:o.scale,...options(o),text:o.type==='text'||types[o.type].group==='Signs'?(o.text??'Your text'):undefined,customColor:!!o.customColor,surface:o.surface==='stone'?'stone':'asphalt',color:/^#[0-9a-f]{6}$/i.test(o.color||'')?o.color:defaultColor(o.type,o.surface)};});
   if(spawns!==1)throw Error('Place exactly one starting diamond.');if(cars>64)throw Error('A map can have up to 64 traffic cars.');
   const terrain=input.terrain.map(s=>{if(!s||!finite(s.x,-half,half)||!finite(s.z,-half,half)||!finite(s.radius,.5,160)||!finite(s.height,-80,600))throw Error('Invalid terrain elevation.');return {x:Math.round(s.x),z:Math.round(s.z),radius:s.radius,height:s.height,...(finite(s.soft,.05,1)?{soft:s.soft}:{}),...(Object.hasOwn(textures,s.material)?{material:s.material}:{}),...(['water','lava'].includes(s.fluid)?{fluid:s.fluid}:{})};});
   if(!input.paint||typeof input.paint!=='object'||Array.isArray(input.paint)||Object.keys(input.paint).length>12000)throw Error('Map limit: 12,000 painted squares.');
@@ -29,15 +88,15 @@
  for(const [id,label,w,d,h]of [['cube','Cube',5,5,5],['pole','Pole',1,1,9],['sphere','Sphere',5,5,5],['ring','Loop',16,2,16],['wall','Wall',12,.65,6],['cup','Cup',12,12,6],['flatPoly','Flat polygon',7,7,.35],['polygon','Polygon',7,7,7],['text','Text',10,.3,3]])types[id]={label,w,d,h,group:'Basics'};
  function options(o){
   const extra={};
-  if(o.locked===false&&o.type!=='spawn')extra.locked=false;
+  if(isBridge(o)){extra.span=o.span;extra.rails=o.rails!==false;extra.locked=true;}else if(o.locked===false&&o.type!=='spawn')extra.locked=false;
   if(o.type==='car'&&o.locked===true)extra.locked=true;
-  if(o.align===true)extra.align=true;
+  if(!isBridge(o)&&o.align===true)extra.align=true;
   for(let k of ['sx','sy','sz'])if(o[k]!=null&&o[k]!==1){const total=o[k]*o.scale,legacy=finite(o.scale,.25,4)&&finite(o[k],.25,4);if(!finite(o[k],.125,8)||(!legacy&&!finite(total,.125,8)))throw Error('Choose a dimension between 0.125 and 8.');extra[k]=o[k]}
   if(['flatPoly','polygon'].includes(o.type)){extra.sides=clamp(Math.floor(Number(o.sides)||6),3,32);if(o.type==='polygon')extra.rows=clamp(Math.floor(Number(o.rows)||5),2,24)}
   return extra
  }
  function align(map,h=field(map)){
-  for(let o of map.objects)if(o.align){
+  for(let o of map.objects)if(o.align&&!isBridge(o)){
    const t=types[o.type],s=Math.sin(o.rotation),c=Math.cos(o.rotation),dx=Math.max(.5,t.w*o.scale*(o.sx||1)*.45),dz=Math.max(.5,t.d*o.scale*(o.sz||1)*.45);
    const rise=(a,b)=>h(o.x+a,o.z+b)-h(o.x-a,o.z-b);
    o.pitch=-Math.atan2(rise(s*dz,c*dz),2*dz);o.roll=Math.atan2(rise(c*dx,-s*dx)*Math.cos(o.pitch),2*dx);
@@ -79,7 +138,7 @@
  }
  function trafficSupport(map,o,rs=roads(map),h=field(map)){
    let best=null,dist=Infinity;
-   for(const road of rs)if(!road.object||!raised(road.object)||road.object.align)for(const p of road.samples){
+   for(const road of rs)if(!road.object||isBridge(road.object)||!raised(road.object)||road.object.align)for(const p of road.samples){
     const d=Math.hypot(o.x-p.x,o.z-p.z);if(d>road.width*.5+1||d>=dist||p.y<-.2)continue;
     best=p;dist=d
    }return best?{x:best.x,z:best.z,y:best.y-h(best.x,best.z)}:null;
@@ -87,8 +146,9 @@
 
  function rotate(o,p){let c=Math.cos(o.roll||0),s=Math.sin(o.roll||0),x=p.x*c-p.y*s,y=p.x*s+p.y*c,z=p.z;c=Math.cos(o.pitch||0);s=Math.sin(o.pitch||0);[y,z]=[y*c-z*s,y*s+z*c];c=Math.cos(o.rotation);s=Math.sin(o.rotation);return {x:x*c+z*s,y,z:-x*s+z*c};}
  function point(o,p,height=()=>0){const v=rotate(o,{x:p.x*(o.sx||1),y:p.y*(o.sy||1),z:p.z*(o.sz||1)});return {x:o.x+v.x*o.scale,y:height(o.x,o.z)+(o.y||0)+v.y*o.scale,z:o.z+v.z*o.scale};}
- const raised=o=>Math.abs(o.pitch||0)>1e-6||Math.abs(o.roll||0)>1e-6||o.type==='loop';
+ const raised=o=>isBridge(o)||Math.abs(o.pitch||0)>1e-6||Math.abs(o.roll||0)>1e-6||o.type==='loop';
  function paths(o,height=()=>0){let local=[];
+  if(isBridge(o)){const n=clamp(Math.ceil(o.span*o.scale*(o.sz||1)/2),2,1024);local.push(Array.from({length:n+1},(_,i)=>({x:0,y:0,z:o.span*(i/n-.5),tx:0,ty:0,tz:1})));}
   if(o.type==='straight'||o.type==='cross')local.push(Array.from({length:11},(_,i)=>({x:0,y:0,z:-10+i*2,tx:0,ty:0,tz:1})));
   if(o.type==='cross')local.push(Array.from({length:11},(_,i)=>({x:-10+i*2,y:0,z:0,tx:1,ty:0,tz:0})));
   if(o.type==='curve')local.push(Array.from({length:25},(_,i)=>{const a=i/24*Math.PI/2;return {x:-10+20*Math.sin(a),y:0,z:10-20*Math.cos(a),tx:Math.cos(a),ty:0,tz:Math.sin(a)};}));
@@ -100,10 +160,19 @@
  function objectRoads(o,height){return paths(o,height).map((samples,i)=>({name:'Road '+o.id+'-'+i,objectId:o.id,object:o,width:(o.type==='ramp'?9:8)*o.scale*(o.type==='cross'&&i===1?o.sz||1:o.sx||1),surface:o.surface,color:o.customColor||o.color&&o.color!=='#c5bfae'?o.color:defaultColor(o.type,o.surface),closed:o.type==='loop',graded:!raised(o),conform:!raised(o)&&o.type!=='ramp',offset:o.y||0,samples}));}
  function roads(map){const h=field(map),result=roadObjects(map).flatMap(o=>objectRoads(o,h));if(map.template==='roads'){const half=map.size/2;for(let a=-Math.floor(half/80)*80;a<=half;a+=80)for(const axis of [0,1]){const samples=[];for(let b=-half;b<=half;b+=2){const x=axis?b:a,z=axis?a:b;samples.push({x,z,y:h(x,z),width:8,right:{x:axis?0:1,y:0,z:axis?-1:0},up:{x:0,y:1,z:0}});}result.push({name:'Template road',width:8,surface:'asphalt',conform:true,offset:0,closed:false,graded:true,samples});}}return result;}
  function roadCorners(r,height){return r.samples.map((p,i)=>{const next=r.samples[Math.min(i+1,r.samples.length-1)],prev=r.samples[Math.max(0,i-1)],len=Math.hypot(next.x-prev.x,next.z-prev.z)||1,right=p.right||{x:(next.z-prev.z)/len,y:0,z:-(next.x-prev.x)/len},up=p.up||{x:0,y:1,z:0};return [-1,1].map(side=>{const q={x:p.x+right.x*side*r.width/2,y:p.y+right.y*side*r.width/2,z:p.z+right.z*side*r.width/2};q.y=r.conform?height(q.x,q.z)+(r.offset||0)+.16:q.y+up.y*.16;q.x+=r.conform?0:up.x*.16;q.z+=r.conform?0:up.z*.16;return q;});});}
- function roadSupports(r,height){const sides=roadCorners(r,height),supports=[];for(let i=0;i<sides.length;i+=Math.max(2,Math.round(8/(r.object?.scale||1))))for(const p of sides[i]){const base=height(p.x,p.z),top=p.y-.24;if(top-base>1.2)supports.push({x:p.x,z:p.z,y:base,h:top-base,w:.28*(r.object?.scale||1)});}return supports;}
- function objectBounds(o,height){const t=types[o.type],points=[];for(const x of [-t.w/2,t.w/2])for(const y of [0,t.h])for(const z of [-t.d/2,t.d/2])points.push(point(o,{x,y,z},height));const min={},max={};for(const k of ['x','y','z']){min[k]=Math.min(...points.map(p=>p[k]));max[k]=Math.max(...points.map(p=>p[k]));}return {min,max};}
- function spawnPoint(map){const o=map.objects.find(o=>o.type==='spawn'),h=field(map);return {x:o.x,y:h(o.x,o.z)+(o.y||0),z:o.z,yaw:o.rotation};}
- function network(map){const all=roads(map).filter(r=>!r.object||r.object.align||!raised(r.object)),nodes=[],lookup=new Map(),edges=[];function node(p){const k=Math.round(p.x*2)+','+Math.round(p.z*2)+','+Math.round(p.y*2);if(lookup.has(k))return lookup.get(k);const i=nodes.length;lookup.set(k,i);nodes.push(p);edges.push(new Set());return i;}for(const r of all){let last=null;for(const p of r.samples){const i=node(p);if(last!==null&&i!==last){edges[i].add(last);edges[last].add(i);}last=i;}}return {nodes,edges,roads:all};}
+ function roadSupports(r,height){const sides=roadCorners(r,height),supports=[];if(isBridge(r.object)){const n=Math.ceil(r.object.span*r.object.scale*(r.object.sz||1)/18);for(let i=1;i<n;i++)for(const side of [-1,1]){const p=point(r.object,{x:side*2.95,y:0,z:r.object.span*(i/n-.5)},height),base=height(p.x,p.z);if(p.y>base+.45)supports.push({x:p.x,y:base,z:p.z,h:p.y-base,w:clamp(r.width*.1,.32,1.8)});}return supports;}for(let i=0;i<sides.length;i+=Math.max(2,Math.round(8/(r.object?.scale||1))))for(const p of sides[i]){const base=height(p.x,p.z),top=p.y-.24;if(top-base>1.2)supports.push({x:p.x,z:p.z,y:base,h:top-base,w:.28*(r.object?.scale||1)});}return supports;}
+ function objectBounds(o,height){const t=types[o.type],points=[];for(const x of [-t.w/2,t.w/2])for(const y of [0,t.h])for(const z of [-(o.span||t.d)/2,(o.span||t.d)/2])points.push(point(o,{x,y,z},height));const min={},max={};for(const k of ['x','y','z']){min[k]=Math.min(...points.map(p=>p[k]));max[k]=Math.max(...points.map(p=>p[k]));}return {min,max};}
+ function bridgeY(map,x,z,h){
+  let result=-Infinity;
+  for(const o of map.objects)if(isBridge(o)){
+   const right=rotate(o,{x:1,y:0,z:0}),f=rotate(o,{x:0,y:0,z:1}),det=right.x*f.z-f.x*right.z;
+   if(Math.abs(det)<.01)continue;
+   const a=((x-o.x)*f.z-(z-o.z)*f.x)/det,b=((z-o.z)*right.x-(x-o.x)*right.z)/det;
+   if(Math.abs(a)<=4*o.scale*(o.sx||1)&&Math.abs(b)<=o.span/2*o.scale*(o.sz||1))result=Math.max(result,h(o.x,o.z)+o.y+a*right.y+b*f.y+.16);
+  }return result
+ }
+ function spawnPoint(map){const o=map.objects.find(o=>o.type==='spawn'),h=field(map);return {x:o.x,y:Math.max(h(o.x,o.z)+(o.y||0),bridgeY(map,o.x,o.z,h)),z:o.z,yaw:o.rotation};}
+ function network(map){const all=roads(map).filter(r=>!r.object||isBridge(r.object)||r.object.align||!raised(r.object)),nodes=[],lookup=new Map(),edges=[];function node(p){const k=Math.round(p.x*2)+','+Math.round(p.z*2)+','+Math.round(p.y*2);if(lookup.has(k))return lookup.get(k);const i=nodes.length;lookup.set(k,i);nodes.push(p);edges.push(new Set());return i;}for(const r of all){let last=null;for(const p of r.samples){const i=node(p);if(last!==null&&i!==last){edges[i].add(last);edges[last].add(i);}last=i;}}return {nodes,edges,roads:all};}
  function trafficPaths(map){const graph=network(map),height=field(map);if(!graph.nodes.length)return [];return map.objects.filter(o=>o.type==='car'&&o.locked!==true).map((o,id)=>{const y=height(o.x,o.z)+(o.y||0);let at=0;for(let i=1;i<graph.nodes.length;i++)if(Math.hypot(graph.nodes[i].x-o.x,graph.nodes[i].z-o.z,graph.nodes[i].y-y)<Math.hypot(graph.nodes[at].x-o.x,graph.nodes[at].z-o.z,graph.nodes[at].y-y))at=i;const walk=[graph.nodes[at]];let prev=-1;for(let step=0;step<180;step++){let options=[...graph.edges[at]].filter(n=>n!==prev);if(!options.length)options=[...graph.edges[at]];if(!options.length)break;const next=options[(step*7+id*13)%options.length];prev=at;at=next;walk.push(graph.nodes[at]);}return walk.length>1?{object:o,lane:Math.min(2,...walk.map(p=>(p.width||8)*.25)),points:[...walk,...walk.slice(1,-1).reverse()]}:null;}).filter(Boolean);}
  function buildingPlans(map){const height=field(map);return map.objects.filter(o=>types[o.type].group==='Buildings').map((o,id)=>{const t=types[o.type],b={id,x:o.x,z:o.z,y:height(o.x,o.z)+(o.y||0),yaw:o.rotation,w:t.w*o.scale*(o.sx||1),d:t.d*o.scale*(o.sz||1),h:t.h*o.scale*(o.sy||1),name:t.label,object:o};if(raised(o)){const box=objectBounds(o,height);Object.assign(b,{x:(box.min.x+box.max.x)/2,z:(box.min.z+box.max.z)/2,y:box.min.y,w:box.max.x-box.min.x,d:box.max.z-box.min.z,h:box.max.y-box.min.y,yaw:0,obb:{origin:point(o,{x:0,y:0,z:0},height),axes:[rotate(o,{x:1,y:0,z:0}),rotate(o,{x:0,y:1,z:0}),rotate(o,{x:0,y:0,z:1})],w:t.w*o.scale*(o.sx||1),h:t.h*o.scale*(o.sy||1),d:t.d*o.scale*(o.sz||1)}});}return b;});}
  function worldData(map,coinVisit=''){const height=field(map),spawn=map.objects.find(o=>o.type==='spawn'),routes=[],traffic=[];for(const {object:o,points:p,lane}of trafficPaths(map)){const lengths=[0];for(let i=1;i<=p.length;i++)lengths.push(lengths.at(-1)+Math.hypot(p[i%p.length].x-p[i-1].x,p[i%p.length].z-p[i-1].z));if(lengths.at(-1)<1)continue;const lanes=[-1,1].map(dir=>p.map((v,i)=>{const next=p[(i+1)%p.length],yaw=Math.atan2(next.x-v.x,next.z-v.z)+(dir<0?Math.PI:0),x=v.x+Math.cos(yaw)*lane,z=v.z-Math.sin(yaw)*lane;return [x,(v.y??height(x,z))+.28,z,yaw];}));const ri=routes.length;routes.push({p:p.map(v=>[v.x,v.z]),lengths,length:lengths.at(-1),lanes});traffic.push({id:traffic.length,route:ri,distance:0,direction:1,cruise:11,speed:11,lane,size:o.scale,offsetX:0,offsetZ:0,driftX:0,driftZ:0,stun:0,w:1.9*o.scale,d:4.4*o.scale,color:o.color});}
@@ -111,7 +180,7 @@
   return {ground,coins:root.IslaV22?root.IslaV22.coins('custom',roads(map),buildingPlans(map),height,{minX:-map.size/2,maxX:map.size/2,minZ:-map.size/2,maxZ:map.size/2},coinVisit,{launches:map.objects.filter(o=>o.type==='ramp').map(o=>{
  const path=paths(o,height)[0],p=path[path.length-1],a=path[path.length-2],len=Math.hypot(p.x-a.x,p.z-a.z)||1;
  return {x:p.x,y:p.y,z:p.z,dx:(p.x-a.x)/len,dz:(p.z-a.z)/len,grade:clamp((p.y-a.y)/len,0,1.4)}
-})}):[],rocks:map.objects.filter(o=>o.type==='rock').map((o,rockId)=>({rockId,x:o.x,z:o.z,y:height(o.x,o.z)+(o.y||0),r:2*o.scale})),buildings:buildingPlans(map).map(({object,...b})=>({...b,rewardKey:'object:'+object.id})),trees:map.objects.filter(o=>['palm','pine','oak'].includes(o.type)).map((o,treeId)=>({treeId,x:o.x,z:o.z,y:height(o.x,o.z)+(o.y||0),h:types[o.type].h*o.scale,r:.55*o.scale})),bridge:{start:1e9,end:1e9+1,length:0},spawns:Array.from({length:32},(_,i)=>{const x=spawn.x,z=spawn.z;return {x,z,y:height(x,z)+(spawn.y||0)+.12,yaw:spawn.rotation};}),routes,traffic};}
+})}):[],rocks:map.objects.filter(o=>o.type==='rock').map((o,rockId)=>({rockId,x:o.x,z:o.z,y:height(o.x,o.z)+(o.y||0),r:2*o.scale})),buildings:buildingPlans(map).map(({object,...b})=>({...b,rewardKey:'object:'+object.id})),trees:map.objects.filter(o=>['palm','pine','oak'].includes(o.type)).map((o,treeId)=>({treeId,x:o.x,z:o.z,y:height(o.x,o.z)+(o.y||0),h:types[o.type].h*o.scale,r:.55*o.scale})),bridge:{start:1e9,end:1e9+1,length:0},spawns:Array.from({length:32},(_,i)=>{const x=spawn.x,z=spawn.z;return {x,z,y:Math.max(height(x,z)+(spawn.y||0),bridgeY(map,x,z,height))+.12,yaw:spawn.rotation};}),routes,traffic};}
  function signature(map){const m=validate(map);return JSON.stringify({template:m.template,size:m.size,objects:m.objects.map(({id,...o})=>o).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b))),terrain:m.terrain,paint:Object.fromEntries(Object.entries(m.paint).sort())});}
  
  function dynamics(map,h){
@@ -264,7 +333,8 @@
     const face=deck(b,c.x,c.z)||deck(b,c.x,c.z,2.5*size);
     return !!face&&c.y+.44>=face.y;
   }
-  return {bodies,snapshot,step,apply,support,collide,bindProps,onRoof}
+  function restoreDamage(){for(const b of bodies)if(b.dead){b.dead=false;b.sync?.();if(!b.fixed)active.add(b);}}
+  return {bodies,snapshot,step,apply,support,collide,bindProps,onRoof,restoreDamage}
  }
 
  function compact(m){
@@ -272,5 +342,5 @@
   const objects=m.objects.map(o=>{const v={...o};if(!o.pitch)delete v.pitch;if(!o.roll)delete v.roll;if(!o.customColor){delete v.customColor;if(o.color===defaultColor(o.type,o.surface))delete v.color}if(o.surface==='asphalt')delete v.surface;return v});
   return JSON.stringify({...m,objects});
  }
- const api={compact,dynamics,textures,stamp,align,trafficSupport,rotate,point,raised,defaultColor,objectRoads,roadCorners,roadSupports,objectBounds,spawnPoint,templates,sizes,types,clamp,fresh,validate,field,paths,roadObjects,roads,network,trafficPaths,buildingPlans,worldData,signature};root.IslaMaker=api;if(typeof module!=='undefined')module.exports=api;
+ const api={isBridge,bridgeFrom,ports,nearbyEnd,snapTo,compact,dynamics,textures,stamp,align,trafficSupport,rotate,point,raised,defaultColor,objectRoads,roadCorners,roadSupports,objectBounds,spawnPoint,templates,sizes,types,clamp,fresh,validate,field,paths,roadObjects,roads,network,trafficPaths,buildingPlans,worldData,signature};root.IslaMaker=api;if(typeof module!=='undefined')module.exports=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

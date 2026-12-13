@@ -112,9 +112,9 @@
    if(data.type==='welcome'){W.v24Receive?.(data.v24);
     const expected=W.buildings.map(b=>[b.id,Math.round(b.x*100),Math.round(b.z*100)]);
     if((data.mapId&&data.mapId!==W.mapId)||JSON.stringify(expected)!==JSON.stringify(data.buildings)){disconnectToSolo('This game version differs from the server. Refresh before joining.');openRoom();status('This game version differs from the server. Refresh before joining.',true);return;}
-    clearTimeout(connectTimeout);attempt=0;connecting=false;net.active=net.connected=true;net.code=W.laser?.code||data.code;net.id=data.id;net.collisionSeq=data.collisionSeq||0;if(data.props)W.receiveThrownProps?.(data.props);if(data.rocket)W.acceptRocket?.(data.rocket);net.host=data.host;net.players=data.players;scoreSeq=data.scoreSeq;pendingAura=0;
+    clearTimeout(connectTimeout);attempt=0;connecting=false;net.active=net.connected=true;net.code=W.laser?.code||data.code;net.id=data.id;net.collisionSeq=data.collisionSeq||0;if(data.rocket)W.acceptRocket?.(data.rocket);net.host=data.host;net.players=data.players;scoreSeq=data.scoreSeq;pendingAura=0;
     identity={code:data.code,token:data.token,name:intent?.name||identity?.name||$('driverName').value};saveIdentity();
-    ui.restore();ui.buildings(data.hp);for(const [id,dx,dz]of data.trees||[])W.fellTree?.(W.trees[id],dx,dz,true);applySpawn(data.state);if(data.playground)W.playSync?.receive(data.playground,true);drawRoster();if(!W.laser){ui.start();closeRoom();}else W.laser.connected();status(W.laser?'Connected to the room.':'Connected to the global room.');ui.toast(W.laser?(W.laser.isTag?'TAG · ':'LASER TAG · ')+identity.name:data.resumed?'Back in the global room.':'GLOBAL ROOM · '+identity.name,5);
+    ui.restore();W.initTraffic();trafficTargets=null;if(data.props)W.receiveThrownProps?.(data.props);for(const w of data.wrecks||[])restoreWreck(w);ui.buildings(data.hp);for(const [id,dx,dz]of data.trees||[])W.fellTree?.(W.trees[id],dx,dz,true);applySpawn(data.state);if(data.playground)W.playSync?.receive(data.playground,true);drawRoster();if(!W.laser){ui.start();closeRoom();}else W.laser.connected();status(W.laser?'Connected to the room.':'Connected to the global room.');ui.toast(W.laser?(W.laser.isTag?'TAG · ':'LASER TAG · ')+identity.name:data.resumed?'Back in the global room.':'GLOBAL ROOM · '+identity.name,5);
    }else if(data.type==='error'){
     const message=data.message;
     if(data.expired){disconnectToSolo(message);openRoom();status(message,true);}
@@ -131,6 +131,9 @@
    else if(data.type==='propLaunch'){W.receiveThrownProps?.([data.prop]);}
    else if(data.type==='nukeLaunch'&&net.active){W.showNuke(data.shot);if(data.id===net.id)W.syncNukeTimer(data.cooldown||15);}
    else if(data.type==='nukeBlast'&&net.active){for(const [id,hp]of data.buildings){ui.building(id,hp,0);if(data.actor===net.id&&hp===0)W.awardV22?.('nuke',{target:id});}W.showNukeBlast(data.blast);}
+   else if(data.type==='personalWreck'&&net.active&&!W.laser){restoreWreck(data.wreck);}
+   else if(data.type==='personalBlast'&&net.active&&!W.laser){for(const [id,hp] of data.buildings){ui.building(id,hp,0);W.awardV22?.('nuke',{target:id});}}
+   else if(data.type==='personalReset'&&net.active&&!W.laser){ui.restore();W.initTraffic();trafficTargets=null;W.resetVehicle(true);ui.toast('Your map was rebuilt.');}
    else if(data.type==='treeDown'&&net.active){W.fellTree?.(W.trees[data.id],data.dx,data.dz,true);}
    else if(data.type==='chat'){showChat(data);}
    else if(data.type==='chatError'){chatPendingUntil=0;if(Number.isFinite(data.retryAfter))chatReadyAt=performance.now()+Math.min(IslaRules.chatCooldown,Math.max(0,data.retryAfter));lastChatHint='';refreshChat();ui.toast(data.message,2.5);}
@@ -155,7 +158,8 @@
  net.treeHit=(t,dx,dz)=>{if(!net.connected)return;send({type:'state',state:pose()});send({type:'treeHit',id:t.treeId,dx,dz});};
  let lastTrafficHit=0;
  net.trafficHit=(t,nx,nz,speed)=>{if(net.connected&&performance.now()-lastTrafficHit>220){lastTrafficHit=performance.now();send({type:'state',state:pose()});send({type:'trafficHit',id:t.id,nx,nz,speed});}};
- net.rebuild=()=>ui.toast('Global maps refresh after everyone leaves.');
+ function restoreWreck(w){const t=W.traffic[w.id];if(t){Object.assign(t,w,{vx:0,vz:0,flightPitch:0});W.wreckTraffic?.(t);}}
+ net.rebuild=()=>{if(net.connected&&!W.laser)send({type:'rebuildPersonal'});else ui.toast('Rebuild is unavailable right now.');};
  net.tick=(dt,time)=>{
   if(!net.active)return;
   const now=performance.now(),alpha=1-Math.exp(-dt*13);
@@ -174,7 +178,7 @@
    car.tail.emissiveIntensity=s.brake?3:.35;W.updateCarSpecialVisual?.(car,{...s,...c,waterMode:s.water},dt,time);
    if(s.water==='skimming'&&r.connected&&now-(r.sprayAt||0)>80){r.sprayAt=now;ui.spray({...s,...c});}
   }
-  if(trafficTargets)W.traffic.forEach((t,i)=>{const a=trafficTargets[i];if(!a)return;const snap=Math.hypot(t.x-a[0],t.z-a[2])>30;for(const [j,k]of ['x','y','z'].entries())t[k]=snap?a[j]:W.mix(t[k],a[j],alpha);t.yaw+=Math.atan2(Math.sin(a[3]-t.yaw),Math.cos(a[3]-t.yaw))*alpha;[t.vx,t.vz,t.speed,t.distance]=a.slice(4,8);t.flightPitch=a[11]||0;t.wrecked=!!a[8];t.burning=!!a[9];t.wetTime=Math.max(t.wetTime||0,a[10]||0);});
+  if(trafficTargets)W.traffic.forEach((t,i)=>{const a=trafficTargets[i];if(!a||(!W.laser&&t.wrecked))return;const snap=Math.hypot(t.x-a[0],t.z-a[2])>30;for(const [j,k]of ['x','y','z'].entries())t[k]=snap?a[j]:W.mix(t[k],a[j],alpha);t.yaw+=Math.atan2(Math.sin(a[3]-t.yaw),Math.cos(a[3]-t.yaw))*alpha;[t.vx,t.vz,t.speed,t.distance]=a.slice(4,8);t.flightPitch=a[11]||0;t.wrecked=!!W.laser&&!!a[8];t.burning=!!W.laser&&!!a[9];t.wetTime=Math.max(t.wetTime||0,a[10]||0);});
  };
  W.initMultiplayer=hooks=>{
   ui=hooks;sessionKey=W.laser?'match-'+W.laser.code:'isla-global-v16-'+W.mapId+(W.mapId==='playplace'?'-r6':'')+'-'+(window.IslaCommunity?.account?.id||'guest');

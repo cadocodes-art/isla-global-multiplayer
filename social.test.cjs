@@ -95,7 +95,7 @@ test('unfriend and block stop both directions without losing reportable history'
 test('posts, likes, ownership, moderation, rate limits, and public visibility',async()=>{
  await clearLimits();const r=await post(bob,'Just reached 800k aura! damn');assert.equal(r.status,200,JSON.stringify(r.data));const p=r.data.post;assert.match(p.text,/\*\*\*\*/);
  assert.equal((await api('social/post',{text:'Another update'},bob)).status,429);
- assert.equal((await post(bob,'x'.repeat(151))).status,400);assert.equal((await post(bob,'x'.repeat(150))).status,200);
+ assert.equal((await post(bob,'x'.repeat(301))).status,400);assert.equal((await post(bob,'x'.repeat(300))).status,200);
  assert.equal((await api('social/posts?id='+bob.id)).data.posts.length,2);
  for(let i=0;i<2;i++)assert.equal((await api('social/post/like',{id:p.id,like:true},alice)).data.post.likes,1);
  assert.equal((await api('social/post/like',{id:p.id,like:true},bob)).status,400);

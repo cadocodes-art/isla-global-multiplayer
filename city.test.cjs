@@ -6,7 +6,7 @@ const F=W.cityToWorld,input={gas:true,brake:false,steer:0,handbrake:false,boost:
 const step=()=>W.stepVehicle(1/120,input,time+=1/120);
 function place(u,v,yaw,speed=0,deck=false){W.resetVehicle(true);const p=F(u,v);Object.assign(W.vehicle,{...p,y:(deck?W.cityDeckHeight:W.driveHeight(p.x,p.z,true))+.12,yaw,vx:Math.sin(yaw)*speed,vz:Math.cos(yaw)*speed});}
 test('coastal city keeps deterministic buildings, traffic and clear multiplayer spawns',()=>{
- assert.equal(W.mapId,'city');assert(buildings.length>=240);assert(W.roads.length>=20);assert.equal(W.traffic.length,72);assert.equal(W.ramps.length,6);assert.deepEqual(buildings,manifest.maps.city.buildings);assert.equal(manifest.buildings.length,69);assert.equal(manifest.traffic.length,18);
+ assert.equal(W.mapId,'city');assert(buildings.length>=240);assert(W.roads.length>=20);assert.equal(W.traffic.length,72);assert.equal(W.ramps.length,8);assert.deepEqual(JSON.parse(JSON.stringify(buildings,(k,v)=>typeof v==='number'?Math.round(v*100000)/100000:v)),manifest.maps.city.buildings);assert.equal(manifest.buildings.length,69);assert.equal(manifest.traffic.length,18);
  for(const s of manifest.maps.city.spawns){assert(Math.abs(s.y-W.driveHeight(s.x,s.z)-.12)<.001);assert(buildings.every(b=>!W.circleOBB(s.x,s.z,2,b)));}
  const plans=W.cityBuildingPlans();for(const b of buildings){assert(W.cityShoreDistance(b.x,b.z)>60);assert(plans[b.id].foundation>.2);assert(W.nearestRoad(b.x,b.z).d>15);}
 });

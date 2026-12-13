@@ -22,6 +22,6 @@
    ||/\b(?:rue|calle|avenida|strasse|straße)\s+[a-z\s]{1,40}\s+\d{1,6}\b/i.test(s))return 'Message not sent: this looks like a street address or location. Remove that part and try again.';
   return '';
  }
- const api={messageError,messageReasons,mapReasons,postLimit:150,messageLimit:500};
+ const api={messageError,messageReasons,mapReasons,postLimit:300,messageLimit:500};
  root.IslaSocialRules=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(globalThis);

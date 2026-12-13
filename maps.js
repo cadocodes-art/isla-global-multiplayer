@@ -132,7 +132,7 @@
  };
  W.planRamps=()=>{if(W.ramps.length)return W.ramps;const deck=deckHeight();
   for(const u of [-320,320])for(const end of [-1,1]){const p=F(u,end*310),start=F(u,end*380),baseY=W.driveHeight(start.x,start.z,true),r={id:W.ramps.length+1,kind:'ramp',role:'approach',u,end,...p,yaw:(end>0?Math.PI:0)-ANGLE,w:10.5,d:140,rise:deck-baseY-.04,baseY,profile:'smooth',openFrame:true,supportGround:true,deckThickness:.5,supportAlong:[32,96,136]};r.co=Math.cos(r.yaw);r.si=Math.sin(r.yaw);r.y=Math.min(baseY,W.height(p.x,p.z))-3;r.h=deck-r.y+2;W.ramps.push(r);}
-  for(const u of [-320,320]){const p=F(u,25),r={id:W.ramps.length+1,kind:'ramp',role:'jump',u,...p,yaw:Math.PI-ANGLE,w:10.5,d:26,rise:3,baseY:deck,openFrame:true,deckThickness:.35,supportAlong:[12,22]};r.co=Math.cos(r.yaw);r.si=Math.sin(r.yaw);r.y=deck-.2;r.h=5;W.ramps.push(r);}return W.ramps;
+  for(const end of [1,-1])for(const u of [-320,320]){const p=F(u,end*25),r={id:W.ramps.length+1,kind:'ramp',role:'jump',u,...p,yaw:(end>0?Math.PI:0)-ANGLE,w:10.5,d:26,rise:3,baseY:deck,openFrame:true,deckThickness:.35,supportAlong:[12,22]};r.co=Math.cos(r.yaw);r.si=Math.sin(r.yaw);r.y=deck-.2;r.h=5;W.ramps.push(r);}return W.ramps;
  };
  W.makeBridge=scene=>{const deck=deckHeight(),concrete=W.mat('#929c9e'),steel=W.mat('#758992',.5,.5),asphalt=W.mat('#626b70'),stripe=W.mat('#e1c586'),rail=W.mat('#d0d4cb');
   for(const u of [-320,320])for(const end of [-1,1]){const v=end*126;cityBox(scene,u,deck-.55,v,12.3,1.1,228,concrete);cityBox(scene,u,deck+.025,v,10.8,.05,228,asphalt);

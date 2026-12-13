@@ -15,7 +15,9 @@
    for(const data of list){
     if(data.blocking)continue;
     const gap=position.clone().sub(data.triangle.a).dot(data.normal);
-    if(gap<-.025||gap>range||previous&&previous.dot(data.normal)<.5)continue;
+    // A wheel on land sits .12 above it and the deck starts at .16. Accept that small step when joining from shore.
+    const joiningDeck=M.isBridge(data.road.object)&&W.vehicle?.grounded&&data.normal.y>.7;
+    if(gap<(joiningDeck?-.28:-.025)||gap>range||previous&&previous.dot(data.normal)<.5)continue;
     // Contact must be above the actual road face. Clamping to a triangle's
     // closest edge repeatedly pulls an exiting car back, forming an invisible wall.
     q.copy(position).addScaledVector(data.normal,-gap);data.triangle.getBarycoord(q,bary);
@@ -57,7 +59,7 @@
   W.stepMakerRoad=(dt,input,time)=>{
    const c=W.vehicle;if(c.wall)return false;let pos=v(c),velocity=new T.Vector3(c.vx,c.vy,c.vz),speed=velocity.length(),hit=contact(pos,.7,c.roadFrame?.up);
    const supported=hit&&(hit.road.object?.type==='loop'?(speed*speed-velocity.dot(hit.normal)**2)/(24*hit.road.object.scale)+9.81*hit.normal.y>=0:hit.normal.y>=0||speed>=15);
-   if(!hit||!c.roadFrame&&velocity.dot(hit.normal)>.5||!supported){c.roadFrame=null;c.roadMode=false;return false;}
+   if(!hit||!c.roadFrame&&velocity.dot(hit.normal)>.5&&!(M.isBridge(hit.road.object)&&c.grounded)||!supported){c.roadFrame=null;c.roadMode=false;return false;}
    const previousAir=c.airtime,spec=W.getCarSpec(),size=spec.size||1,mass=spec.mass||1,up=hit.normal.clone();let forward=c.roadFrame?.forward.clone()||new T.Vector3(Math.sin(c.yaw),0,Math.cos(c.yaw));forward.addScaledVector(up,-forward.dot(up));if(forward.lengthSq()<.01)forward=velocity.clone().addScaledVector(up,-velocity.dot(up));if(forward.lengthSq()<.01){c.roadMode=false;return false;}forward.normalize();
    let along=velocity.dot(forward);if(!input.boost)c.nitroTime=0;if(input.boost&&!c.nitroHeld&&c.nitroTime<=0&&c.nitroCharge===1&&along>=-.6){c.nitroDuration=spec.id==='f1'?(spec.nitroMin??5)+Math.random()*((spec.nitroMax??7)-(spec.nitroMin??5)):5+Math.random()*2;c.nitroTime=c.nitroDuration;W.onNitroStart?.(c.nitroDuration);}c.nitroHeld=!!input.boost;const boost=c.nitroTime>0,gas=boost?1:W.clamp(Number(input.gas)||0,0,1),brake=W.clamp(Number(input.brake)||0,0,1),scale=spec.speedScale||1,engine=spec.engine||1;
    c.steer=W.mix(c.steer,(input.steer||0)*.56/(1+Math.abs(along)*.027),1-Math.exp(-dt*5.5/Math.sqrt(mass)));const turn=W.clamp(along/(2.85*size)*Math.tan(c.steer),-10/Math.max(4,Math.abs(along)),10/Math.max(4,Math.abs(along)));forward.applyAxisAngle(up,turn*dt);const right=new T.Vector3().crossVectors(up,forward).normalize();
@@ -69,7 +71,15 @@
    velocity.addScaledVector(up,-velocity.dot(up));velocity.addScaledVector(forward,acceleration*dt);velocity.addScaledVector(right,-lateral*Math.min(1,dt*(input.handbrake?1.5:7.5)));
    const gravity=new T.Vector3(0,-9.81,0);gravity.addScaledVector(up,-gravity.dot(up));velocity.addScaledVector(gravity,dt);
    const max=boost?(spec.boostLimit||spec.boostMax||53):Math.max(66,spec.boostMax||66);if(velocity.length()>max&&!W.rocketCoasting?.())velocity.setLength(max);
-   pos.copy(hit.point).addScaledVector(up,.12).addScaledVector(velocity,dt);const next=contact(pos,1,up);
+   pos.copy(hit.point).addScaledVector(up,.12).addScaledVector(velocity,dt);
+   if(M.isBridge(hit.road.object)&&hit.road.object.rails!==false){
+    const edge=hit.road.samples[0],axis=v(edge.right),side=pos.clone().sub(v(edge)).dot(axis),limit=Math.max(.04,hit.road.width/2-Math.min(hit.road.width*.3,.94*size));
+    if(Math.abs(side)>limit){
+      pos.addScaledVector(axis,Math.sign(side)*limit-side);
+      const outward=velocity.dot(axis);if(side*outward>0)velocity.addScaledVector(axis,-outward*1.08);
+    }
+   }
+   const next=contact(pos,1,up);
    if(next){const q=new T.Quaternion().setFromUnitVectors(up,next.normal);forward.applyQuaternion(q).normalize();velocity.applyQuaternion(q);up.copy(next.normal);pos.copy(next.point).addScaledVector(up,.12);hit=next;}
    // Hand back to terrain physics at ground level, without spending a frame
    // below the surface when a road descends into it.

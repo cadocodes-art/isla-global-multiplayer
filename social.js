@@ -124,7 +124,7 @@ export async function socialRoute(h,{path,method,url,body,a,need,admin,censor}){
   return {friends,incoming,outgoing,conversations,blocks};
  }
  if(path==='social/post'&&method==='POST'){
-  const text=content(body.text,150);h.limit('profile-post:'+a.id,1,20000);h.limit('profile-post-day:'+a.id,100,86400000);
+  const text=content(body.text,300);h.limit('profile-post:'+a.id,1,20000);h.limit('profile-post-day:'+a.id,100,86400000);
   const post=id();h.db.exec('INSERT INTO profile_posts(id,author,text,at) VALUES(?,?,?,?)',post,a.id,text,now);notifyFollowers(h,a.id,'post',post);return {post:postView(h.one('SELECT * FROM profile_posts WHERE id=?',post))};
  }
  if(path==='social/post/delete'&&method==='POST'){

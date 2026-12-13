@@ -23,18 +23,20 @@ function serial(p){const {ws,previous,...saved}=p;return saved;}
 export class GlobalRoom extends DurableObject {
  modelFor(state){const model=modelFor(state);return this.mapId==='arena'?globalThis.IslaLaser.carSpec(model):model;}
  constructor(ctx,env){
-  super(ctx,env);this.ctx=ctx;this.baseEnv=env;this.env=env;this.players=new Map();this.meta=new Map();this.attempts=new Map();this.configureMap('islands');this.mapBound=false;this.lastTick=Date.now();this.lastFrame=0;this.emptyAt=Date.now();this.nextAlarm=0;
+  super(ctx,env);this.ctx=ctx;this.baseEnv=env;this.env=env;this.players=new Map();this.personal=new Map();this.meta=new Map();this.attempts=new Map();this.configureMap('islands');this.mapBound=false;this.lastTick=Date.now();this.lastFrame=0;this.emptyAt=Date.now();this.nextAlarm=0;
   ctx.blockConcurrencyWhile(async()=>{
 
    const channel=await ctx.storage.get('playtest-channel');if(channel){this.playtestRelease=channel;this.env=playtestCommunity(this.baseEnv,channel);}
    const saved=await ctx.storage.get('world-v2');
-   if(saved){if(saved.custom)this.configureCustom(saved.custom);else this.configureMap(saved.arenaSize||saved.mapId||'islands');this.mapBound=true;this.v24.restore(saved.v24);if(saved.playground&&this.playground)this.playground.restore(saved.playground);const sameBuildings=Array.isArray(saved.hp)&&saved.hp.length===this.hp.length;if(sameBuildings)this.hp=saved.hp.map((hp,i)=>this.world.buildings[i].indestructible?100:hp);this.fallenTrees=saved.fallenTrees||[];this.props=saved.props||[];this.hits=sameBuildings?(saved.hits||[]):[];this.nukes=saved.nukes||[];this.emptyAt=saved.emptyAt||0;
+   if(saved){this.personal=new Map(saved.personal||[]);if(saved.custom)this.configureCustom(saved.custom);else this.configureMap(saved.arenaSize||saved.mapId||'islands');this.mapBound=true;this.v24.restore(saved.v24);if(saved.playground&&this.playground)this.playground.restore(saved.playground);const sameBuildings=Array.isArray(saved.hp)&&saved.hp.length===this.hp.length;if(sameBuildings)this.hp=saved.hp.map((hp,i)=>this.world.buildings[i].indestructible?100:hp);this.fallenTrees=saved.fallenTrees||[];this.props=saved.props||[];this.hits=sameBuildings?(saved.hits||[]):[];this.nukes=saved.nukes||[];this.emptyAt=saved.emptyAt||0;
     if(saved.traffic?.length===this.world.traffic.length)this.traffic=saved.traffic.map(t=>place(t,this.world));
+    if(!this.match){this.hp.fill(100);this.hits=[];this.fallenTrees=[];this.props=this.props.filter(t=>t.kind!=='tree');if(this.traffic.some(t=>t.wrecked))this.traffic=freshTraffic(this.world);}
     for(const p of saved.reservations||[])if(Date.now()-p.disconnectedAt<RECONNECT&&!rules.validateName(p.name))this.players.set(p.id,{...p,ws:null,previous:null});
    }
    for(const ws of ctx.getWebSockets()){const a=ws.deserializeAttachment();if(!a)continue;this.meta.set(ws,a.meta);
     if(a.player&&!rules.validateName(a.player.name)&&validState(a.player.state,this.mapId)){const p={...a.player,ws,previous:null,disconnectedAt:0};this.players.set(p.id,p);}else if(a.player){ws.close(1008,'Choose a valid car name');}
    }
+   for(const id of this.personal.keys())if(!this.players.has(id))this.personal.delete(id);
    this.nextAlarm=await ctx.storage.getAlarm()||0;this.cleanup();
   });
  }
@@ -47,12 +49,14 @@ export class GlobalRoom extends DurableObject {
  broadcast(data){const text=JSON.stringify(data);for(const p of this.players.values())if(p.ws)try{p.ws.send(text);}catch{}}
  announce(){this.broadcast({type:'roster',players:this.roster(),host:null});}
  async schedule(){const now=Date.now(),due=Math.max(now+1,Math.min(now+30000,...this.nukes.map(n=>n.at)));if(this.nextAlarm>now&&this.nextAlarm<=due)return;this.nextAlarm=due;await this.ctx.storage.setAlarm(due);}
- async checkpoint(){await this.ctx.storage.put('world-v2',{v24:this.v24.snapshot(true),mapId:this.mapId,arenaSize:this.arenaChoice||null,custom:this.custom||null,playground:this.playground?.snapshot(true,false)||null,hp:this.hp,hits:this.hits,fallenTrees:this.fallenTrees,props:this.props,nukes:this.nukes,traffic:this.traffic,emptyAt:this.emptyAt,reservations:[...this.players.values()].filter(p=>!p.ws).map(serial)});}
+ damageFor(p){if(this.match)return this;let d=this.personal.get(p.id);if(!d){d={hp:{},hits:{},fallenTrees:[],wrecks:[],thrown:[]};this.personal.set(p.id,d);}return d;}
+ damageReply(p,data){if(this.match)this.broadcast(data);else if(p?.ws)reply(p.ws,data);}
+ async checkpoint(){await this.ctx.storage.put('world-v2',{v24:this.v24.snapshot(true),mapId:this.mapId,arenaSize:this.arenaChoice||null,custom:this.custom||null,playground:this.playground?.snapshot(true,false)||null,personal:[...this.personal],hp:this.hp,hits:this.hits,fallenTrees:this.fallenTrees,props:this.props,nukes:this.nukes,traffic:this.traffic,emptyAt:this.emptyAt,reservations:[...this.players.values()].filter(p=>!p.ws).map(serial)});}
  cleanup(){
   const now=Date.now();let changed=false;
-  for(const [id,p]of this.players)if(!p.ws&&now-p.disconnectedAt>=RECONNECT){this.players.delete(id);changed=true;}
+  for(const [id,p]of this.players)if(!p.ws&&now-p.disconnectedAt>=RECONNECT){this.players.delete(id);this.personal.delete(id);changed=true;}
   if(!this.players.size&&!this.emptyAt)this.emptyAt=now;
-  if(!this.players.size&&this.emptyAt&&now-this.emptyAt>=EMPTY_RESET){this.hp.fill(100);this.hits=[];this.fallenTrees=[];this.props=[];this.nukes=[];this.traffic=freshTraffic(this.world);if(this.playground)this.playground=createPlayground(this.world.playground,world.cars);this.emptyAt=now;}
+  if(!this.players.size&&this.emptyAt&&now-this.emptyAt>=EMPTY_RESET){this.personal.clear();this.hp.fill(100);this.hits=[];this.fallenTrees=[];this.props=[];this.nukes=[];this.traffic=freshTraffic(this.world);if(this.playground)this.playground=createPlayground(this.world.playground,world.cars);this.emptyAt=now;}
   for(const [ip,b]of this.attempts)if(now-b.at>60000)this.attempts.delete(ip);
   for(const [ws,m]of this.meta)if(!this.playerFor(ws)&&now-m.createdAt>15000){try{ws.close(1008,'Join the global room');}catch{}this.meta.delete(ws);}
   if(changed)this.announce();
@@ -90,10 +94,11 @@ export class GlobalRoom extends DurableObject {
   }
   const old=p.ws;if(old&&old!==ws){this.meta.delete(old);try{old.serializeAttachment({meta:{createdAt:Date.now()},player:null});old.close(4001,'Connection replaced');}catch{}}
   p.ws=ws;p.disconnectedAt=0;p.collisionUntil=Date.now()+3000;p.collisionPending=0;p.collisionFrom=null;this.emptyAt=0;this.attach(ws,p);await this.checkpoint();
-  reply(ws,{type:'welcome',v24:this.v24.snapshot(true),props:this.props,rocket:this.rocketState(p,Date.now()),playground:this.playground?.snapshot(true,false),collisionSeq:p.collisionSeq||0,mapId:this.mapId,arenaSize:this.arenaChoice||null,v:rules.protocol,code:'GLOBAL',id:p.id,token:p.token,resumed,state:p.state,scoreSeq:p.scoreSeq,hp:this.hp,trees:this.fallenTrees,buildings:this.world.buildings.map(b=>[b.id,Math.round(b.x*100),Math.round(b.z*100)]),players:this.roster(),host:null});
+  const damage=this.damageFor(p);
+  reply(ws,{type:'welcome',v24:this.v24.snapshot(true),props:this.match?this.props:this.props.concat(damage.thrown),rocket:this.rocketState(p,Date.now()),playground:this.playground?.snapshot(true,false),collisionSeq:p.collisionSeq||0,mapId:this.mapId,arenaSize:this.arenaChoice||null,v:rules.protocol,code:'GLOBAL',id:p.id,token:p.token,resumed,state:p.state,scoreSeq:p.scoreSeq,hp:this.world.buildings.map(b=>damage.hp[b.id]??100),trees:damage.fallenTrees,wrecks:damage.wrecks,buildings:this.world.buildings.map(b=>[b.id,Math.round(b.x*100),Math.round(b.z*100)]),players:this.roster(),host:null});
   this.announce();await this.schedule();
  }
- fireNukes(p,s,now){const spec=this.modelFor(s),targets=[...this.world.buildings.filter(b=>this.hp[b.id]>0),...this.traffic,...[...this.players.values()].filter(q=>q.id!==p.id).map(q=>q.state)];p.nukeCharge=0;for(const shot of V.nukeShots(s,spec,targets,rules.nukeShot)){this.nukes.push({shot,actor:p.id,at:now+rules.nuke.flight*1000});this.broadcast({type:'nukeLaunch',id:p.id,shot,cooldown:spec.nukeCooldown||15});}}
+ fireNukes(p,s,now){const spec=this.modelFor(s),targets=[...this.world.buildings.filter(b=>(this.damageFor(p).hp[b.id]??100)>0),...this.traffic,...[...this.players.values()].filter(q=>q.id!==p.id).map(q=>q.state)];p.nukeCharge=0;for(const shot of V.nukeShots(s,spec,targets,rules.nukeShot)){this.nukes.push({shot,actor:p.id,at:now+rules.nuke.flight*1000});this.broadcast({type:'nukeLaunch',id:p.id,shot,cooldown:spec.nukeCooldown||15});}}
  updateWeapon(p,s,now){
   if(s.car!=='nuker'||p.state.car!=='nuker'||V.level(s.upgradeLevel)!==V.level(p.state.upgradeLevel)){p.nukeCharge=0;return;}
   if(s.parked||p.state.parked||s.water==='sinking')return;
@@ -103,8 +108,8 @@ export class GlobalRoom extends DurableObject {
  }
  detonateNukes(now){
   const ready=this.nukes.filter(n=>n.at<=now);this.nukes=this.nukes.filter(n=>n.at>now);
-  for(const n of ready){const blast=n.shot.target,buildings=[];for(const b of this.world.buildings)if(!b.indestructible&&this.hp[b.id]>0&&rules.blastHits(blast,b)){this.hp[b.id]=0;this.hits[b.id]=now;buildings.push([b.id,0]);}
-   for(const t of this.traffic)rules.blastTraffic(blast,t);this.broadcast({type:'nukeBlast',actor:n.actor,blast,buildings});
+  for(const n of ready){const p=this.players.get(n.actor);if(!p&&!this.match)continue;const damage=this.damageFor(p),blast=n.shot.target,buildings=[];for(const b of this.world.buildings)if(!b.indestructible&&(damage.hp[b.id]??100)>0&&rules.blastHits(blast,b)){damage.hp[b.id]=0;damage.hits[b.id]=now;buildings.push([b.id,0]);}
+   for(const t of this.traffic)rules.blastTraffic(blast,t);if(!this.match&&p.ws)reply(p.ws,{type:'personalBlast',buildings});this.broadcast({type:'nukeBlast',actor:n.actor,blast,buildings:this.match?buildings:[]});
   }
   return ready.length>0;
  }
@@ -123,12 +128,12 @@ export class GlobalRoom extends DurableObject {
   if(this.playground)this.playground.world.onObjectLaunched=(target,state)=>{const driver=this.players.get(state.driverId);if(driver?.ws)reply(driver.ws,{type:'activity',kind:'launch',target,speed:Math.hypot(state.vx,state.vz)});};
   if(this.playground)this.playground.world.onBasketScored=event=>{const driver=this.players.get(event.driverId);if(driver?.ws)reply(driver.ws,{type:'activity',kind:'basket',target:event.target,event:event.target,ball:event.ball});};
   this.playground?.advance(remaining,[...this.players.values()].filter(p=>p.ws));
-  while(remaining>0){const dt=Math.min(1/60,remaining);stepTraffic(this.traffic,obstacles,dt,this.world);this.v24.step(dt,[...this.players.values()].filter(p=>p.ws),models,this.traffic);for(const p of this.props)V20.stepProp(p,dt,(x,z)=>V20.gridHeight(this.world.ground,x,z));remaining-=dt;}
+  while(remaining>0){const dt=Math.min(1/60,remaining);stepTraffic(this.traffic,obstacles,dt,this.world);this.v24.step(dt,[...this.players.values()].filter(p=>p.ws),models,this.traffic);for(const p of this.props)V20.stepProp(p,dt,(x,z)=>V20.gridHeight(this.world.ground,x,z));for(const d of this.personal.values())for(const t of d.thrown)if(!t.landed)V20.stepProp(t,dt,(x,z)=>V20.gridHeight(this.world.ground,x,z));remaining-=dt;}
   this.lastTick=now;this.lastFrame=now;this.collidePlayers(now);
-  const liveBuildings=this.world.buildings.filter(b=>this.hp[b.id]>0);
-  for(const p of this.players.values())if(p.ws&&p.state.car==='firetruck'&&!p.state.parked&&p.state.water!=='sinking')for(const jet of rules.hoseJets(p.state,liveBuildings,undefined,this.modelFor(p.state)))for(const t of this.traffic)if(rules.inHose(jet,t)){t.wetTime=18;const push=this.modelFor(p.state).hosePush||0;t.driftX=(t.driftX||0)+jet.dx*push*.1;t.driftZ=(t.driftZ||0)+jet.dz*push*.1;if(t.burning){t.burning=false;this.wetDirty=true;}}
+  const liveBuildings=p=>this.world.buildings.filter(b=>(this.damageFor(p).hp[b.id]??100)>0);
+  for(const p of this.players.values())if(p.ws&&p.state.car==='firetruck'&&!p.state.parked&&p.state.water!=='sinking')for(const jet of rules.hoseJets(p.state,liveBuildings(p),undefined,this.modelFor(p.state)))for(const t of this.traffic)if(rules.inHose(jet,t)){t.wetTime=18;const push=this.modelFor(p.state).hosePush||0;t.driftX=(t.driftX||0)+jet.dx*push*.1;t.driftZ=(t.driftZ||0)+jet.dz*push*.1;if(t.burning){t.burning=false;this.wetDirty=true;}}
  
-  if(this.playground)for(const p of this.players.values())if(p.ws&&p.state.car==='firetruck'&&!p.state.parked){const spec=this.modelFor(p.state);if(spec.hosePush)for(const jet of rules.hoseJets(p.state,liveBuildings,undefined,spec))for(const b of this.playground.world.playplace.sports.balls)if(rules.inHose(jet,{x:b.p.x,y:b.p.y-.8,z:b.p.z})){b.velocity.x+=jet.dx*spec.hosePush*.1;b.velocity.z+=jet.dz*spec.hosePush*.1;this.playground.world.playplace.sports.touch(b,{...p.state,driverId:p.id});}}
+  if(this.playground)for(const p of this.players.values())if(p.ws&&p.state.car==='firetruck'&&!p.state.parked){const spec=this.modelFor(p.state);if(spec.hosePush)for(const jet of rules.hoseJets(p.state,liveBuildings(p),undefined,spec))for(const b of this.playground.world.playplace.sports.balls)if(rules.inHose(jet,{x:b.p.x,y:b.p.y-.8,z:b.p.z})){b.velocity.x+=jet.dx*spec.hosePush*.1;b.velocity.z+=jet.dz*spec.hosePush*.1;this.playground.world.playplace.sports.touch(b,{...p.state,driverId:p.id});}}
   this.broadcast({type:'frame',v24:this.v24.snapshot(),props:this.props,playground:this.playground?.snapshot(),time:now,players:[...this.players.values()].map(p=>({id:p.id,name:p.name,accountId:p.guest===false?p.account:null,guest:p.guest!==false,connected:!!p.ws,rocket:this.rocketState(p,now),state:p.state,nukeRemaining:Math.max(0,(this.modelFor(p.state).nukeCooldown||15)-(p.nukeCharge||0)/1000)})),traffic:this.traffic.map(t=>[t.x,t.y,t.z,t.yaw,t.vx,t.vz,t.speed,t.distance,!!t.wrecked,!!t.burning,t.wetTime||0,t.flightPitch||0])});
  }
  async webSocketMessage(ws,raw){
@@ -140,6 +145,8 @@ export class GlobalRoom extends DurableObject {
   if(!data||typeof data!=='object'||Array.isArray(data))return;
   if(['join','resume'].includes(data.type)){if(now-meta.lastJoin<700)return;meta.lastJoin=now;await this.join(ws,data);return;}
   const p=this.playerFor(ws);if(!p)return;
+  if(data.type==='rebuildPersonal'){if(this.match)return;if(now-(p.lastRebuild||0)<1200){reply(ws,{type:'error',message:'Please wait a moment before rebuilding again.'});return;}p.lastRebuild=now;this.personal.delete(p.id);this.nukes=this.nukes.filter(n=>n.actor!==p.id);reply(ws,{type:'personalReset'});await this.checkpoint();return;}
+  const damage=this.damageFor(p);
   if(this.detonateNukes(now))await this.checkpoint();
   if(data.type==='state'&&validState(data.state,this.mapId)){
    if(p.collisionPending&&data.state.collisionAck!==(p.collisionSeq||0)&&now-p.collisionPending<800)return;
@@ -156,7 +163,8 @@ export class GlobalRoom extends DurableObject {
   }else if(data.type==='pulse'){const s=p.state,spec=this.modelFor(s);if(spec.impactPulse&&!s.parked&&now-(p.lastImpactAt||0)<1200&&now-(p.lastPulse||0)>6000){p.lastPulse=now;for(const t of this.traffic){const d=Math.hypot(t.x-s.x,t.z-s.z);if(d>0&&d<spec.pulseRadius){t.driftX+=(t.x-s.x)/d*spec.impactPulse;t.driftZ+=(t.z-s.z)/d*spec.impactPulse;}}for(const b of this.playground?.world.playplace.sports.balls||[]){const d=Math.hypot(b.p.x-s.x,b.p.z-s.z);if(d>0&&d<spec.pulseRadius){b.velocity.x+=(b.p.x-s.x)/d*spec.impactPulse;b.velocity.z+=(b.p.z-s.z)/d*spec.impactPulse;b.velocity.y+=2;this.playground.world.playplace.sports.touch(b,{...s,driverId:p.id});}}}
   }else if(data.type==='propLaunch'){
    const s=p.state,spec=this.modelFor(s),kind=data.kind,id=data.id,b=kind==='tree'?this.world.trees?.[id]:kind==='rock'?this.world.rocks?.[id]:null;
-   if(!b||!Number.isInteger(id)||!(spec.launcher||spec.rockCrusher&&kind==='rock')||now-(p.lastPropLaunch||0)<500||this.props.length>=512||this.props.some(p=>p.kind===kind&&p.id===id)||kind==='tree'&&this.fallenTrees.some(t=>t[0]===id)||Math.hypot(s.x-b.x,s.z-b.z)>12||Math.abs(s.y-b.y)>5||!V20.front(s,b,kind==='tree'?(spec.treeMinimum||V20.treeMinimum):spec.rockCrusher?18:(spec.launchMinimum||V20.launcherMinimum)))return;p.lastPropLaunch=now;if(kind==='tree'&&Math.random()>(spec.treeChance||.72))return;const prop=V20.makeProp(b,kind,id,s,spec);this.props.push(prop);this.broadcast({type:'propLaunch',prop});if(spec.launcher)reply(ws,{type:'activity',kind:'launch',target:kind+':'+id,speed:Math.hypot(s.vx,s.vz)});await this.checkpoint();
+   const personalTree=!this.match&&kind==='tree',list=personalTree?damage.thrown:this.props;
+   if(!b||!Number.isInteger(id)||!(spec.launcher||spec.rockCrusher&&kind==='rock')||now-(p.lastPropLaunch||0)<500||list.length>=512||list.some(p=>p.kind===kind&&p.id===id)||kind==='tree'&&damage.fallenTrees.some(t=>t[0]===id)||Math.hypot(s.x-b.x,s.z-b.z)>12||Math.abs(s.y-b.y)>5||!V20.front(s,b,kind==='tree'?(spec.treeMinimum||V20.treeMinimum):spec.rockCrusher?18:(spec.launchMinimum||V20.launcherMinimum)))return;p.lastPropLaunch=now;if(kind==='tree'&&Math.random()>(spec.treeChance||.72))return;const prop=V20.makeProp(b,kind,id,s,spec);list.push(prop);if(personalTree)reply(ws,{type:'propLaunch',prop});else this.broadcast({type:'propLaunch',prop});if(spec.launcher)reply(ws,{type:'activity',kind:'launch',target:kind+':'+id,speed:Math.hypot(s.vx,s.vz)});await this.checkpoint();
   }else if(data.type==='chat'){
    if(!rules.validChat(data.message))return reply(ws,{type:'chatError',message:'Choose one of the preset messages.'});
    const remaining=rules.chatCooldown-(now-(p.lastChatAt||0));
@@ -165,23 +173,24 @@ export class GlobalRoom extends DurableObject {
    p.lastChatAt=now;this.broadcast({type:'chat',id:p.id,message:data.message,duration:rules.chatDuration});
   }else if(data.type==='hit'){
    const b=this.world.buildings[data.id],s=p.state;
-   if(!Number.isInteger(data.id)||!b||b.indestructible||this.hp[b.id]<=0||now-(this.hits[b.id]||0)<700||!numeric(data.speed,s.car==='beast'?4:15,190))return;
+   if(!Number.isInteger(data.id)||!b||b.indestructible||damage.hp[b.id]<=0||now-(damage.hits[b.id]||0)<700||!numeric(data.speed,s.car==='beast'?4:15,190))return;
    if(Math.hypot(s.x-b.x,s.z-b.z)>Math.hypot(b.w,b.d)/2+10||s.y>b.y+b.h+2||s.y<b.y-3)return;
    const recent=Math.max(Math.hypot(s.vx,s.vz),p.previous?Math.hypot(p.previous.vx,p.previous.vz):0);if(data.speed>recent+12)return;
-   p.lastImpactAt=now;this.hits[b.id]=now;this.hp[b.id]=Math.max(0,this.hp[b.id]-(s.car==='beast'?100:(data.speed**2-225)*.043*this.modelFor(s).mass*(this.modelFor(s).ramFactor||1)));this.broadcast({type:'building',actor:p.id,id:b.id,hp:this.hp[b.id],speed:data.speed});await this.checkpoint();
+   p.lastImpactAt=now;damage.hits[b.id]=now;damage.hp[b.id]=Math.max(0,(damage.hp[b.id]??100)-(s.car==='beast'?100:(data.speed**2-225)*.043*this.modelFor(s).mass*(this.modelFor(s).ramFactor||1)));this.damageReply(p,{type:'building',actor:p.id,id:b.id,hp:damage.hp[b.id],speed:data.speed});await this.checkpoint();
    }else if(data.type==='treeHit'){
-   const t=this.world.trees?.[data.id],s=p.state;if(s.car!=='beast'||!Number.isInteger(data.id)||!t||this.fallenTrees.some(a=>a[0]===data.id)||Math.hypot(s.x-t.x,s.z-t.z)>8||s.y>t.y+t.h||s.y<t.y-3||Math.hypot(s.vx,s.vz)<4||!numeric(data.dx,-1,1)||!numeric(data.dz,-1,1))return;
-   this.fallenTrees.push([data.id,data.dx,data.dz]);this.broadcast({type:'treeDown',id:data.id,dx:data.dx,dz:data.dz});await this.checkpoint();
+   const t=this.world.trees?.[data.id],s=p.state;if(s.car!=='beast'||!Number.isInteger(data.id)||!t||damage.fallenTrees.some(a=>a[0]===data.id)||Math.hypot(s.x-t.x,s.z-t.z)>8||s.y>t.y+t.h||s.y<t.y-3||Math.hypot(s.vx,s.vz)<4||!numeric(data.dx,-1,1)||!numeric(data.dz,-1,1))return;
+   damage.fallenTrees.push([data.id,data.dx,data.dz]);this.damageReply(p,{type:'treeDown',id:data.id,dx:data.dx,dz:data.dz});await this.checkpoint();
   }else if(data.type==='trafficHit'){
  
    const t=this.traffic[data.id],s=p.state;if(!Number.isInteger(data.id)||!t||now-p.lastTrafficHit<220||Math.hypot(s.x-t.x,s.z-t.z)>12||Math.abs(s.y-t.y)>3||!numeric(data.nx,-1,1)||!numeric(data.nz,-1,1)||!numeric(data.speed,0,190))return;
+   if(!this.match){if(damage.wrecks.some(a=>a.id===data.id))return;if(s.car==='beast'&&data.speed>=4&&Math.hypot(s.vx-t.vx,s.vz-t.vz)>=4){p.lastTrafficHit=p.lastImpactAt=now;const wreck={id:data.id,x:t.x,y:t.y,z:t.z,yaw:t.yaw};damage.wrecks.push(wreck);reply(ws,{type:'personalWreck',wreck});await this.checkpoint();return;}}
    p.lastImpactAt=now;if(s.car==='launcher'&&V20.front(s,t,this.modelFor(s).launchMinimum||V20.launcherMinimum)&&data.speed>12){t.launchX=t.x;t.launchZ=t.z;if(V20.launchTraffic(t,s,this.modelFor(s)))reply(ws,{type:'activity',kind:'launch',target:'traffic:'+data.id,speed:Math.hypot(s.vx,s.vz)});p.lastTrafficHit=now;this.frame();return;}
    const mass=this.modelFor(s).mass,power=Math.min(data.speed,Math.hypot(s.vx-t.vx,s.vz-t.vz)+8)*.6*mass/(mass+1);p.lastTrafficHit=now;t.driftX-=data.nx*power;t.driftZ-=data.nz*power;t.speed*=.45;t.stun=1.6;if(s.car==='beast'&&data.speed>=4&&Math.hypot(s.vx-t.vx,s.vz-t.vz)>=4){t.wrecked=true;t.burning=true;t.speed=0;t.stun=999;await this.checkpoint();}
   }else if(data.type==='aura'){
    if(!Number.isSafeInteger(data.seq)||data.seq!==p.scoreSeq+1||!Number.isSafeInteger(data.points)||data.points<=0||data.points>25000||now-p.lastScoreAt<100)return;
    p.scoreSeq=data.seq;p.lastScoreAt=now;p.score=Math.min(1e9,p.score+data.points);this.announce();
   }else if(data.type==='reset'){reply(ws,{type:'error',message:'The global map refreshes after everyone leaves.'});}
-  else if(data.type==='leave'){this.players.delete(p.id);this.attach(ws,null);this.meta.delete(ws);if(!this.players.size)this.emptyAt=now;this.announce();reply(ws,{type:'left'});ws.close(1000,'Left global room');await this.checkpoint();return;}
+  else if(data.type==='leave'){this.players.delete(p.id);this.personal.delete(p.id);this.attach(ws,null);this.meta.delete(ws);if(!this.players.size)this.emptyAt=now;this.announce();reply(ws,{type:'left'});ws.close(1000,'Left global room');await this.checkpoint();return;}
   else if(data.type==='ping'&&numeric(data.at,0,1e16)){reply(ws,{type:'pong',at:data.at});this.frame();}
   this.attach(ws,p);if(this.nukes.length||this.wetDirty){this.wetDirty=false;await this.checkpoint();}await this.schedule();
  }

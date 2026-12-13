@@ -55,3 +55,34 @@ test('traffic stays on raised horizontal roads and does not join a road below at
 test('ramp paint is retained in the driving map',async()=>{const m=M.fresh();m.objects.push(object('ramp','ramp',20,20,{color:'#ed24aa',customColor:true}));const {W}=await world(m),expected=new THREE.Color('#ed24aa').convertSRGBToLinear();assert(W.ramps[0].group.children.some(c=>c.material?.color?.getHex()===expected.getHex()));});
 
 test('two fingers pinch and pan without placing an object, and cancellation releases the gesture',()=>{const source=fs.readFileSync(path.join(__dirname,'../public/map-editor.js'),'utf8'),snippet=source.slice(source.indexOf('  const pointers=new Map()'),source.indexOf("  canvas.addEventListener('wheel'")),canvas={setPointerCapture(){}},context=vm.createContext({Map,Math,M,canvas,op:null,beginOp:()=>false,endOp:()=>false,radius:100,theta:0,map:{size:1024},target:{x:0,z:0},drag:null,pendingPaste:null,pasteGhost:null,selectionMode:'object',hideBox(){},testActive:false,nav:'select',mode:'build',C:{panEditorView:(t,x,y,theta,r)=>{t.x+=x*r*.0017;t.z+=y*r*.0017;}},refreshGrid(){},hit:()=>null,placed:0,place(){context.placed++;},select(){},$:()=>({})});vm.runInContext(snippet,context);const event=(pointerId,clientX,clientY)=>({pointerId,clientX,clientY,button:0});canvas.onpointerdown(event(1,0,0));canvas.onpointerdown(event(2,100,0));canvas.onpointermove(event(2,200,0));assert.equal(context.radius,50);assert(context.target.x>0);canvas.onpointerup(event(1,0,0));canvas.onpointerup(event(2,200,0));assert.equal(context.placed,0);canvas.onpointerdown(event(3,40,40));canvas.onpointercancel(event(3,40,40));canvas.onpointerup(event(3,40,40));assert.equal(context.placed,0);canvas.onpointerdown(event(4,40,40));canvas.onpointerup(event(4,40,40));assert.equal(context.placed,1);});
+
+test('V2.65 four bridge styles have driveable, solid decks, railings and underwater supports',async()=>{
+ for(const type of ['bridgeConcrete','bridgeTruss','bridgeWood','bridgeSuspension']){
+  const m=M.fresh('ocean'),h=M.field(m);
+  const v=M.bridgeFrom(object(type,'crossing'),{x:0,y:1,z:-45},{x:0,y:1,z:45},h);m.objects.push(v);
+  const checked=M.validate(m);const r=M.roads(checked)[0];assert.equal(r.object.locked,true);assert(M.roadSupports(r,h).some(p=>p.h>18));
+  const {W}=await world(checked);const c=W.vehicle;assert(c.y>1);
+  Object.assign(c,{vz:12,grounded:true});for(let i=0;i<240;i++)W.stepVehicle(1/120,idle,i/120);
+  assert(c.z>19&&c.roadMode&&c.y>1&&c.waterMode==='dry');
+  Object.assign(c,{x:2.9,vx:15,vz:0,yaw:Math.PI/2,roadFrame:null});for(let i=0;i<55;i++)W.stepVehicle(1/120,idle,i/120);assert(c.x<3.5&&c.roadMode);
+ }
+});
+test('V2.65 road end frames connect in three dimensions. Fence corners retain angle.',()=>{
+ const m=M.fresh(),h=M.field(m),base=object('straight','base',0,0,{pitch:-.2,roll:.1}),point=M.ports(base,h)[1];m.objects.push(base);
+ for(const type of ['curve','straight','cross','loop','bridgeWood']){
+  const o=object(type,'target',type==='curve'?10:0,type==='loop'?10:20,{span:20}),v=M.snapTo(m,o,h);assert(v,type);
+  assert(M.ports(v,h).some(t=>Math.hypot(t.x-point.x,t.y-point.y,t.z-point.z)<1e-5));
+  if(!M.isBridge(o)){const a=M.ports(v,h).find(t=>Math.abs(t.z-point.z)<1e-4);assert(a.out.x*point.out.x+a.out.y*point.out.y+a.out.z*point.out.z<-.9999)}
+ }
+ const f=object('fence','fixed'),o=object('fence','loose',6,7,{rotation:Math.PI/2});m.objects.push(f);const v=M.snapTo(m,o,h);assert(v);assert.equal(v.rotation,o.rotation);assert(Math.abs(v.z-6)<1e-6);
+});
+
+test('V2.65 approach from land onto a level crossing or a sloping pier, both directions',async()=>{
+ for(const end of [0,40])for(const sign of [-1,1]){
+ const map=M.fresh('grass');map.objects[0].z=-48*sign;M.stamp(map,{mode:'water',soft:.35,strength:10,radius:30},0,0);
+ const h=M.field(map);map.objects.push(M.bridgeFrom(object('bridgeConcrete','crossing'),{x:0,y:4,z:-40*sign},{x:0,y:Math.max(1,h(0,end)),z:end*sign},h));const {W}=await world(M.validate(map));const c=W.vehicle;c.vz=18*sign;c.yaw=sign<0?Math.PI:0;let road=false,minY=100;
+ const goal=end?end+8:-2;
+ for(let i=0;i<800&&c.z*sign<goal;i++){W.stepVehicle(1/120,{...idle,gas:1},i/120);road||=c.roadMode;minY=Math.min(minY,c.y)}
+ assert(road&&minY>0&&c.z*sign>=goal&&c.waterMode==='dry');
+ }
+});

@@ -2,7 +2,7 @@
 const {test,before,after}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),esbuild=require('esbuild'),crypto=require('node:crypto');
 const root=fs.existsSync(path.join(__dirname,'worker.js'))?__dirname:path.resolve(__dirname,'..');let LaserRoom,GlobalRoom,realNow,now=1000000;
 before(async()=>{const output=path.join(root,'build/laser-handler-test.cjs');await esbuild.build({entryPoints:[path.join(root,'src/worker.js')],outfile:output,bundle:true,format:'cjs',platform:'node',target:'es2022',plugins:[{name:'durable-object-test-base',setup(build){build.onResolve({filter:/^cloudflare:workers$/},()=>({path:'base',namespace:'test-base'}));build.onLoad({filter:/.*/,namespace:'test-base'},()=>({contents:'export class DurableObject { constructor(ctx,env){ this.ctx=ctx; this.env=env; } }',loader:'js'}));}}]});LaserRoom=require(output).LaserRoom;GlobalRoom=require(output).GlobalRoom;realNow=Date.now;Date.now=()=>now;});after(()=>{Date.now=realNow;});
-function fixture(){const storage=new Map(),sockets=[],ready=[],garages=new Map(),credits=new Map(),records=[];let due=0;const ctx={blockConcurrencyWhile:fn=>ready.push(fn()),getWebSockets:()=>sockets.filter(s=>!s.closed),acceptWebSocket:ws=>sockets.push(ws),storage:{get:async k=>storage.get(k),put:async(k,v)=>storage.set(k,structuredClone(v)),getAlarm:async()=>due,setAlarm:async t=>due=t}};const env={COMMUNITY:{getByName:()=>({internalGarage:async id=>structuredClone(garages.get(id)),internalLaserReward:async(id,match,amount)=>{const key=id+':'+match;if(!credits.has(key)){credits.set(key,amount);const g=garages.get(id);g.balance+=amount;g.earned+=amount;}return structuredClone(garages.get(id));}})}};const room=new LaserRoom(ctx,env);
+function fixture(globalMode=false){const storage=new Map(),sockets=[],ready=[],garages=new Map(),credits=new Map(),records=[];let due=0;const ctx={blockConcurrencyWhile:fn=>ready.push(fn()),getWebSockets:()=>sockets.filter(s=>!s.closed),acceptWebSocket:ws=>sockets.push(ws),storage:{get:async k=>storage.get(k),put:async(k,v)=>storage.set(k,structuredClone(v)),getAlarm:async()=>due,setAlarm:async t=>due=t}};const env={COMMUNITY:{getByName:()=>({internalGarage:async id=>structuredClone(garages.get(id)),internalLaserReward:async(id,match,amount)=>{const key=id+':'+match;if(!credits.has(key)){credits.set(key,amount);const g=garages.get(id);g.balance+=amount;g.earned+=amount;}return structuredClone(garages.get(id));}})}};const room=globalMode?new GlobalRoom(ctx,env):new LaserRoom(ctx,env);
  function socket(account){const ws={account,sent:[],closed:false,attachment:null,send(data){this.sent.push(JSON.parse(data));},serializeAttachment(data){this.attachment=structuredClone(data);},deserializeAttachment(){return this.attachment;},close(){this.closed=true;}};sockets.push(ws);room.meta.set(ws,{createdAt:now,rateAt:now,count:0,lastJoin:0,account:{id:account,username:account}});return ws;}
  async function join(name){garages.set(name,{balance:0,earned:0,owned:['classic','nuker','ultra','f1','transfer','secondchance','grappler'],selected:'classic',starterPending:false,upgrades:{nuker:3,ultra:3,f1:3},levels:{},colors:{}});const ws=socket(name);await room.webSocketMessage(ws,JSON.stringify({type:'join',arenaRevision:2600,v:globalThis.IslaRules?.protocol||require(path.join(root,'public/player-rules.js')).protocol,name}));return ws;}
  const send=(ws,msg)=>room.webSocketMessage(ws,JSON.stringify(msg)),player=ws=>room.playerFor(ws),state=(ws,extra={})=>({...player(ws).state,...extra});return {room,storage,credits,garages,ctx,env,ready:()=>Promise.all(ready),join,socket,send,player,state,advance:ms=>{now+=ms;}};}
@@ -65,7 +65,7 @@ test('laser matches use normal car models and real destructible map buildings',a
 
 
 
-test('Ordinary global buildings still take blast damage',()=>{const b={id:0,x:0,y:0,z:0,w:10,d:10,h:10},room={nukes:[{at:0,actor:'one',shot:{target:{x:0,y:1,z:0}}}],world:{buildings:[b]},hp:[100],hits:[],traffic:[],broadcast(){}};assert(GlobalRoom.prototype.detonateNukes.call(room,now));assert.equal(room.hp[0],0);});
+test('Ordinary global buildings still take blast damage',()=>{const b={id:0,x:0,y:0,z:0,w:10,d:10,h:10},room={personal:new Map(),players:new Map([['one',{id:'one'}]]),damageFor:GlobalRoom.prototype.damageFor,nukes:[{at:0,actor:'one',shot:{target:{x:0,y:1,z:0}}}],world:{buildings:[b]},hp:[100],hits:[],traffic:[],broadcast(){}};assert(GlobalRoom.prototype.detonateNukes.call(room,now));assert.equal(room.hp[0],100);assert.equal(room.personal.get('one').hp[0],0);});
 
 test('global roster and movement frames expose public identity without authentication secrets',()=>{
  const players=new Map([['one',{id:'one',name:'Account_Name',account:'public-account-id',guest:false,ws:{},token:'private-resume-token',score:2,state:{car:'classic',color:'#123456'}}],['two',{id:'two',name:'Account_Name',guest:true,account:null,ws:{},token:'other-private-token',score:0,state:{car:'classic',color:'#abcdef'}}]]);
@@ -75,4 +75,33 @@ test('global roster and movement frames expose public identity without authentic
 test('Playtester rooms keep their separate account storage after hibernation',async()=>{
  const f=fixture();await f.ready();const names=[],original=f.env.COMMUNITY.getByName;f.env.COMMUNITY.getByName=name=>{names.push(name);return original(name);};await f.room.preparePlaytest('v26-raw1');assert.equal(f.storage.get('playtest-channel'),'v26-raw1');await f.room.env.COMMUNITY.getByName('isla-community-v16').internalGarage('nobody');assert.equal(names.at(-1),'isla-playtest-v26-raw1');
  const restored=new LaserRoom(f.ctx,f.env);await f.ready();await restored.env.COMMUNITY.getByName('isla-community-v16').internalGarage('nobody');assert.equal(names.at(-1),'isla-playtest-v26-raw1');assert.equal(restored.playtestRelease,'v26-raw1');await assert.rejects(()=>restored.preparePlaytest('another-build'));await assert.rejects(()=>restored.preparePlaytest('../invalid'));assert.equal(f.storage.get('playtest-channel'),'v26-raw1');
+});
+
+test('V2.65 personal damage and rebuild stay local across reconnects, including traffic and trees',async()=>{
+ const f=fixture(true);await f.ready();
+ const a=await f.join('PrivateOne'),b=await f.join('PrivateTwo'),r=f.room,first=f.player(a),second=f.player(b);
+ assert(first&&second);
+ const house=r.world.buildings.find(q=>!q.indestructible),tree=r.world.trees[0],t=r.traffic[0];
+ for(const [socket,p] of [[a,first],[b,second]]){
+  f.advance(1000);Object.assign(p.state,{car:'beast',x:house.x,y:house.y,z:house.z,vx:20,vz:0});
+  await f.send(socket,{type:'hit',id:house.id,speed:20});
+  assert.equal(r.damageFor(p).hp[house.id],0);
+  if(p===first)assert(!b.sent.some(m=>m.type==='building'));
+ }
+ Object.assign(first.state,{x:tree.x,y:tree.y,z:tree.z});await f.send(a,{type:'treeHit',id:0,dx:0,dz:-1});
+ Object.assign(first.state,{x:t.x,y:t.y,z:t.z,vx:t.vx+12,vz:t.vz});await f.send(a,{type:'trafficHit',id:0,nx:-1,nz:0,speed:12});
+ assert.equal(r.damageFor(first).fallenTrees.length,1);assert.equal(r.damageFor(first).wrecks.length,1);
+ assert(!t.wrecked);assert(!b.sent.some(m=>['treeDown','personalWreck'].includes(m.type)));
+ const restored=new GlobalRoom(f.ctx,f.env);await f.ready();assert.equal(restored.damageFor(first).hp[house.id],0);
+ assert.equal(restored.damageFor(first).wrecks.length,1);
+ await restored.webSocketMessage(a,JSON.stringify({type:'rebuildPersonal'}));assert(a.sent.some(m=>m.type==='personalReset'));
+ assert.equal(restored.damageFor(first).wrecks.length,0);assert.equal(restored.damageFor(first).fallenTrees.length,0);assert.equal(restored.damageFor(first).hp[house.id],undefined);assert.equal(restored.damageFor(second).hp[house.id],0);
+ assert(!b.sent.some(m=>m.type==='personalReset'));
+});
+test('Tag and Laser Tag share the room damage state and reject a personal reset',async()=>{
+ for(const mode of ['tag','laser']){
+  const f=fixture();await f.ready();const r=f.room;await r.create('TWO25000',{id:'HostDriver'});r.match.mode=mode;
+  const a=await f.join('HostDriver'),b=await f.join('DriverTwo');assert(f.player(a)&&f.player(b));assert.equal(r.damageFor(f.player(a)),r.damageFor(f.player(b)));
+  r.hp[0]=13;await f.send(a,{type:'rebuildPersonal'});assert.equal(r.hp[0],13);assert(!a.sent.some(m=>m.type==='personalReset'));
+ }
 });
