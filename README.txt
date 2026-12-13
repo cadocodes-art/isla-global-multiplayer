@@ -10,7 +10,7 @@ Online update
 
 V2.66 Map Maker
 
-Open Edit and tap an object. Use the selection box at the top left to switch on Tab Multiselect and tap more objects, or drag a rectangle with Box Multiselect. Tab Multiselect toggles individual objects and groups. Open or close the selection box by tapping its heading.
+Open Edit and tap an object. Use the selection box at the top left to switch on Tap Multiselect and tap more objects, or drag a rectangle with Box Multiselect. Tap Multiselect toggles individual objects and groups. Open or close the selection box by tapping its heading.
 
 Use Merge to group two or more selected items in your map. Tap a member to select a whole group. Move, rotate, scale or duplicate it together. Merge groups again to nest them. Unmerge separates one layer. Edit Group lets you work on a part or subgroup. Done takes you back up one layer.
 
