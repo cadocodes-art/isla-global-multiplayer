@@ -79,7 +79,7 @@ test('V2.61 online and offline use one inspector and keep the new selection tool
  }
 });
 
-test('V2.61 both editions reverse orbit and pan directions while taps, drags, pinch and cancellation remain distinct',()=>{
+test('V2.61 both editions keep swipe panning, reverse only horizontal orbit and allow underside views while taps, drags, pinch and cancellation remain distinct',()=>{
  const vm=require('node:vm'),off=JSON.parse(fs.readFileSync(path.join(root,'offline/v24-source.json'),'utf8'));
  for(const js of [fs.readFileSync(path.join(root,'public/map-editor.js'),'utf8'),off.modules['map-editor.js']]){
   let placed=0;
@@ -90,11 +90,19 @@ test('V2.61 both editions reverse orbit and pan directions while taps, drags, pi
    ctx.nav=mode;canvas.onpointerdown(ev(20,20));canvas.onpointerup(ev(20,20));
    canvas.onpointerdown(ev(20,20));canvas.onpointermove(ev(40,30));
    if(mode==='pan'){assert(ctx.target.x<0&&ctx.target.z<0);close(ctx.target.y,35)}
-   else {close(ctx.theta,.12);close(ctx.phi,.74)}
+   else {close(ctx.theta,-.12);close(ctx.phi,.74)}
    canvas.onpointermove(ev(20,20));canvas.onpointerup(ev(20,20));
    canvas.onpointerdown(ev(20,20));canvas.onpointercancel(ev(20,20));canvas.onpointerup(ev(20,20));
   }
   assert.equal(placed,2);
+  ctx.nav='orbit';
+  canvas.onpointerdown(ev(10,350));canvas.onpointermove(ev(10,50));canvas.onpointerup(ev(10,50));
+  close(ctx.phi,2.6);assert(Math.cos(ctx.phi)<0);
+  canvas.onpointerdown(ev(10,650));canvas.onpointermove(ev(10,10));canvas.onpointerup(ev(10,10));
+  close(ctx.phi,Math.PI-.08);
+  canvas.onpointerdown(ev(10,10));canvas.onpointermove(ev(10,650));canvas.onpointerup(ev(10,650));
+  close(ctx.phi,.08);
+  assert(js.includes('M.clamp(resume.phi,.08,Math.PI-.08)'));
   canvas.onpointerdown(ev(20,20));canvas.onpointerdown(ev(80,20,2));canvas.onpointermove(ev(140,20,2));
   close(ctx.radius,55);assert(ctx.target.x<0);
   canvas.onpointerup(ev(140,20,2));canvas.onpointerup(ev(20,20));assert.equal(placed,2);

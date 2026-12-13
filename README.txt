@@ -10,7 +10,7 @@ Online update
 
 Map Maker
 
-Choose a tile in Build. Tap to place in Select, Pan or Orbit. Drag to move the view in Pan or Orbit. In Pan the world follows your finger. Pinching still zooms.
+Choose a tile in Build. Tap to place in Select, Pan or Orbit. Drag to move the view in Pan or Orbit. In Pan the world follows your finger. Pinching still zooms. In Orbit, swipe up to look underneath objects. The terrain hides while the camera is underground. Swipe down to come back up, or use Start to reset the view. Select an object and use Focus in Edit to center it before orbiting.
 Use Edit and tap an object. The Selection box stays visible in every tab. Its actions are gray until you choose Edit and Object. You can expand or collapse the box at any time. Expand Selection in the upper left for Multi-select, Copy, Paste, Duplicate, Clear, Lock position and Focus. Tap Multi-select and drag a box to replace the selection. Tap one object to select just that item. Locking keeps an object fixed during play. Drag the colored arrows on the map to move the selection.
 Choose Scale or Rotate for the three axis sliders. The numbers beside the sliders also accept exact values. Uniform keeps the proportions when resizing. Groups turn and scale around their shared center. Undo reverses a completed change. The Color tab applies to all selected items.
 New items follow the terrain. Editing pitch or roll overrides automatic tilt. Select a single item and use Rotate, then Reset to follow the terrain again. Existing maps keep their saved rotations.
