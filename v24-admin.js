@@ -30,7 +30,7 @@ function deleteAccountContent(h,id){
  h.db.exec('DELETE FROM codes WHERE email IN (SELECT email FROM accounts WHERE id=? AND email IS NOT NULL)',id);
  h.db.exec('DELETE FROM v24_presence WHERE id=?','account:'+id);
  h.db.exec('DELETE FROM maps WHERE owner=?',id);
- h.db.exec('DELETE FROM accounts WHERE id=?',id);
+ h.db.exec('DELETE FROM maker_documents WHERE ref IN (SELECT document FROM maker_merges WHERE owner=?)',id);h.db.exec('DELETE FROM maker_merges WHERE owner=?',id);h.db.exec('DELETE FROM accounts WHERE id=?',id);
  // Device creation counts, guest-import markers, grants, operation IDs and audit history stay durable.
 }
 export function advanceActivity(h,now=Date.now()){
@@ -57,7 +57,7 @@ function stats(h,url){
  for(const d of weekdays){d.playerHours=d.seconds/3600;d.average=d.observedHours?d.playerHours/d.observedHours:0;delete d.seconds;}
  return {range,from,to:now,started,step,points:[...bins.values()].map(({at,players,peak})=>({at,players,peak})),weekdays,current:h.count('SELECT COUNT(*) n FROM v24_presence'),average:total/Math.max(1,(now-from)/1000),peak,playerHours:total/3600,totals:{accounts:h.count('SELECT COUNT(*) n FROM accounts WHERE verified=1'),maps:h.count('SELECT COUNT(*) n FROM maps WHERE published IS NOT NULL AND deleted=0'),approved:h.count('SELECT COUNT(*) n FROM maps WHERE approved=1 AND published IS NOT NULL AND deleted=0 AND hidden=0'),plays:h.count('SELECT COUNT(*) n FROM plays'),comments:h.count('SELECT COUNT(*) n FROM comments'),reports:h.count('SELECT COUNT(*) n FROM reports WHERE resolved=0')}};
 }
-function liveRecord(h,m){return {...h.draftInfo(m),id:'admin:'+m.id,adminId:m.id,baseRevision:m.revision,document:JSON.parse(m.published),preview:m.published_preview||m.preview,deleted:0};}
+function liveRecord(h,m){return {...h.draftInfo(m),id:'admin:'+m.id,adminId:m.id,baseRevision:m.revision,document:h.readDocument(m.published),preview:m.published_preview||m.preview,deleted:0};}
 export async function adminRoute(h,{path,method,url,body,a,admin,censor}){
  if(path==='activity/pulse'&&method==='POST'){
   if(typeof body.device!=='string'||!/^[-A-Za-z0-9_]{8,80}$/.test(body.device))fail('Invalid activity session.');
@@ -85,7 +85,7 @@ export async function adminRoute(h,{path,method,url,body,a,admin,censor}){
  if(action==='map/save'&&method==='POST'){
   const m=h.one('SELECT * FROM maps WHERE id=? AND published IS NOT NULL AND deleted=0',body.adminId);if(!m)fail('Map not found.',404);if(body.baseRevision!==m.revision)fail('This map changed while you were editing. Reopen it before saving.',409);
   const document=globalThis.IslaMaker.validate(body.document),name=String(body.name||'').trim(),description=String(body.description||'').trim(),preview=h.preview(body.preview);if(!name||name.length>30||description.length>150||censor(name)!==name||censor(description)!==description)fail('Use a clean name (1–30 characters) and description (up to 150).');
-  h.ctx.storage.transactionSync(()=>{h.db.exec('INSERT INTO v24_map_backups VALUES(?,?,?,?,?,?,?,?)',crypto.randomUUID(),m.id,m.published,m.published_preview,m.name,m.description,m.revision,now);h.db.exec('UPDATE maps SET published=?,published_preview=?,name=?,description=?,revision=revision+1,updated=? WHERE id=?',globalThis.IslaMaker.compact(document),preview,name,description,now,m.id);audit(h,a,'Edited published map',m.id,name+' · revision '+(m.revision+1));});return {map:liveRecord(h,h.one('SELECT * FROM maps WHERE id=?',m.id))};
+  h.ctx.storage.transactionSync(()=>{h.db.exec('INSERT INTO v24_map_backups VALUES(?,?,?,?,?,?,?,?)',crypto.randomUUID(),m.id,m.published,m.published_preview,m.name,m.description,m.revision,now);h.db.exec('UPDATE maps SET published=?,published_preview=?,name=?,description=?,revision=revision+1,updated=? WHERE id=?',h.storeDocument(document),preview,name,description,now,m.id);audit(h,a,'Edited published map',m.id,name+' · revision '+(m.revision+1));});return {map:liveRecord(h,h.one('SELECT * FROM maps WHERE id=?',m.id))};
  }
  if(action==='map/undo'&&method==='POST'){
   const m=h.one('SELECT * FROM maps WHERE id=? AND published IS NOT NULL AND deleted=0',id),b=h.one('SELECT * FROM v24_map_backups WHERE map=? AND at>? ORDER BY at DESC LIMIT 1',id,now-7*DAY);if(!m||!b)fail('No owner edit to undo within the last seven days.');

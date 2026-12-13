@@ -26,6 +26,9 @@ export async function passwordMatches(password,stored){if(typeof password!=='str
 export class CommunityHub extends DurableObject {
  constructor(ctx,env){super(ctx,env);this.ctx=ctx;this.env=env;this.db=ctx.storage.sql;this.queue=Promise.resolve();ctx.blockConcurrencyWhile(async()=>{this.playtestRelease=await ctx.storage.get('playtest-channel')||null;
   this.db.exec(`CREATE TABLE IF NOT EXISTS accounts(id TEXT PRIMARY KEY,username TEXT NOT NULL,username_key TEXT UNIQUE,email TEXT UNIQUE,password TEXT NOT NULL,verified INTEGER DEFAULT 0,mood TEXT DEFAULT 'summer',show_aura INTEGER DEFAULT 1,garage TEXT NOT NULL,created INTEGER,last_comment INTEGER DEFAULT 0,imported INTEGER DEFAULT 0);
+CREATE TABLE IF NOT EXISTS maker_merges(id TEXT PRIMARY KEY,owner TEXT NOT NULL,name TEXT,preview TEXT,parts INTEGER,document TEXT,updated INTEGER);
+CREATE INDEX IF NOT EXISTS maker_merge_owner ON maker_merges(owner);
+CREATE TABLE IF NOT EXISTS maker_documents(key TEXT,part INTEGER,ref TEXT,data TEXT,created INTEGER,PRIMARY KEY(key,part));
 CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,account TEXT,expires INTEGER);
 CREATE TABLE IF NOT EXISTS recovery_keys(account TEXT PRIMARY KEY,hash TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS codes(email TEXT,purpose TEXT,hash TEXT,expires INTEGER,tries INTEGER DEFAULT 0,PRIMARY KEY(email,purpose));
@@ -66,17 +69,76 @@ CREATE INDEX IF NOT EXISTS maps_owner ON maps(owner,deleted);CREATE INDEX IF NOT
  async session(request){const token=request.headers.get('Cookie')?.match(/(?:^|;\s*)__Host-isla_session=([^;]+)/)?.[1];if(!token||token.length>200)return null;const hash=await digest(token);return this.one('SELECT a.* FROM accounts a JOIN sessions s ON s.account=a.id WHERE s.token=? AND s.expires>? AND a.verified=1',hash,Date.now())||null;}
  async login(a,remember=true){const token=uid()+uid();await this.db.exec('INSERT INTO sessions VALUES(?,?,?)',await digest(token),a.id,Date.now()+(remember?30:1)*DAY);return json({account:this.profile(a,a),garage:JSON.parse(a.garage)},200,{'Set-Cookie':`${COOKIE}=${token}; Path=/; HttpOnly; Secure; SameSite=Lax${remember?'; Max-Age=2592000':''}`});}
  profile(a,viewer){if(!a)return null;const own=viewer?.id===a.id,stars=this.count('SELECT COUNT(*) n FROM maps WHERE owner=? AND approved=1 AND published IS NOT NULL AND deleted=0 AND hidden=0',a.id),g=JSON.parse(a.garage);return {...rewardProfile(g,own),id:a.id,username:a.username,isOwner:this.owner(a),playtester:isPlaytester(this,a),online:!!this.one('SELECT 1 FROM v25_online WHERE account=? AND seen>?',a.id,Date.now()-75000),stars,mood:a.mood,showAura:!!a.show_aura,aura:a.show_aura||own?g.balance:null,followers:this.count('SELECT COUNT(*) n FROM follows WHERE creator=?',a.id),following:!!viewer&&!!this.one('SELECT 1 FROM follows WHERE account=? AND creator=?',viewer.id,a.id),...(own?{owner:this.owner(a),imported:!!a.imported,recoveryReady:!!this.one('SELECT 1 FROM recovery_keys WHERE account=?',a.id)}:{})};}
+
+ // Keep large drafts and published versions out of the same SQL row. Copies
+ // and owner backups can hold the same immutable reference.
+ storeDocument(map,library=false){
+   const raw=library?JSON.stringify(map):M.compact(map);
+   if(raw.length<210000)return raw;
+   const key=uid(),ref=JSON.stringify({template:map.template,chunk266:key});
+   let i=0;for(let start=0;start<raw.length;){
+    let end=Math.min(start+145000,raw.length);
+    if(end<raw.length&&/[\uD800-\uDBFF]/.test(raw[end-1]))end--;
+    this.db.exec('INSERT INTO maker_documents VALUES(?,?,?,?,?)',key,i++,ref,raw.slice(start,end),Date.now());start=end;
+   }
+   return ref
+ }
+ readDocument(raw){
+   const v=JSON.parse(raw);if(!v.chunk266)return v;
+   const rows=this.rows('SELECT data FROM maker_documents WHERE key=? ORDER BY part',v.chunk266);
+   if(!rows.length)fail('Could not load all the parts of this creation.');
+   return JSON.parse(rows.map(r=>r.data).join(''))
+ }
+ collectDocuments(now){
+   const keys=this.rows('SELECT key,ref FROM maker_documents WHERE part=0 AND created<? ORDER BY created LIMIT 24',now-DAY);
+   for(const t of keys){
+    if(!this.one('SELECT 1 FROM maps WHERE draft=? OR published=? LIMIT 1',t.ref,t.ref)&&!this.one('SELECT 1 FROM v24_map_backups WHERE document=? LIMIT 1',t.ref)&&!this.one('SELECT 1 FROM maker_merges WHERE document=? LIMIT 1',t.ref))
+      this.db.exec('DELETE FROM maker_documents WHERE key=?',t.key);
+    else this.db.exec('UPDATE maker_documents SET created=? WHERE key=? AND part=0',now,t.key)
+   }
+ }
+ mergeLibrary(a,method,url,body,now){
+  const pick='SELECT id,name,preview,parts,updated FROM maker_merges WHERE owner=?';
+  const list=()=>this.rows(pick+' ORDER BY updated DESC,id',a.id);
+  const id=method==='GET'?url.searchParams.get('id'):body.id;
+  if(method==='GET'&&!id)return json({items:list()});
+  const m=id&&typeof id==='string'?this.one('SELECT * FROM maker_merges WHERE owner=? AND id=?',a.id,id):null;
+  if(id&&!m)fail('Merge not found.',404);
+  if(method==='GET')return json({clip:this.readDocument(m.document)});
+  if(method!=='POST')fail('Use a POST request.',405);
+  this.limit('merge:'+a.id,90,60000);
+  if(m&&body.updated!==m.updated)fail('This merge changed on another device. Open Merges again.',409);
+  const updated=Math.max(now,(m?.updated||0)+1);
+  if(body.action==='delete'&&m)this.db.exec('DELETE FROM maker_merges WHERE owner=? AND id=?',a.id,id);
+  else if(body.action==='rename'&&m)this.db.exec('UPDATE maker_merges SET name=?,updated=? WHERE owner=? AND id=?',clean(body.name,30),updated,a.id,id);
+  else if(body.action==='save'){
+    if(!m&&this.count('SELECT COUNT(*) n FROM maker_merges WHERE owner=?',a.id)>=M.slots)fail('All 40 slots are full. Update or delete a saved merge.');
+    const name=clean(body.name,30),preview=this.preview(body.preview);
+    let data;try{data=M.validMerge(body.clip)}catch(e){fail(e.message)}
+    this.ctx.storage.transactionSync(()=>{
+     const document=this.storeDocument(data,true);
+     if(m)this.db.exec('UPDATE maker_merges SET name=?,preview=?,parts=?,document=?,updated=? WHERE id=? AND owner=?',name,preview,data.objects.length,document,updated,id,a.id);
+     else this.db.exec('INSERT INTO maker_merges VALUES(?,?,?,?,?,?,?)',uid(),a.id,name,preview,data.objects.length,document,updated);
+    })
+  }else fail('Choose a saved merge.');
+  if(m&&m.document.startsWith('{"template":')&&m.document.length<125&&body.action!=='rename'){
+    const k=JSON.parse(m.document).chunk266;if(k)this.db.exec('DELETE FROM maker_documents WHERE key=?',k)
+  }
+  return json({items:list()})
+ }
  mapInfo(m,viewer){const creator=this.one('SELECT * FROM accounts WHERE id=?',m.owner);return {id:m.id,name:m.name,description:m.description,preview:m.published_preview||m.preview,creator:this.profile(creator,viewer),approved:!!m.approved,revision:m.revision,likes:this.count('SELECT COUNT(*) n FROM likes WHERE map=?',m.id),comments:this.count('SELECT COUNT(*) n FROM comments WHERE map=?',m.id),plays:this.count('SELECT COUNT(*) n FROM plays WHERE map=?',m.id),saved:!!viewer&&!!this.one('SELECT 1 FROM v25_saved WHERE account=? AND map=?',viewer.id,m.id),liked:!!viewer&&!!this.one('SELECT 1 FROM likes WHERE map=? AND account=?',m.id,viewer.id),source:m.source?{id:m.source,name:m.source_name}:null,at:m.published_at,updated:m.updated};}
- draftInfo(m){return {id:m.id,slot:m.slot,kind:m.kind,name:m.name,description:m.description,document:JSON.parse(m.draft),preview:m.preview,deleted:m.deleted,expires:m.deleted?m.deleted+5*DAY:null,published:!!m.published,approved:!!m.approved,revision:m.revision,updated:m.updated,source:m.source?{id:m.source,name:m.source_name}:null};}
+ draftInfo(m,brief=false){return {id:m.id,slot:m.slot,kind:m.kind,name:m.name,description:m.description,document:brief?undefined:this.readDocument(m.draft),preview:m.preview,deleted:m.deleted,expires:m.deleted?m.deleted+5*DAY:null,published:!!m.published,approved:!!m.approved,revision:m.revision,updated:m.updated,source:m.source?{id:m.source,name:m.source_name}:null};}
  async fetch(request){const run=()=>this.handle(request).catch(e=>json({error:e.status?e.message:'Something went wrong. Please try again.',...(e.retryAfter?{retryAfter:e.retryAfter}:{})},e.status||500,e.retryAfter?{'Retry-After':String(e.retryAfter)}:{}));const response=this.queue.then(run,run);this.queue=response.then(()=>{});return response;}
  async handle(request){
   const url=new URL(request.url),path=url.pathname.replace(/^\/api\//,''),method=request.method,now=Date.now(),ip=request.headers.get('CF-Connecting-IP')||'local';
   if(!['GET','POST'].includes(method))fail('Method not allowed.',405);
   if(method==='POST'&&(request.headers.get('Origin')!==url.origin||!request.headers.get('Content-Type')?.startsWith('application/json')))fail('Request origin not allowed.',403);
-  this.limit('api:'+ip,240,60000);let body={};if(method==='POST'){const reader=request.body?.getReader();let bytes=0,chunks=[];if(reader)while(true){const {value,done}=await reader.read();if(done)break;bytes+=value.length;if(bytes>4200000){await reader.cancel();fail('This map is too large.',413);}chunks.push(value);}try{body=JSON.parse(new TextDecoder().decode((()=>{const buffer=new Uint8Array(bytes);let offset=0;for(const chunk of chunks){buffer.set(chunk,offset);offset+=chunk.length;}return buffer;})()));}catch{fail('Invalid request.');}}
+  this.limit('api:'+ip,240,60000);let body={};if(method==='POST'){const reader=request.body?.getReader();let bytes=0,chunks=[];if(reader)while(true){const {value,done}=await reader.read();if(done)break;bytes+=value.length;if(bytes>(['drafts/save','merges','admin/v24/map/save'].includes(path)?10500000:4200000)){await reader.cancel();fail('This map is too large.',413);}chunks.push(value);}try{body=JSON.parse(new TextDecoder().decode((()=>{const buffer=new Uint8Array(bytes);let offset=0;for(const chunk of chunks){buffer.set(chunk,offset);offset+=chunk.length;}return buffer;})()));}catch{fail('Invalid request.');}}
   if(!body||typeof body!=='object'||Array.isArray(body))fail('Invalid request.');
   const a=await this.session(request),need=()=>{if(!a)fail('Sign in to do that.',401);return a;},admin=()=>{need();if(!this.owner(a))fail('Only the owner can approve and moderate maps.',403);};
   if(a)this.db.exec('INSERT OR REPLACE INTO v25_online VALUES(?,?)',a.id,now);
+  if(path==='merges'){need();return this.mergeLibrary(a,method,url,body,now)}
+  if(path==='drafts/item'&&method==='GET'){need();return json({map:this.draftInfo(this.owned(url.searchParams.get('id'),a))})}
   const v25Result=await v25Route(this,{path,method,url,body,a,need,admin});if(v25Result!==null)return json(v25Result);
   const ownerResult=await adminRoute(this,{path,method,url,body,a,admin,censor});if(ownerResult!==null)return json(ownerResult);
   const v22=await v22Route(this,{path,method,url,body,a,need});if(v22!==null)return json(v22);
@@ -123,19 +185,19 @@ CREATE INDEX IF NOT EXISTS maps_owner ON maps(owner,deleted);CREATE INDEX IF NOT
   if(path==='profile'&&method==='GET'){const user=this.one('SELECT * FROM accounts WHERE id=? AND verified=1',url.searchParams.get('id'));if(!user)fail('Account not found.',404);return json({account:{...this.profile(user,a),...profileRanks(this,user,a)}});}
   if(path==='profile'&&method==='POST'){need();if(body.showRanks!==undefined&&typeof body.showRanks!=='boolean')fail('Choose whether to show profile ranks.');if(!['summer','cosmic','snowy'].includes(body.mood)||typeof body.showAura!=='boolean')fail('Choose a valid profile mood.');this.db.exec('UPDATE accounts SET mood=?,show_aura=? WHERE id=?',body.mood,body.showAura?1:0,a.id);if(typeof body.showRanks==='boolean')this.db.exec('INSERT OR REPLACE INTO v23_profile_ranks VALUES(?,?)',a.id,body.showRanks?1:0);if(typeof body.showIscoins==='boolean'){const g=IslaV22.normalize(JSON.parse(a.garage));g.showIscoins=body.showIscoins;this.db.exec('UPDATE accounts SET garage=? WHERE id=?',JSON.stringify(g),a.id);}return json({ok:true});}
   if(path==='follow'&&method==='POST'){need();if(body.id===a.id||!this.one('SELECT id FROM accounts WHERE id=? AND verified=1',body.id))fail('Choose another creator.');if(body.follow){const exists=this.one('SELECT 1 FROM follows WHERE account=? AND creator=?',a.id,body.id);if(!exists){const at=notificationEventTime(this,body.id,'follower',a.id,now);this.db.exec('INSERT INTO follows VALUES(?,?,?)',a.id,body.id,at);notifySocial(this,body.id,'follower',a.id,a.id,at);}}else this.db.exec('DELETE FROM follows WHERE account=? AND creator=?',a.id,body.id);return json({ok:true});}
-  if(path==='drafts'&&method==='GET'){need();await this.purge();return json({maps:this.rows('SELECT * FROM maps WHERE owner=? ORDER BY updated DESC',a.id).map(m=>this.draftInfo(m))});}
+  if(path==='drafts'&&method==='GET'){need();await this.purge();return json({maps:this.rows('SELECT id,slot,kind,name,description,preview,deleted,approved,revision,updated,source,source_name,published IS NOT NULL AS hasPublished FROM maps WHERE owner=? ORDER BY updated DESC',a.id).map(row=>this.draftInfo(url.searchParams.has('brief')?{...row,published:row.hasPublished}:this.owned(row.id,a,true),url.searchParams.has('brief')))});}
   if(path==='drafts/save'&&method==='POST'){
    need();const map=M.validate(body.document),name=typeof body.name==='string'&&body.name.trim()?clean(body.name,30):'',description=typeof body.description==='string'?body.description.trim():'';if(description.length>150)fail('Descriptions can have up to 150 characters.');if(censor(name)!==name||censor(description)!==description)fail('Remove profanity from the map name and description.');const preview=this.preview(body.preview),old=body.id?this.one('SELECT * FROM maps WHERE id=?',body.id):null;if(body.id&&!old)fail('Map not found.',404);if(old&&(old.owner!==a.id||old.deleted))fail('This map is not editable.',403);let slot=old?.slot;
    if(!old){slot=Number(body.slot);if(!Number.isInteger(slot)||slot<0||slot>=50)fail('Choose one of your 50 map slots.');if(this.one("SELECT id FROM maps WHERE owner=? AND slot=? AND kind='original' AND deleted=0",a.id,slot))fail('That slot already has a map.',409);}
-   const id=old?.id||uid();if(old)this.db.exec('UPDATE maps SET name=?,description=?,draft=?,preview=?,updated=? WHERE id=?',name,description,M.compact(map),preview,now,id);else this.db.exec("INSERT INTO maps(id,owner,slot,kind,name,description,draft,preview,updated) VALUES(?,?,?,'original',?,?,?,?,?)",id,a.id,slot,name,description,M.compact(map),preview,now);return json({map:this.draftInfo(this.one('SELECT * FROM maps WHERE id=?',id))});
+   const id=old?.id||uid();if(old)this.db.exec('UPDATE maps SET name=?,description=?,draft=?,preview=?,updated=? WHERE id=?',name,description,this.storeDocument(map),preview,now,id);else this.db.exec("INSERT INTO maps(id,owner,slot,kind,name,description,draft,preview,updated) VALUES(?,?,?,'original',?,?,?,?,?)",id,a.id,slot,name,description,this.storeDocument(map),preview,now);return json({map:this.draftInfo(this.one('SELECT * FROM maps WHERE id=?',id))});
   }
   if(path==='drafts/rename'&&method==='POST'){need();const m=this.owned(body.id,a),name=clean(body.name,30),description=String(body.description||'').trim();if(censor(name)!==name||censor(description)!==description)fail('Remove profanity from the map name and description.');if(description.length>150)fail('Descriptions can have up to 150 characters.');this.db.exec('UPDATE maps SET name=?,description=?,updated=? WHERE id=?',name,description,now,m.id);return json({ok:true});}
   if(path==='drafts/delete'&&method==='POST'){need();const m=this.owned(body.id,a);this.db.exec('UPDATE maps SET deleted=?,approved=0 WHERE id=?',now,m.id);return json({ok:true});}
   if(path==='drafts/restore'&&method==='POST'){need();await this.purge();const m=this.owned(body.id,a,true);if(!m.deleted)fail('This map is not in the trash.');let slot=m.slot;if(m.kind==='original'){const used=new Set(this.rows("SELECT slot FROM maps WHERE owner=? AND kind='original' AND deleted=0",a.id).map(x=>x.slot));if(used.has(slot)){slot=Array.from({length:50},(_,i)=>i).find(i=>!used.has(i));if(slot===undefined)fail('Free a map slot before restoring this map.');}}this.db.exec('UPDATE maps SET deleted=0,slot=?,updated=? WHERE id=?',slot,now,m.id);return json({ok:true});}
-  if(path==='maps/publish'&&method==='POST'){need();this.limit('publish:'+a.id,10,3600000);const m=this.owned(body.id,a);clean(m.name,30);if(censor(m.name)!==m.name||censor(m.description)!==m.description)fail('Remove profanity from the map name and description.');const map=M.validate(JSON.parse(m.draft)),height=M.field(map),sp=map.objects.find(o=>o.type==='spawn');if(M.spawnPoint(map).y<.3)fail('Move the starting diamond onto dry land before sharing.');if(M.buildingPlans(map).some(b=>Math.hypot(b.x-sp.x,b.z-sp.z)<Math.hypot(b.w,b.d)/2+3))fail('Move the starting diamond clear of buildings.');const fingerprint=await digest(M.signature(map)),same=this.one('SELECT id,owner FROM maps WHERE fingerprint=? AND id<>? AND published IS NOT NULL',fingerprint,m.id);let source=m.source,sourceName=m.source_name;if(!source&&same){source=same.id;sourceName=this.one('SELECT username FROM accounts WHERE id=?',same.owner)?.username||'Original creator';}this.db.exec('UPDATE maps SET published=draft,published_preview=preview,revision=revision+1,approved=0,approved_at=0,published_at=COALESCE(NULLIF(published_at,0),?),updated=?,source=?,source_name=?,fingerprint=?,hidden=0 WHERE id=?',now,now,source||null,sourceName||null,fingerprint,m.id);notifyFollowers(this,a.id,'map',m.id,m.revision+1);return json({map:this.mapInfo(this.one('SELECT * FROM maps WHERE id=?',m.id),a)});}
+  if(path==='maps/publish'&&method==='POST'){need();this.limit('publish:'+a.id,10,3600000);const m=this.owned(body.id,a);clean(m.name,30);if(censor(m.name)!==m.name||censor(m.description)!==m.description)fail('Remove profanity from the map name and description.');const map=M.validate(this.readDocument(m.draft)),height=M.field(map),sp=map.objects.find(o=>o.type==='spawn');if(M.spawnPoint(map).y<.3)fail('Move the starting diamond onto dry land before sharing.');if(M.buildingPlans(map).some(b=>Math.hypot(b.x-sp.x,b.z-sp.z)<Math.hypot(b.w,b.d)/2+3))fail('Move the starting diamond clear of buildings.');const fingerprint=await digest(M.signature(map)),same=this.one('SELECT id,owner FROM maps WHERE fingerprint=? AND id<>? AND published IS NOT NULL',fingerprint,m.id);let source=m.source,sourceName=m.source_name;if(!source&&same){source=same.id;sourceName=this.one('SELECT username FROM accounts WHERE id=?',same.owner)?.username||'Original creator';}this.db.exec('UPDATE maps SET published=draft,published_preview=preview,revision=revision+1,approved=0,approved_at=0,published_at=COALESCE(NULLIF(published_at,0),?),updated=?,source=?,source_name=?,fingerprint=?,hidden=0 WHERE id=?',now,now,source||null,sourceName||null,fingerprint,m.id);notifyFollowers(this,a.id,'map',m.id,m.revision+1);return json({map:this.mapInfo(this.one('SELECT * FROM maps WHERE id=?',m.id),a)});}
   if(path==='maps/copy'&&method==='POST'){need();this.limit('copy:'+a.id,30,3600000);if(this.count("SELECT COUNT(*) n FROM maps WHERE owner=? AND kind='copy' AND deleted=0",a.id)>=50)fail('Level copies has 50 slots. Delete a copy to make room.');const original=this.publicMap(body.id),id=uid(),creator=this.one('SELECT username FROM accounts WHERE id=?',original.owner);this.db.exec("INSERT INTO maps(id,owner,slot,kind,name,description,draft,preview,updated,source,source_name) VALUES(?,?,-1,'copy',?,?,?,?,?,?,?)",id,a.id,original.name,original.description,original.published,original.published_preview,now,original.source||original.id,original.source_name||creator.username);return json({id});}
   if(path==='maps/detail'&&method==='GET'){const m=this.publicMap(url.searchParams.get('id'));return json({map:this.mapInfo(m,a)});}
-  if(path==='maps/document'&&method==='GET'){const m=this.publicMap(url.searchParams.get('id'));return json({document:JSON.parse(m.published),map:this.mapInfo(m,a)});}
+  if(path==='maps/document'&&method==='GET'){const m=this.publicMap(url.searchParams.get('id'));return json({document:this.readDocument(m.published),map:this.mapInfo(m,a)});}
   if(path==='maps/search'&&method==='GET')return this.search(url,a);
   if(path==='maps/like'&&method==='POST'){need();const m=this.publicMap(body.id);if(body.like)this.db.exec('INSERT OR IGNORE INTO likes VALUES(?,?,?)',a.id,m.id,now);else this.db.exec('DELETE FROM likes WHERE account=? AND map=?',a.id,m.id);return json({ok:true});}
   if(path==='maps/comments'&&method==='GET'){const m=this.publicMap(url.searchParams.get('id')),page=Math.max(0,Math.min(10000,Number(url.searchParams.get('page'))||0));return json({comments:this.rows('SELECT c.*,a.username FROM comments c JOIN accounts a ON a.id=c.account WHERE c.map=? ORDER BY c.at DESC LIMIT 20 OFFSET ?',m.id,page*20),more:this.count('SELECT COUNT(*) n FROM comments WHERE map=?',m.id)>(page+1)*20});}
@@ -181,7 +243,7 @@ CREATE INDEX IF NOT EXISTS maps_owner ON maps(owner,deleted);CREATE INDEX IF NOT
  async internalPlaytestSeed(cookie){const a=await this.session(new Request('https://internal/',{headers:{Cookie:cookie||''}}));if(!a)return null;const playtester=isPlaytester(this,a),owner=this.owner(a);return playtester||owner?{id:a.id,username:a.username,playtester,owner,garage:JSON.parse(a.garage),mood:a.mood,created:a.created}:null;}
  async internalSeedPlaytester(seed,cookie,id){if(id){if(!/^[a-z0-9][a-z0-9-]{0,39}$/.test(id)||this.playtestRelease&&this.playtestRelease!==id)throw Error('Invalid test channel');this.playtestRelease=id;await this.ctx.storage.put('playtest-channel',id);}return seedPlaytestAccount(this,seed,cookie,digest);}
  async internalIdentity(cookie){const a=await this.session(new Request("https://internal/",{headers:{Cookie:cookie||""}}));return a?{id:a.id,username:a.username}:null;}
- async internalMap(id){const m=this.publicMap(id);return {document:JSON.parse(m.published),id:m.id,revision:m.revision,approved:!!m.approved,name:m.name};}
- async purge(){const now=Date.now(),expired=this.rows('SELECT id FROM maps WHERE deleted>0 AND deleted<?',now-5*DAY);for(const m of expired){for(const table of ['likes','comments','plays','reports'])this.db.exec('DELETE FROM '+table+' WHERE map=?',m.id);this.db.exec('DELETE FROM maps WHERE id=?',m.id);}this.db.exec('DELETE FROM sessions WHERE expires<?',now);this.db.exec('DELETE FROM codes WHERE expires<?',now);this.db.exec('DELETE FROM limits WHERE at<?',now-DAY);this.db.exec('DELETE FROM rewards WHERE at<?',now-DAY);this.db.exec('DELETE FROM reward_events WHERE at<?',now-DAY);this.db.exec('DELETE FROM accounts WHERE verified=0 AND created<?',now-7*DAY);}
+ async internalMap(id){const m=this.publicMap(id);return {document:this.readDocument(m.published),id:m.id,revision:m.revision,approved:!!m.approved,name:m.name};}
+ async purge(){const now=Date.now();if(!this.collectedAt||now-this.collectedAt>3600000){this.collectDocuments(now);this.collectedAt=now;}const expired=this.rows('SELECT id FROM maps WHERE deleted>0 AND deleted<?',now-5*DAY);for(const m of expired){for(const table of ['likes','comments','plays','reports'])this.db.exec('DELETE FROM '+table+' WHERE map=?',m.id);this.db.exec('DELETE FROM maps WHERE id=?',m.id);}this.db.exec('DELETE FROM sessions WHERE expires<?',now);this.db.exec('DELETE FROM codes WHERE expires<?',now);this.db.exec('DELETE FROM limits WHERE at<?',now-DAY);this.db.exec('DELETE FROM rewards WHERE at<?',now-DAY);this.db.exec('DELETE FROM reward_events WHERE at<?',now-DAY);this.db.exec('DELETE FROM accounts WHERE verified=0 AND created<?',now-7*DAY);}
  async alarm(){await adminAlarm(this);}
 }

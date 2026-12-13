@@ -1,5 +1,5 @@
 {
-  "version": "2.65",
+  "version": "2.66",
   "files": [
     {
       "name": "three.min.js",
@@ -84,7 +84,7 @@
     {
       "name": "maker-core.js",
       "destination": "public/maker-core.js",
-      "sha256": "b0a7a0955fb00b648714cdce0977e0933c3959303f2d6eb6aa35e50b9498d3c3"
+      "sha256": "d782deb65e28668830de077bf056dbb263bf0768bd984a138feba4a1bfad1c69"
     },
     {
       "name": "maker-assets.js",
@@ -94,7 +94,7 @@
     {
       "name": "community-api.js",
       "destination": "public/community-api.js",
-      "sha256": "473f599213fd4fa268da52f9b792ef033a75a9b64a4b05a4ff1bd7ad54a3123d"
+      "sha256": "1df7686341dce1a117a49b688b05ffbe609fadddcdd1a2d2d3bdbf6393908f67"
     },
     {
       "name": "editor-test.js",
@@ -104,7 +104,7 @@
     {
       "name": "maker-selection.js",
       "destination": "public/maker-selection.js",
-      "sha256": "d297b0d85f4e35a8c7575c9d02dcfda376499b2322e3b0ef6e9d27440aff6c36"
+      "sha256": "327880fd3852fa2e34a135e586bf86c95603650852e9f7580c85a136e55f2b7a"
     },
     {
       "name": "daylight.js",
@@ -114,12 +114,12 @@
     {
       "name": "map-editor.js",
       "destination": "public/map-editor.js",
-      "sha256": "242a3b4517fe0d55397a81d191cde8be2cf43aebfd4b0a5e096fc54e1de472e2"
+      "sha256": "ccd9eb4f759d7ff1b2b7d0a4c970b2565b55ddbc16c2e315b58252a50d375ef7"
     },
     {
       "name": "community-ui.js",
       "destination": "public/community-ui.js",
-      "sha256": "5844f1371b55ce76252dd257c3a088695b5de057685c2f40a76933524663ec13"
+      "sha256": "82252061d24f0d7ed9275efd5ac1cb2a2a99d4c2d386ae7317f370d522e7c36a"
     },
     {
       "name": "social-rules.js",
@@ -234,7 +234,7 @@
     {
       "name": "index.html",
       "destination": "public/index.html",
-      "sha256": "bee1b80257c28e1a905cd7071cb47f42345e0ee0007a3d393ba8f66423cc769c"
+      "sha256": "b4711c82e863dff65c9c5d2c42d1db516d8426fdcd6d4a0b7f6fd907225e359d"
     },
     {
       "name": "player-collisions.js",
@@ -259,7 +259,7 @@
     {
       "name": "community.js",
       "destination": "src/community.js",
-      "sha256": "4ab66f1e5834686116ae5dedee10185fe4a7e65db386ad71404252bc54dfac5c"
+      "sha256": "ba7bf2fc25e11cc81c4a303b9d9408ceb891dbea794883723b78b655916b91ce"
     },
     {
       "name": "social.js",
@@ -274,7 +274,7 @@
     {
       "name": "build-offline.cjs",
       "destination": "scripts/build-offline.cjs",
-      "sha256": "9abfba55bd2ea291bec98720a655747cc19ab0478f812afd5eb9d49091b4a963"
+      "sha256": "d8b12026f3c5218ce86d2eae4b217948af22d1cdb62b493c0e48ca0fcabfd191"
     },
     {
       "name": "build-world.cjs",
@@ -344,7 +344,7 @@
     {
       "name": "selection.test.cjs",
       "destination": "test/selection.test.cjs",
-      "sha256": "0bf7a47d71f71d20137132fba9d9ba1d946df190788e9eebf10d04d838e88f2f"
+      "sha256": "363e09e4f4c7a5312e3be43a29e56b27ff24bd1922e405cebc7270224c26c4e4"
     },
     {
       "name": "social.test.cjs",
@@ -474,22 +474,22 @@
     {
       "name": "package.json",
       "destination": "package.json",
-      "sha256": "b4181b5fe437172a69f96eb9c2ae4a08254f23f4f39da2612e556df13c445e5a"
+      "sha256": "e06668a968cbb8a72ba083ad929ae4c4c62a6222f2b90b31556d2da730089e91"
     },
     {
       "name": "package-lock.json",
       "destination": "package-lock.json",
-      "sha256": "93d38d9fb1e2a292dd2a67dba34fc45aaf81ecbbb0d7c2eddc246e6c093b65e0"
+      "sha256": "4017097810646d8c05a8af9ae1692ac89e13da8c899809b7adbd801ac356136f"
     },
     {
       "name": "prepare-cloudflare.cjs",
       "destination": "prepare-cloudflare.cjs",
-      "sha256": "170d6cf6944289e255ffb9d450a29bbdfbb83bb39be2163372cfd229a237d153"
+      "sha256": "16c61cd5917d9f10f63931802909aac104e7b36d58433b49a74dd118e09a4e31"
     },
     {
       "name": "README.txt",
       "destination": "README.txt",
-      "sha256": "76b2b505af3cba25901fc03358201c4a7a5f26c3aa648d6db492969bfffd3a2d"
+      "sha256": "0b1f68f658f2aae9573f2b7fe2200bf18cdf3b3175e3ea6162e13d5c05b829ff"
     },
     {
       "name": "v22-shared.js",
@@ -529,12 +529,12 @@
     {
       "name": "v22-economy.js",
       "destination": "src/v22-economy.js",
-      "sha256": "2b0732f640bbacc8086de5a486017a336dd80a89abe76c79ca3478424fecde9b"
+      "sha256": "f3353f921abbffefe863ebd74001c48d8c37614ae8e1481001ea1b7a38533518"
     },
     {
       "name": "refresh-manifest.cjs",
       "destination": "refresh-manifest.cjs",
-      "sha256": "e30be6f1d5bcd57b702e85b833d378c7b7e9ea60d5b272a93b1a15beb3705ba6"
+      "sha256": "2421311c6483bef4cc55ac306ab367cf03ae3a35c219e29e748fe102f3bf042b"
     },
     {
       "name": "dev.cjs",
@@ -599,7 +599,7 @@
     {
       "name": "v224.test.cjs",
       "destination": "test/v224.test.cjs",
-      "sha256": "3e128944d5bff2214450bfd2557cc34e4ce010318eb8eb2c9b8522a68fdc9d72"
+      "sha256": "31be638bb6a99a05cca852f43f31859610e9f7cf660cf32d3ba32e68ceb2e241"
     },
     {
       "name": "v23-leaderboard.js",
@@ -804,7 +804,7 @@
     {
       "name": "v24-admin.js",
       "destination": "src/v24-admin.js",
-      "sha256": "6d5439a2e52322cc1e70b91e47136718ea6c40af97ce641060cefb90ae5e8ff9"
+      "sha256": "5ae7f82f0ac212edb1f3129db92fee4274e6889086615871f1f3d08ce2ade23e"
     },
     {
       "name": "v24-owner-ui.js",
@@ -814,7 +814,7 @@
     {
       "name": "v24-offline-source.json",
       "destination": "offline/v24-source.json",
-      "sha256": "6570bafb49c7c271c034d4aad8ff87436cd415d63e067e42182f9527f36dd68c"
+      "sha256": "4a3e8ab755b73bbfad8fb6e85b6112c0de0916460ce1a17a876931edc14afc49"
     },
     {
       "name": "V2.4-Notes.md",
@@ -1169,7 +1169,7 @@
     {
       "name": "inferno.test.cjs",
       "destination": "test/inferno.test.cjs",
-      "sha256": "4f21dad82fbd3808d32cca4c891cab6e986e9090fd74084b34e510a815ca528c"
+      "sha256": "6063653952fc56256fd8ca993f4f2eebda52f47af57598fc1aae90a482b8257c"
     },
     {
       "name": "mount-inferno.js",
@@ -1179,7 +1179,7 @@
     {
       "name": "v26.test.cjs",
       "destination": "test/v26.test.cjs",
-      "sha256": "b15cf2a6dec1354e9de26a458fbc00006a51d8e834892e503bf6799466df112d"
+      "sha256": "e76b8d62aa1ca4465310327d510409e047ce795b6f454b849eec8ce98809e254"
     },
     {
       "name": "reference-car.js",

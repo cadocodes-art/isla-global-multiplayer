@@ -70,9 +70,70 @@
  const defaultColor=(type,surface='asphalt')=>defaults[type]||(types[type]?.group==='Roads'?(surface==='stone'?'#a4a395':'#555e64'):'#c5bfae');
  const clamp=(n,a,b)=>Math.min(b,Math.max(a,n)),finite=(n,a,b)=>typeof n==='number'&&Number.isFinite(n)&&n>=a&&n<=b;
  function fresh(template='grass',size=1024){return {format:1,template,size,timeOfDay:14,dayCycle:false,objects:[{id:'spawn',type:'spawn',x:0,z:0,y:0,rotation:0,scale:1}],terrain:[],paint:{}};}
+
+ // The dot-separated group path goes from the whole assembly to its innermost unit.
+ // Parts still own their transforms and count towards the same map budget.
+ const limit=10000,slots=40;
+ const fixedPart=o=>isBridge(o)||['car','foam','basketball','soccerball','bowlingball'].includes(o.type);
+ const within=(o,path)=>!path||o.mg===path||o.mg?.startsWith(path+'.');
+ function unit(o,scope=''){
+  if(!within(o,scope))return null;
+  const sub=(o.mg||'').slice(scope?scope.length+1:0).split('.')[0];
+  return sub?'g:'+(scope?scope+'.':'')+sub:'o:'+o.id
+ }
+ function nextGroup(objects){
+  const used=new Set();for(const o of objects)if(o.mg)for(const id of o.mg.split('.'))used.add(id);
+  let i=1;return ()=>{while(used.has(i.toString(36)))i++;return (i++).toString(36)}
+ }
+ function members(objects,ids,scope=''){
+  const set=new Set(ids),units=new Set();
+  for(const o of objects)if(set.has(o.id)&&within(o,scope))units.add(unit(o,scope));
+  return objects.filter(o=>units.has(unit(o,scope))).map(o=>o.id)
+ }
+ function tidy(objects){
+  const branches=new Map(),fixed=new Set();
+  for(const o of objects)if(o.mg){
+   const list=o.mg.split('.');let key='';
+   for(let i=0;i<list.length;i++){key+=(i?'.':'')+list[i];const child=list[i+1]||':'+o.id;
+    if(!branches.has(key))branches.set(key,child);else if(branches.get(key)!==child)branches.set(key,true)}
+   if(fixedPart(o)||o.locked!==false)fixed.add(list[0])
+  }
+  for(const o of objects)if(o.mg){
+   const list=o.mg.split('.');let key='';const path=list.filter((id,i)=>{key+=(i?'.':'')+id;return branches.get(key)===true});
+   if(path.length){o.mg=path.join('.');if(fixed.has(list[0]))o.locked=true}
+   else delete o.mg;
+  }
+  return objects
+ }
+ function mergeUnits(objects,ids,scope=''){
+  const chosen=new Set(members(objects,ids,scope)),parts=objects.filter(o=>chosen.has(o.id)),units=new Set(parts.map(o=>unit(o,scope)));
+  if(parts.some(o=>o.type==='spawn'))throw Error('The start diamond stays separate.');
+  if(units.size<2)throw Error('Select at least two objects or groups.');
+  const token=nextGroup(objects)(),path=(scope?scope+'.':'')+token;
+  const changes=parts.map(o=>{const old=(o.mg||'').slice(scope?scope.length+1:0),mg=path+(old?'.'+old:'');if(mg.length>240)throw Error('This group is nested too deeply.');return mg});
+  parts.forEach((o,i)=>{o.mg=changes[i];delete o.align});tidy(objects);return path
+ }
+ function splitUnit(objects,path){
+  const a=path.split('.');a.pop();const parent=a.join('.');
+  for(const o of objects)if(within(o,path)){
+   const inner=o.mg.slice(path.length+1),mg=[parent,inner].filter(Boolean).join('.');
+   if(mg)o.mg=mg;else delete o.mg;
+  }
+  tidy(objects)
+ }
+ function checkSpace(used,adding){
+  if(adding>limit-used)throw Error('Object limit exceeded. This needs '+adding.toLocaleString('en-US')+' objects. Space left: '+(limit-used).toLocaleString('en-US')+' of 10,000.');
+ }
+ function validMerge(data){
+  if(!data||data.version!==1||!Array.isArray(data.objects)||data.objects.length<2||data.objects.some(o=>!o||o.type==='spawn'))throw Error('Choose one complete merge.');
+  checkSpace(1,data.objects.length);
+  const m=validate({...fresh(data.template,data.size),objects:[{...fresh().objects[0],id:'@marker'},...data.objects],terrain:data.terrain||[]});
+  const objects=m.objects.slice(1);if(!objects[0].mg||objects.some(o=>unit(o)!==unit(objects[0])))throw Error('Save one merge at a time.');
+  return {version:1,size:m.size,template:m.template,objects,terrain:m.terrain}
+ }
  function validate(input){
   if(!input||input.format!==1||!templates.includes(input.template)||!sizes.includes(input.size))throw Error('Choose a valid template and map size.');
-  if(!Array.isArray(input.objects)||input.objects.length>5000||!Array.isArray(input.terrain)||input.terrain.length>3000)throw Error('Map limit: 5,000 objects and 3,000 terrain edits.');
+  if(!Array.isArray(input.objects)||input.objects.length>limit||!Array.isArray(input.terrain)||input.terrain.length>3000)throw Error('Map limit: 10,000 objects and 3,000 terrain edits.');
   if(!finite(input.timeOfDay??14,0,24))throw Error('Choose a time between 12 AM and 12 AM.');
   if(input.objects.filter(o=>['seesaw','basketball','soccerball','bowlingball','foam','cannon'].includes(o.type)).length>128)throw Error('Map limit: 128 moving Playplace objects.');
   let bridgeLength=0;const half=input.size/2,ids=new Set();let spawns=0,cars=0;
@@ -81,13 +142,13 @@
   const terrain=input.terrain.map(s=>{if(!s||!finite(s.x,-half,half)||!finite(s.z,-half,half)||!finite(s.radius,.5,160)||!finite(s.height,-80,600))throw Error('Invalid terrain elevation.');return {x:Math.round(s.x),z:Math.round(s.z),radius:s.radius,height:s.height,...(finite(s.soft,.05,1)?{soft:s.soft}:{}),...(Object.hasOwn(textures,s.material)?{material:s.material}:{}),...(['water','lava'].includes(s.fluid)?{fluid:s.fluid}:{})};});
   if(!input.paint||typeof input.paint!=='object'||Array.isArray(input.paint)||Object.keys(input.paint).length>12000)throw Error('Map limit: 12,000 painted squares.');
   const paint={};for(const [k,v]of Object.entries(input.paint)){if(!/^-?\d+,-?\d+$/.test(k)||!Object.hasOwn(textures,v))throw Error('Invalid ground paint.');const [x,z]=k.split(',').map(Number);if(Math.abs(x)>half||Math.abs(z)>half)throw Error('Ground paint is outside the map.');paint[k]=v;}
-  const result={format:1,template:input.template,size:input.size,timeOfDay:input.timeOfDay??14,dayCycle:input.dayCycle===true,objects,terrain,paint};align(result);const carsToCheck=objects.filter(o=>o.type==="car"&&o.locked===false);if(carsToCheck.length){const rs=roads(result),h=field(result);for(const o of carsToCheck){const p=trafficSupport(result,o,rs,h);if(!p||Math.abs(o.y+h(o.x,o.z)-p.y-h(p.x,p.z))>1)throw Error("Place traffic on a road or lock its position.");}}return result;
+  tidy(objects);const result={format:1,template:input.template,size:input.size,timeOfDay:input.timeOfDay??14,dayCycle:input.dayCycle===true,objects,terrain,paint};align(result);const carsToCheck=objects.filter(o=>o.type==="car"&&o.locked===false);if(carsToCheck.length){const rs=roads(result),h=field(result);for(const o of carsToCheck){const p=trafficSupport(result,o,rs,h);if(!p||Math.abs(o.y+h(o.x,o.z)-p.y-h(p.x,p.z))>1)throw Error("Place traffic on a road or lock its position.");}}return result;
  }
 
  const textures={grass:'#79a45a',sand:'#d9bd82',snow:'#e5f2fa',stone:'#899198',dirt:'#966445',basalt:'#493f43',gravel:'#ab9d90'};
  for(const [id,label,w,d,h]of [['cube','Cube',5,5,5],['pole','Pole',1,1,9],['sphere','Sphere',5,5,5],['ring','Loop',16,2,16],['wall','Wall',12,.65,6],['cup','Cup',12,12,6],['flatPoly','Flat polygon',7,7,.35],['polygon','Polygon',7,7,7],['text','Text',10,.3,3]])types[id]={label,w,d,h,group:'Basics'};
  function options(o){
-  const extra={};
+  const extra={};if(o.mg!==undefined){if(o.type==='spawn'||typeof o.mg!=='string'||o.mg.length>240||!/^[0-9a-z]+(?:[.][0-9a-z]+)*$/.test(o.mg))throw Error('Invalid merge path.');extra.mg=o.mg}
   if(isBridge(o)){extra.span=o.span;extra.rails=o.rails!==false;extra.locked=true;}else if(o.locked===false&&o.type!=='spawn')extra.locked=false;
   if(o.type==='car'&&o.locked===true)extra.locked=true;
   if(!isBridge(o)&&o.align===true)extra.align=true;
@@ -96,7 +157,7 @@
   return extra
  }
  function align(map,h=field(map)){
-  for(let o of map.objects)if(o.align&&!isBridge(o)){
+  for(let o of map.objects)if(o.align&&!o.mg&&!isBridge(o)){
    const t=types[o.type],s=Math.sin(o.rotation),c=Math.cos(o.rotation),dx=Math.max(.5,t.w*o.scale*(o.sx||1)*.45),dz=Math.max(.5,t.d*o.scale*(o.sz||1)*.45);
    const rise=(a,b)=>h(o.x+a,o.z+b)-h(o.x-a,o.z-b);
    o.pitch=-Math.atan2(rise(s*dz,c*dz),2*dz);o.roll=Math.atan2(rise(c*dx,-s*dx)*Math.cos(o.pitch),2*dx);
@@ -181,7 +242,7 @@
  const path=paths(o,height)[0],p=path[path.length-1],a=path[path.length-2],len=Math.hypot(p.x-a.x,p.z-a.z)||1;
  return {x:p.x,y:p.y,z:p.z,dx:(p.x-a.x)/len,dz:(p.z-a.z)/len,grade:clamp((p.y-a.y)/len,0,1.4)}
 })}):[],rocks:map.objects.filter(o=>o.type==='rock').map((o,rockId)=>({rockId,x:o.x,z:o.z,y:height(o.x,o.z)+(o.y||0),r:2*o.scale})),buildings:buildingPlans(map).map(({object,...b})=>({...b,rewardKey:'object:'+object.id})),trees:map.objects.filter(o=>['palm','pine','oak'].includes(o.type)).map((o,treeId)=>({treeId,x:o.x,z:o.z,y:height(o.x,o.z)+(o.y||0),h:types[o.type].h*o.scale,r:.55*o.scale})),bridge:{start:1e9,end:1e9+1,length:0},spawns:Array.from({length:32},(_,i)=>{const x=spawn.x,z=spawn.z;return {x,z,y:Math.max(height(x,z)+(spawn.y||0),bridgeY(map,x,z,height))+.12,yaw:spawn.rotation};}),routes,traffic};}
- function signature(map){const m=validate(map);return JSON.stringify({template:m.template,size:m.size,objects:m.objects.map(({id,...o})=>o).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b))),terrain:m.terrain,paint:Object.fromEntries(Object.entries(m.paint).sort())});}
+ function signature(map){const m=validate(map);return JSON.stringify({template:m.template,size:m.size,objects:m.objects.map(({id,mg,...o})=>o).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b))),terrain:m.terrain,paint:Object.fromEntries(Object.entries(m.paint).sort())});}
  
  function dynamics(map,h){
   const bodies=[],active=new Set(),changed=new Set(),bins=new Map();
@@ -198,6 +259,42 @@
     const p={x:o.x,y:h(o.x,o.z)+(o.y||0),z:o.z};
     const b={...p,p,o,w,d,h:y,i:bodies.length,r:Math.hypot(w,d,raised(o)?y*2:0)/2+4,vx:0,vy:0,vz:0,fixed,mass:clamp(Math.pow(w*d*y,.66)*.21,.25,75),building:t.group==='Buildings',road:t.group==='Roads'||o.type==='ramp',special:['tunnel','hoop','cannon','seesaw'].includes(o.type),axes:[{x:1,y:0,z:0},{x:0,y:1,z:0},{x:0,y:0,z:1}].map(a=>rotate(o,a))};
     b.faces=faces(b);bodies.push(b);index(b);if(!fixed)active.add(b)
+  }
+
+  // One translation per moving assembly. The constituent shapes still handle
+  // contacts so gaps in an arch or spaces between houses remain open.
+  const assemblies=new Map();
+  for(const b of bodies)if(b.o.mg&&!b.fixed){
+    const k=unit(b.o);if(!assemblies.has(k))assemblies.set(k,{items:[],mass:0});
+    const g=assemblies.get(k);g.items.push(b);b.assembly=g;g.mass+=b.mass;active.delete(b);
+  }
+  for(const g of assemblies.values()){
+    g.head=g.items[0];active.add(g.head);
+    for(const b of g.items)b.mass=Math.min(120,g.mass)
+  }
+  function syncAssembly(g,x,y,z,vx,vy,vz,publish){
+   for(const b of g.items){
+    index(b,true);Object.assign(b,{x:b.p.x+x,y:b.p.y+y,z:b.p.z+z,vx,vy,vz});index(b);
+    if(!b.dead)b.sync?.()
+   }
+   if(publish)changed.add(g.head)
+  }
+  function stepAssembly(g,dt){
+    const a=g.head;let dx=a.vx*dt,dz=a.vz*dt,vy=a.vy-24*dt,dy=vy*dt,low=-Infinity;
+    for(const b of g.items){dx=clamp(dx,-map.size/2-b.x,map.size/2-b.x);dz=clamp(dz,-map.size/2-b.z,map.size/2-b.z)}
+    for(const b of g.items){
+     if(b.dead)continue;
+     const x=b.x+dx,z=b.z+dz;
+     low=Math.max(low,h(x,z)-b.y);
+     for(const other of bins.get(key(x,z))||[]){
+      if(other.assembly===g||other.dead)continue;
+      const top=surface(other,x,z);if(top<=b.y+.1)low=Math.max(low,top-b.y)
+     }
+    }
+    if(low===-Infinity){active.delete(a);return}
+    let vx=a.vx,vz=a.vz;
+    if(dy<=low){dy=low;vy=0;let fr=Math.exp(-dt*4);vx*=fr;vz*=fr;if(Math.hypot(vx,vz)<.03){vx=vz=0;active.delete(a)}}
+    syncAssembly(g,a.x-a.p.x+dx,a.y-a.p.y+dy,a.z-a.p.z+dz,vx,vy,vz,true)
   }
   function local(b,x,y,z){return b.axes.map(a=>(x-b.x)*a.x+(y-b.y)*a.y+(z-b.z)*a.z)}
   function surface(b,x,z){
@@ -294,14 +391,14 @@
      return {nx:nx/len,nz:nz/len,depth:depth/Math.max(.5,len)}
     }
   }
-  function collide(c,s,move){
+  function collide(c,s,move){const kicked=new Set();
    for(const b of bins.get(key(c.x,c.z))||[]){
     const hit=contact(b,c,s);if(!hit)continue;
     const {nx,nz,depth}=hit,dot=(c.vx-b.vx)*nx+(c.vz-b.vz)*nz;
     if(move){
      if(b.fixed||dot>=-.35)continue;
      const kick=Math.min(60,-dot*1.35/(1+b.mass/Math.max(1,s?.mass||1)));
-     b.vx-=nx*kick;b.vz-=nz*kick;b.vy=Math.max(b.vy,kick*.22);active.add(b)
+     const a=b.assembly?.head||b;if(kicked.has(a))continue;kicked.add(a);a.vx-=nx*kick;a.vz-=nz*kick;a.vy=Math.max(a.vy,kick*.22);active.add(a)
     }else if(!b.building&&!b.road&&!b.special){
      const f=b.fixed?1:b.mass/(b.mass+1);c.x+=nx*depth*f;c.z+=nz*depth*f;
      if(dot<0){c.vx-=nx*dot*f;c.vz-=nz*dot*f}
@@ -309,7 +406,7 @@
    }
   }
   function step(dt,drivers){
-   for(const b of active){
+   for(const b of active){if(b.assembly){stepAssembly(b.assembly,dt);continue}
     if(b.dead){active.delete(b);continue}
     index(b,true);b.vy-=24*dt;
     b.x=clamp(b.x+b.vx*dt,-map.size/2,map.size/2);b.z=clamp(b.z+b.vz*dt,-map.size/2,map.size/2);
@@ -321,8 +418,8 @@
    }
    for(let p of drivers)if(!p.state.parked)collide(p.state,p.spec,true)
   }
-  function snapshot(full){let rows=[];for(let b of full?bodies:changed)if(!b.fixed&&(b.y!==b.p.y||b.x!==b.p.x||b.z!==b.p.z||!full))rows.push([b.i,b.x,b.y,b.z,b.vx,b.vy,b.vz]);if(!full)changed.clear();return rows}
-  function apply(rows){for(const [i,x,y,z,vx,vy,vz]of rows||[]){let b=bodies[i];if(!b||b.fixed)continue;index(b,true);Object.assign(b,{x,y,z,vx,vy,vz});index(b);b.sync?.();active.add(b)}}
+  function snapshot(full){let rows=[];for(let b of full?bodies:changed)if((!b.assembly||b.assembly.head===b)&&!b.fixed&&(b.y!==b.p.y||b.x!==b.p.x||b.z!==b.p.z||!full))rows.push([b.i,b.x,b.y,b.z,b.vx,b.vy,b.vz]);if(!full)changed.clear();return rows}
+  function apply(rows){for(const [i,x,y,z,vx,vy,vz]of rows||[]){let b=bodies[i];if(!b||b.fixed)continue;if(b.assembly){syncAssembly(b.assembly,x-b.p.x,y-b.p.y,z-b.p.z,vx,vy,vz,false);continue}index(b,true);Object.assign(b,{x,y,z,vx,vy,vz});index(b);b.sync?.();active.add(b)}}
   function bindProps(props){if(!props)return;const items=[...props.list,...props.tunnels,...props.frames];
   for(const b of bodies)if(b.special&&!b.fixed){const group=items.filter(k=>k.id===b.o.id),pos={...b.p},prior=b.sync;
     b.sync=()=>{for(const g of group){g.x+=b.x-pos.x;g.y+=b.y-pos.y;g.z+=b.z-pos.z}Object.assign(pos,{x:b.x,y:b.y,z:b.z});prior?.()}
@@ -333,7 +430,7 @@
     const face=deck(b,c.x,c.z)||deck(b,c.x,c.z,2.5*size);
     return !!face&&c.y+.44>=face.y;
   }
-  function restoreDamage(){for(const b of bodies)if(b.dead){b.dead=false;b.sync?.();if(!b.fixed)active.add(b);}}
+  function restoreDamage(){for(const b of bodies)if(b.dead){b.dead=false;b.sync?.();if(!b.fixed)active.add(b.assembly?.head||b);}}
   return {bodies,snapshot,step,apply,support,collide,bindProps,onRoof,restoreDamage}
  }
 
@@ -342,5 +439,5 @@
   const objects=m.objects.map(o=>{const v={...o};if(!o.pitch)delete v.pitch;if(!o.roll)delete v.roll;if(!o.customColor){delete v.customColor;if(o.color===defaultColor(o.type,o.surface))delete v.color}if(o.surface==='asphalt')delete v.surface;return v});
   return JSON.stringify({...m,objects});
  }
- const api={isBridge,bridgeFrom,ports,nearbyEnd,snapTo,compact,dynamics,textures,stamp,align,trafficSupport,rotate,point,raised,defaultColor,objectRoads,roadCorners,roadSupports,objectBounds,spawnPoint,templates,sizes,types,clamp,fresh,validate,field,paths,roadObjects,roads,network,trafficPaths,buildingPlans,worldData,signature};root.IslaMaker=api;if(typeof module!=='undefined')module.exports=api;
+ const api={unit,within,members,tidy,mergeUnits,splitUnit,nextGroup,checkSpace,limit,slots,validMerge,fixedPart,isBridge,bridgeFrom,ports,nearbyEnd,snapTo,compact,dynamics,textures,stamp,align,trafficSupport,rotate,point,raised,defaultColor,objectRoads,roadCorners,roadSupports,objectBounds,spawnPoint,templates,sizes,types,clamp,fresh,validate,field,paths,roadObjects,roads,network,trafficPaths,buildingPlans,worldData,signature};root.IslaMaker=api;if(typeof module!=='undefined')module.exports=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

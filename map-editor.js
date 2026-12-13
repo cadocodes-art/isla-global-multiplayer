@@ -2,13 +2,54 @@
  // Keep the map under the pointer for both one- and two-finger pans.
  // Keep focus height fixed: snapping it to hills during a pan reverses vertical motion.
  C.panEditorView=(target,dx,dy,theta,radius,size)=>{const speed=-radius*.0017,co=Math.cos(theta),si=Math.sin(theta);target.x=M.clamp(target.x+(dx*co+dy*si)*speed,-size/2,size/2);target.z=M.clamp(target.z+(-dx*si+dy*co)*speed,-size/2,size/2);};
+
+// Private parts shelf, separate from draft slots. Only fetch geometry on Place.
+let shelfDB,temporaryShelf=false;
+const runtime66=globalThis.IslaOffline,ramShelf=runtime66?(runtime66.mergeShelf??=new Map()):new Map();
+async function openShelf(){
+ if(shelfDB)return shelfDB;
+ try{
+  shelfDB=await new Promise((resolve,reject)=>{
+    const r=indexedDB.open('isla-merge-library-'+(runtime66?'offline':'guest'),1);
+    r.onupgradeneeded=()=>{r.result.createObjectStore('items',{keyPath:'id'});r.result.createObjectStore('clips')};
+    r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);r.onblocked=()=>reject(Error('Close other game tabs to open your merges.'));
+  });
+  runtime66?.onCleanup?.(()=>shelfDB.close());return shelfDB;
+ }catch(e){if(!['SecurityError','InvalidStateError','NotSupportedError','ReferenceError'].includes(e.name))throw e;temporaryShelf=true;return null}
+}
+async function shelf(action='list',m=null,data={}){
+ if(C.account&&C.online)return C.api('merges'+(action==='get'?'?id='+encodeURIComponent(m.id):''),['list','get'].includes(action)?undefined:{action,id:m?.id,updated:m?.updated,...data});
+ const db=temporaryShelf?null:await openShelf();
+ if(action==='get'){
+  if(!db)return {clip:ramShelf.get(m.id)?.clip};
+  return new Promise((resolve,reject)=>{const r=db.transaction('clips').objectStore('clips').get(m.id);r.onsuccess=()=>resolve({clip:r.result});r.onerror=()=>reject(r.error)});
+ }
+ const operate=(items,write,remove)=>{
+  const old=items.find(v=>v.id===m?.id);
+  if(m&&(!old||old.updated!==m.updated))throw Error('This merge changed. Reopen Merges.');
+  if(action==='delete'){remove(m.id);items=items.filter(x=>x.id!==m.id)}
+  else if(action==='save'||action==='rename'){
+   if(!m&&items.length>=M.slots)throw Error('All 40 slots are full. Update or delete a saved merge.');
+   const row={...old,id:old?.id||(runtime66?.uuid?.()||crypto.randomUUID()),name:data.name,updated:Math.max(Date.now(),(old?.updated||0)+1)};
+   if(data.clip){row.preview=data.preview;row.parts=data.clip.objects.length}
+   write(row,data.clip);items=[row,...items.filter(x=>x.id!==row.id)]
+  }
+  return {items:items.sort((a,b)=>b.updated-a.updated)}
+ };
+ if(!db)return operate([...ramShelf.values()].map(v=>v.row),(row,clip)=>ramShelf.set(row.id,{row,clip:clip||ramShelf.get(row.id)?.clip}),id=>ramShelf.delete(id));
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction(['items','clips'],action==='list'?'readonly':'readwrite'),meta=tx.objectStore('items'),clips=tx.objectStore('clips'),r=meta.getAll();let result;
+  r.onsuccess=()=>{try{result=operate(r.result,(row,clip)=>{meta.put(row);if(clip)clips.put(clip,row.id)},id=>{meta.delete(id);clips.delete(id)})}catch(err){tx.abort();reject(err)}};
+  tx.oncomplete=()=>resolve(result);tx.onabort=()=>reject(Error('Could not save this merge. Check device storage.'));
+ });
+}
  C.openEditor=async(root,record)=>{
   let map=structuredClone(record.document),height=M.field(map),mode='build',selectionMode='object',chosen=null,selected=null,cell=null,undo=[],redo=[],dirty=false,nav='pan',radius=110,theta=.6,phi=.8,target=new T.Vector3(0,4,0),drag=null,lastPaint=null;
   const resume=C.readWorkshop?.(record.id,map)?.state;
   if(resume){const finite=n=>typeof n==='number'&&Number.isFinite(n);if(finite(resume.radius))radius=M.clamp(resume.radius,12,map.size*1.6);if(finite(resume.theta))theta=resume.theta;if(finite(resume.phi))phi=M.clamp(resume.phi,.08,Math.PI-.08);if(Array.isArray(resume.target)&&resume.target.length===3&&resume.target.every(finite))target.set(M.clamp(resume.target[0],-map.size/2,map.size/2),resume.target[1],M.clamp(resume.target[2],-map.size/2,map.size/2));if(['build','edit','delete'].includes(resume.mode))mode=resume.mode;if(['pan','orbit'].includes(resume.nav))nav=resume.nav;if(['object','ground'].includes(resume.selectionMode))selectionMode=resume.selectionMode;selected=map.objects.some(o=>o.id===resume.selected)?resume.selected:null;cell=resume.cell&&finite(resume.cell.x)&&finite(resume.cell.z)?resume.cell:null;chosen=M.types[resume.chosen]||['paint:grass','paint:sand','paint:snow','paint:water'].includes(resume.chosen)?resume.chosen:null;const validHistory=list=>(Array.isArray(list)?list:[]).filter(s=>{try{return typeof s==='string'&&!!M.validate(JSON.parse(s));}catch{return false;}}).slice(-40);undo=validHistory(resume.undo);redo=validHistory(resume.redo);}
   let selectedIds=new Set((resume?.selectedIds||[selected]).filter(id=>map.objects.some(o=>o.id===id))),pendingPaste=null,pasteGhost=null;
   const clipboardStore={getItem:key=>sessionStorage.getItem(key),setItem:(key,value)=>sessionStorage.setItem(key,value)},clipboard=S.clipboard(clipboardStore,'isla-maker-clipboard-v181:'+(C.account?.id||'guest'));
-  root.innerHTML=`<div class="editor-shell"><header class="editor-top"><button id="edPause" aria-label="Editor pause menu">☰</button><div><span class="c-kicker">${record.adminId?'OWNER · LIVE MAP':'MAP MAKER'} / ${U.length(map.size).toUpperCase()}</span><h2 id="edName">${E(record.name||'Untitled map')}</h2></div><span id="edSaved">Saved draft</span><button id="edUndo" title="Undo · Ctrl Z">↶ Undo</button><button id="edRedo" title="Redo · Ctrl Y">↷ Redo</button><button id="edHome" aria-label="Return view to starting point">⌂ Start</button><button id="edSave">${record.adminId?'Publish edits':'Save'}</button></header><div id="edViewport"><div class="editor-hint" id="edHint">Tap a tile, then tap to place. Pinch to zoom; two fingers pan.</div><div class="editor-nav"><button data-nav="pan" class="active">Pan</button><button data-nav="orbit">Orbit</button><button id="edGrid" class="active">Grid</button><button id="edStep" title="Round movement to one grid square" class="active">1 m</button><button id="edSnap" title="Connect the highlighted ends" disabled>Snap</button><button data-nav="paint" hidden>Brush</button><button id="edZoomIn">＋</button><button id="edZoomOut">−</button></div><div id="edTestPanel" class="editor-test-panel" hidden><span id="edTestStatus" role="status">Tap solid ground or a road to place your car.</span><div><button id="edTestLeft" aria-label="Turn test car left">↶ 15°</button><button id="edTestRight" aria-label="Turn test car right">↷ 15°</button><button id="edTestGo" class="c-primary" disabled>Start test drive</button><button id="edTestCancel">Cancel</button></div></div><div id="edSelectionBox" class="editor-selection-box" hidden></div><label class="editor-clock" for="edTime">Time of day <output id="edTimeLabel"></output><input id="edTime" type="range" min="0" max="24" step="0.25" aria-label="Time of day"><span>12 AM · 12 PM · 12 AM</span><span style="display:flex;align-items:center;gap:6px"><input id="edDayCycle" type="checkbox" style="width:20px;height:20px" aria-label="Enable ten-minute day and night cycle"> Ten-minute cycle</span></label><div id="edCoords">${U.grid()}</div></div><section class="editor-dock"><div class="editor-tabs"><button data-mode="build" class="active">Build</button><button data-mode="terrain">Terrain</button><button data-mode="edit">Edit</button><button data-mode="delete">Delete</button><button id="edTest" title="Test from here" aria-label="Test from here">▶ Test<span> from here</span></button><button id="edTray" aria-controls="edTools" aria-expanded="true" aria-label="Collapse tools"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7l6 6 6-6"/></svg></button><span id="edBudget"></span></div><div id="edTools"></div><div id="edPasteBar" class="editor-paste-bar" hidden><span id="edPasteStatus" role="status"></span><div><button id="edPastePlace" class="c-primary">Place objects</button><button id="edPasteCancel">Cancel paste</button></div></div></section></div>`;
+  root.innerHTML=`<div class="editor-shell"><header class="editor-top"><button id="edPause" aria-label="Editor pause menu">☰</button><div><span class="c-kicker">${record.adminId?'OWNER · LIVE MAP':'MAP MAKER'} / ${U.length(map.size).toUpperCase()}</span><h2 id="edName">${E(record.name||'Untitled map')}</h2></div><span id="edSaved">Saved draft</span><button id="edUndo" title="Undo · Ctrl Z">↶ Undo</button><button id="edRedo" title="Redo · Ctrl Y">↷ Redo</button><button id="edHome" aria-label="Return view to starting point">⌂ Start</button><button id="edSave">${record.adminId?'Publish edits':'Save'}</button></header><div id="edViewport"><div class="editor-hint" id="edHint">Tap a tile, then tap to place. Pinch to zoom; two fingers pan.</div><div class="editor-nav"><button data-nav="pan" class="active">Pan</button><button data-nav="orbit">Orbit</button><button id="edGrid" class="active">Grid</button><button id="edStep" title="Round movement to one grid square" class="active">1 m</button><button id="edSnap" title="Connect the highlighted ends" disabled>Snap</button><button data-nav="paint" hidden>Brush</button><button id="edZoomIn">＋</button><button id="edZoomOut">−</button></div><div id="edTestPanel" class="editor-test-panel" hidden><span id="edTestStatus" role="status">Tap solid ground or a road to place your car.</span><div><button id="edTestLeft" aria-label="Turn test car left">↶ 15°</button><button id="edTestRight" aria-label="Turn test car right">↷ 15°</button><button id="edTestGo" class="c-primary" disabled>Start test drive</button><button id="edTestCancel">Cancel</button></div></div><div id="edSelectionBox" class="editor-selection-box" hidden></div><label class="editor-clock" for="edTime">Time of day <output id="edTimeLabel"></output><input id="edTime" type="range" min="0" max="24" step="0.25" aria-label="Time of day"><span>12 AM · 12 PM · 12 AM</span><span style="display:flex;align-items:center;gap:6px"><input id="edDayCycle" type="checkbox" style="width:20px;height:20px" aria-label="Enable ten-minute day and night cycle"> Ten-minute cycle</span></label><div id="edCoords">${U.grid()}</div></div><section class="editor-dock"><div class="editor-tabs"><button data-mode="build" class="active">Build</button><button data-mode="terrain">Terrain</button><button data-mode="edit">Edit</button><button data-mode="merges">Merges</button><button data-mode="delete">Delete</button><button id="edTest" title="Test from here" aria-label="Test from here">▶ Test<span> from here</span></button><button id="edTray" aria-controls="edTools" aria-expanded="true" aria-label="Collapse tools"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7l6 6 6-6"/></svg></button><span id="edBudget"></span></div><div id="edTools"></div><div id="edPasteBar" class="editor-paste-bar" hidden><span id="edPasteStatus" role="status"></span><div><button id="edPastePlace" class="c-primary">Place objects</button><button id="edPasteCancel">Cancel paste</button></div></div></section></div>`;
   const $=id=>root.querySelector('#'+id),viewport=$('edViewport'),scene=new T.Scene();scene.background=new T.Color(map.template==='snow'?'#bacbd3':'#b8d9df');scene.fog=new T.Fog(scene.background,800,6000);const camera=new T.PerspectiveCamera(48,1,.2,12000),renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.outputEncoding=T.sRGBEncoding;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.85;renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;Isla.guardGraphics(renderer,scene);viewport.prepend(renderer.domElement);const hemi=new T.HemisphereLight(0xd8f0ff,0x65734c,1.1);scene.add(hemi);const sun=new T.DirectionalLight(0xffedcf,1.5);sun.position.set(100,180,80);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=sun.shadow.camera.bottom=-180;sun.shadow.camera.right=sun.shadow.camera.top=180;scene.add(sun);let world=new T.Group();scene.add(world);const lamps=IslaDaylight.lamps(scene);let clockEditing=false;
   function applyClock(){$('edDayCycle').checked=!!map.dayCycle;const value=map.timeOfDay??14;$('edTime').value=value;$('edTimeLabel').textContent=IslaDaylight.clock(value);const light=IslaDaylight.apply({scene,renderer,sun,hemi},value);lamps.setNight(light.night);}
   $('edDayCycle').onchange=()=>{before();map.dayCycle=$('edDayCycle').checked;dirty=true;};$('edDayCycle').onpointerdown=e=>e.stopPropagation();
@@ -65,7 +106,7 @@
 #edToolbox #edFold{display:flex;justify-content:space-between;align-items:center;text-align:left;padding:6px 12px!important;width:100%;color:#dbf9ad;background:transparent;position:sticky;top:0;background:#102d38}
 #edToolbox button:enabled:hover{background:#ffffff24}
 #edToolbox button[aria-pressed=true],#edToolbox button[aria-pressed=true]:hover{background:#d9f5a7;color:#133635}
-#edToolbox:has([aria-expanded=false]){width:132px}
+#edToolbox:has([aria-expanded=false]){width:161px}
 #edTools .ed-switch,#edTools .ed-options,.ed-options label,.ed-tabs,.ed-inspector,.ed-inspector label,.ed-axis>div{display:flex;align-items:center;gap:6px}
 #edTools .ed-switch{gap:14px;width:100%;height:auto;min-width:0;flex-wrap:wrap}
 #edTools .ed-switch button,#edTools .ed-inspector button{padding:6px 12px!important;white-space:nowrap;min-height:33px!important;font:600 12px system-ui}
@@ -245,7 +286,7 @@
   }
   updateHandles();if(!gizmo.visible)return false;
   const choice=pickHandle(gizmo,e),pt=new T.Vector2(e.clientX,e.clientY);
-  if(!choice)return false;
+  if(!choice||tapMode&&hit(e,true)?.id)return false;
   const list=selectedObjects();if(choice.axis==='y'&&list.some(o=>o.type==='car'&&o.locked!==true)){C.toast('Lock the traffic car before lifting it.',true);return true}
   op={...choice,id:e.pointerId,pt,list:list.map(o=>({o,old:{...o},start:groups.get(o.id).position.clone()}))};return true;
  }
@@ -266,10 +307,10 @@
   const delta=new T.Vector2(e.clientX,e.clientY).sub(op.pt);if(!op.moved&&delta.length()<3)return;
   if(!op.moved){before();op.moved=true}
   const k=op.axis,units=moveDistance(e,op);
-  for(let {o,old,start}of op.list){
-    const lim=map.size/2;o[k]=M.clamp(old[k]+units,k==='y'?-200:-lim,k==='y'?650:lim);
-    const g=groups.get(o.id);g.position.copy(start);g.position[k]+=o[k]-old[k];
-    if(k!=='y')g.position.y+=height(o.x,o.z)-height(old.x,old.z)
+  let travel=units;const limit=k==='y'?650:map.size/2,min=k==='y'?-200:-limit;for(const {old}of op.list)travel=M.clamp(travel,min-old[k],limit-old[k]);for(let {o,old,start}of op.list){
+    o[k]=old[k]+travel;if(k!=='y'&&old.mg)o.y=(old.y||0)+height(old.x,old.z)-height(o.x,o.z);
+    versions.delete(o.id);const g=groups.get(o.id);g.position.copy(start);g.position[k]+=o[k]-old[k];
+    if(k!=='y'&&!old.mg)g.position.y+=height(o.x,o.z)-height(old.x,old.z)
   }
   reference.invalidate();updateSelection();setHint(k.toUpperCase()+'  '+U.length(units,2))
  }
@@ -281,14 +322,15 @@
 
   let folded=matchMedia('(max-width:620px),(max-height:520px)').matches,tab='scale',linked=false,frameData=null;
   const box=document.createElement('aside');
-  box.id='edToolbox';box.hidden=true;box.setAttribute('aria-label','Selection tools');viewport.append(box);
+  box.id='edToolbox';box.hidden=true;box.setAttribute('aria-label','Selection tools');const dock=document.createElement('div'),trash=document.createElement('button');dock.id='edSelectionDock';trash.id='edTrash';trash.type='button';trash.disabled=true;trash.setAttribute('aria-label','Delete selected objects');trash.title='Delete selected objects';trash.innerHTML='<svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M9 6V3h6v3M5 6l1 14q0 1 1 1h10q1 0 1-1l1-14M10 10v7M14 10v7"/></svg><span>Delete</span>';dock.append(box,trash);viewport.append(dock);
 
   let draft=null,ghost65=null,near65=null,lastBuilt=null,viewNav=nav;
   const spanBar=document.createElement('div');spanBar.id='spanBar';spanBar.hidden=true;
   spanBar.innerHTML='<output id="spanStatus"></output><label><input type="checkbox" checked id="spanRails"> Rails</label><button id="spanGo" class="c-primary">Build bridge</button><button id="spanCancel">Cancel</button>';
   const spanStyle=document.createElement('style');
   spanStyle.textContent='#spanBar:not([hidden]){display:flex;justify-content:center;align-items:center;gap:6px;flex-wrap:wrap;position:absolute;bottom:6px;left:50%;transform:translateX(-50%);width:max-content;max-width:94%;background:#112b32f7;color:#ebf6f4;padding:5px 9px;border:1px solid #9ddbca66;border-radius:11px;z-index:22;box-shadow:0 3px 14px #00161e40;font:600 12px system-ui}#spanBar label{display:flex;align-items:center;gap:4px}#spanBar input,#edBridgeRails{width:18px!important;min-width:18px!important;height:18px!important;accent-color:#87eed0}#spanBar button{font-size:12px;min-height:32px;padding:4px 10px}#edSnap:not(:disabled){background:#9cf0ce!important;color:#102d2a!important;box-shadow:0 0 12px #40dfa955;border-color:#adffe3!important}#edSnap:disabled{opacity:.48}#edBridgeTools{display:flex;align-items:center;gap:7px;flex-wrap:wrap}#edBridgeTools label{display:flex;align-items:center;gap:4px}#edViewport .editor-nav [hidden]{display:none!important}@media(max-height:520px),(max-width:620px){#spanBar:not([hidden]){bottom:3px;gap:4px;padding:4px 6px;font-size:11px}#spanBar button{padding:3px 6px;min-height:30px}#spanBar output{max-width:115px}}';
-  viewport.append(spanStyle,spanBar);
+  spanStyle.textContent+="\n#edToolbox #edActions #edMulti{grid-column:auto;gap:5px}\n#edToolbox #edActions #edMulti:before{width:10px;height:9px}\n#edToolbox #edActions .mg-main:enabled,#edToolbox #edActions #edMerge:enabled,#edToolbox #edActions #edFinish{background:#cbf7a8;color:#13393b}\n#edToolbox #edFinish{grid-column:1/-1}\n#edToolbox #edActions button:disabled{opacity:.46}\n#edToolbox #edActions #edInside{grid-column:span 2}\n#edToolbox #edActions #edMerge:enabled{font-weight:750}\n#edToolbox{scrollbar-width:thin}\n#edToolbox #edFold{position:sticky;top:0;background:#102d38;z-index:2}\n#edTools .mg-library{display:flex;gap:10px;overflow:auto;align-items:stretch;max-width:100%;padding:3px 2px 6px;color:#143238;font:500 13px/1.22 system-ui;touch-action:pan-x pan-y;overscroll-behavior-x:contain}\n#edTools .mg-library>*{flex:none}\n#edTools #edPlusMerge{display:grid;align-content:center;justify-items:center;gap:4px;background:#174743;color:#e6ffd6;border:0;border-radius:12px;width:106px;min-height:91px;padding:7px}\n#edPlusMerge span{font:400 34px/1 system-ui}\n#edPlusMerge b{font-size:12px}\n#edTools .mg-summary,#edTools .mg-empty{display:flex;flex-direction:column;justify-content:center;gap:6px;white-space:normal;text-align:left;padding:7px 9px;background:#e1e7df;border-radius:10px;min-width:114px}\n#edTools .mg-empty{background:none;min-width:190px;width:clamp(190px,45vw,365px)}\n#edTools .mg-library strong,#edTools .mg-summary b{font-size:14px}\n#edTools .mg-library small,#edTools .mg-library span:not(#edPlusMerge span){color:#425c5a;font-size:12px}\n#edTools .mg-tile{display:flex;align-items:center;background:#fffdf6;border:1px solid #bfcec6;border-radius:12px;padding:6px;gap:10px}\n#edTools .mg-tile img{width:115px;height:82px;object-fit:cover;border-radius:7px}\n#edTools .mg-tile>div{display:grid;gap:5px;width:130px}\n#edTools .mg-tile b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n#edTools .mg-tile>div>div{display:flex;gap:5px}\n#edTools .mg-tile button{min-height:33px!important;padding:5px 10px!important;font-size:12px!important}\n#edTools .mg-tile .mg-place{flex:1;background:#17574f;color:white}\n@media(max-width:640px),(max-height:520px){\n #edTools .mg-library{gap:5px;padding:0 0 4px}\n #edTools #edPlusMerge{min-height:72px;width:76px}\n #edTools .mg-tile img{width:80px;height:65px}\n #edTools .mg-tile>div{gap:1px;width:106px}\n #edTools .mg-tile{gap:6px;padding:4px}\n #edTools .mg-summary{gap:3px;min-width:86px;padding:5px}\n #edTools .mg-empty{padding:4px;gap:3px}\n #edTools #edPlusMerge b,#edTools .mg-library span:not(#edPlusMerge span),#edTools .mg-library small{font-size:10px}\n #edTools .mg-library b,#edTools .mg-library strong{font-size:12px}\n #edToolbox #edActions #edMulti:before{display:none}\n}\n@media(max-height:520px) and (min-width:660px){\n #edToolbox:has(#edActions:not([hidden])){width:268px}\n #edToolbox #edActions{grid-template-columns:repeat(3,minmax(0,1fr))}\n #edToolbox #edActions button{font-size:10px!important;padding:2px!important}\n}\n";viewport.append(spanStyle,spanBar);
+  spanStyle.textContent+="\n#edToolbox .mg-head{display:flex;align-items:center;position:sticky;top:0;z-index:3;background:#102d38;padding-right:3px}\n#edToolbox #edFold{min-width:0;flex:1;gap:3px;padding:5px 8px!important}\n#edSelectionCount{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n#edToolbox:has([aria-expanded=false]){width:161px}\n\n#edSelectionDock{position:absolute;z-index:5;top:12px;left:12px;max-height:calc(100% - 24px);display:flex;flex-direction:column;align-items:flex-start;gap:9px;pointer-events:none}\n#edSelectionDock>*{pointer-events:auto}\n#edSelectionDock #edToolbox{position:relative;left:auto;top:auto;min-height:0;max-height:none}\n#edSelectionDock #edToolbox:has([aria-expanded=false]){width:132px}\n.picking-test #edSelectionDock{display:none}\n#edViewport #edTrash{display:flex;align-items:center;justify-content:center;gap:7px;background:#173540de;color:#bdc9cb;border:1px solid #ffffff42;border-radius:11px;box-shadow:0 3px 10px #162e3c29;min-height:40px;flex:none;font:650 13px system-ui;padding:7px 14px;opacity:.72}\n#edViewport #edTrash:enabled{opacity:1;background:#ff9985;color:#301811;border-color:#ffc5ac;cursor:pointer}\n#edViewport #edTrash:enabled:hover{background:#ffb8a7}\n#edViewport #edTrash:active{transform:scale(.96)}\n@media(max-width:760px),(max-height:540px){#edSelectionDock{left:6px;top:6px;max-height:calc(100% - 12px);gap:7px}#edViewport #edTrash{padding:5px 10px;min-height:36px;font-size:12px}}\n@media(max-height:540px) and (orientation:landscape){#edSelectionDock{top:4px;max-height:calc(100% - 8px);gap:6px}#edSelectionDock #edToolbox button{min-height:28px!important}#edViewport #edTrash{min-height:33px}}\n\n";
   function removeGuide(){if(ghost65){scene.remove(ghost65);A.dispose(ghost65);ghost65=null}}
   function guide(o){
    removeGuide();ghost65=makeEditorObject(o);
@@ -345,26 +387,134 @@
     M.validate(structuredClone(next));before();map=next;frameData=null;cancelSpan();lastBuilt=v.id;changed();
     if(old)selectIds([v.id]);else setHint('Bridge built. Tap to start another or select a different object.');
   });
+
+  let tapMode=false,scope='',shelfSeq=0,scopeIndex=new Map();
+  const budget=n=>n.toLocaleString('en-US');
+  function selectionInfo(){
+    const parts=selectedObjects(),units=new Set(parts.map(o=>M.unit(o,scope))),first=[...units][0],one=units.size===1&&first?.startsWith('g:');
+    return {parts,units,one:one?first.slice(2):'',ok:units.size>=2&&parts.every(o=>o.type!=='spawn')}
+  }
+  function mergeNow(){
+    const {parts,ok}=selectionInfo();if(!ok)return;
+    const ids=parts.map(o=>o.id);const next=map.objects.map(o=>({...o}));
+    M.mergeUnits(next,ids,scope);before();map.objects=next;tapMode=false;setNav(viewNav);frameData=null;changed();selectIds(ids);
+    C.toast('Merged '+budget(parts.length)+' parts.');
+  }
+  function unmergeNow(){
+    const s=selectionInfo();if(!s.one)return;
+    before();M.splitUnit(map.objects,s.one);tapMode=false;setNav(viewNav);frameData=null;changed();selectIds(s.parts.map(o=>o.id));C.toast('Separated one layer.');
+  }
+  function editInside(){
+    const path=selectionInfo().one;if(!path)return;scope=path;tapMode=false;setNav(viewNav);clearSelection();tools();
+    C.toast('Tap a part to edit. Done returns to the group.');
+  }
+  function finishInside(){
+    const ids=map.objects.filter(o=>M.within(o,scope)).map(o=>o.id);
+    scope=scope.split('.').slice(0,-1).join('.');tapMode=false;setNav(viewNav);frameData=null;selectIds(ids)
+  }
+  function thumbnail(){
+   const focus=selection.box,center=focus.getCenter(new T.Vector3()),R=Math.max(1,focus.getSize(new T.Vector3()).length()*.57);
+   const eye=new T.OrthographicCamera(-R*1.4,R*1.4,R,-R,.1,R*10+20);
+   eye.position.copy(center).addScaledVector(new T.Vector3(.92,.8,1.24).normalize(),R*3);eye.lookAt(center);
+   const targetScene=new T.Scene(),model=new T.Group(),sun=new T.DirectionalLight(0xfff1d3,1.25);
+   sun.position.set(1,2,1);targetScene.add(model,sun,new T.HemisphereLight(0xffffff,0x9caeaa,1.5));
+   targetScene.background=new T.Color('#c8dedb');
+   const originals=[...selectedIds].map(id=>groups.get(id)).filter(Boolean);
+   const image=document.createElement('canvas');image.width=336;image.height=240;
+   const size=renderer.getSize(new T.Vector2()),aspect=size.x/size.y;
+   if(aspect>1.4){eye.left=-R*aspect;eye.right=R*aspect}else{eye.top=R*1.4/aspect;eye.bottom=-eye.top}
+   eye.updateProjectionMatrix();
+   try{
+    model.children=originals;
+    renderer.render(targetScene,eye);
+    const w=canvas.width,h=canvas.height,cw=Math.min(w,h*1.4),ch=cw/1.4;
+    image.getContext('2d').drawImage(canvas,(w-cw)/2,(h-ch)/2,cw,ch,0,0,336,240);
+    return image.toDataURL('image/jpeg',.8)
+   }finally{model.children=[];renderer.render(scene,camera)}
+  }
+  function askName(name,preview,rename=false){
+    return C.modal(rename?'Rename merge':'Save merge','<img style="display:block;max-height:24vh;width:auto;max-width:100%;margin:0 auto 12px;border-radius:10px" src="'+E(preview)+'"><label>Merge name<input id="mergeName" maxlength="30" autocomplete="off" placeholder="Up to 30 characters" value="'+E(name)+'"></label>',[
+     {label:rename?'Rename':'Save merge',primary:true,read:el=>{const n=el.querySelector('#mergeName').value.trim();if(!n)throw Error('Enter a name.');return n}},
+     {label:'Cancel',value:null}])
+  }
+  async function plusMerge(){
+    const s=selectionInfo();
+    if(s.one)return saveUnit();
+    if(!s.ok){mode='edit';selectionMode='object';tapMode=true;folded=false;setNav(viewNav);tools();C.toast('Select at least two pieces, then open Merges and tap +.');return}
+    if((await shelf()).items.length>=M.slots)throw Error('All 40 slots are full. Update or delete a saved merge.');
+    const startMap=JSON.stringify(map),ids=s.parts.map(o=>o.id),next={...map,objects:map.objects.map(o=>({...o}))};
+    M.mergeUnits(next.objects,ids,scope);
+    const clip=M.validMerge(S.copy(next,ids,scope)),preview=thumbnail(),name=await askName('',preview);
+    if(!name)return;
+    await shelf('save',null,{name,preview,clip});
+    if(JSON.stringify(map)!==startMap){tools();return C.toast('Saved to Merges. Your map changed during saving, so the selection stayed separate.')}before();map=next;frameData=null;changed();selectIds(ids);
+    C.toast('Merged and saved '+name+(temporaryShelf?' for this session.':'.'));
+  }
+  async function saveUnit(m=null){
+    const {one,parts}=selectionInfo();if(!one)throw Error('Select one merge in Edit first.');
+    if(!m&&(await shelf()).items.length>=M.slots)throw Error('All 40 slots are full. Open Merges to update or delete one.');
+    const clip=M.validMerge(S.copy(map,selectedIds,scope)),preview=thumbnail();
+    let name=m?.name;
+    if(m){if(!await C.confirm('Replace “'+m.name+'” with the selected '+budget(parts.length)+' parts? Existing copies will stay as they are.'))return}
+    else name=await askName('',preview);
+    if(!name)return;
+    await shelf('save',m,{name,preview,clip});
+    C.toast((m?'Updated ':'Saved ')+name+(temporaryShelf?' · Available until this viewer closes.':''));
+    if(mode==='merges')tools()
+  }
+  async function showShelf(panel){
+   const n=++shelfSeq;
+   panel.innerHTML='<div class="mg-empty">Loading merges…</div>';
+   try{
+    const {items}=await shelf();if(mode!=='merges'||n!==shelfSeq||!panel.isConnected)return;
+    const saving=!!selectionInfo().one;
+    const place=C.account&&C.online?'My account':temporaryShelf?'Temporary · this session':'This device';
+    panel.innerHTML='<div class="mg-library"><button id="edPlusMerge" aria-label="Create merge from selection" title="Merge and save selection"><span>＋</span><b>'+(saving?'Save copy':selectionInfo().ok?'Merge & save':'New merge')+'</b></button><div class="mg-summary"><b>'+items.length+' / 40 saved</b><span>'+place+'</span><small>'+budget(M.limit-map.objects.length)+' parts left</small></div>'+
+      (items.length?items.map((m,i)=>'<article class="mg-tile" data-index="'+i+'"><img src="'+E(m.preview)+'" alt=""><div><b title="'+E(m.name)+'">'+E(m.name)+'</b><small>'+budget(m.parts)+' parts</small><div><button data-add class="mg-place">Place</button><button data-more aria-label="Manage '+E(m.name)+'">•••</button></div></div></article>').join(''):'<div class="mg-empty"><strong>Build your first merge</strong><span>Select two or more items in Edit, then tap + here.</span></div>')+'</div>';
+    $('edPlusMerge').onclick=action(plusMerge);
+    for(const card of panel.querySelectorAll('.mg-tile')){
+      const m=items[+card.dataset.index];
+      card.querySelector('[data-add]').onclick=action(async()=>{
+        M.checkSpace(map.objects.length,m.parts);
+        const {clip}=await shelf('get',m);if(n!==shelfSeq||mode!=='merges')return;
+        beginPaste(M.validMerge(clip));
+      });
+      card.querySelector('[data-more]').onclick=action(async()=>{
+        const options=[{label:'Rename',value:'name'},{label:'Update Merge',value:'update'},{label:'Delete',value:'delete'},{label:'Cancel',value:null}];
+        const a=await C.modal(m.name,'<p>'+budget(m.parts)+' parts · '+place+'</p><img style="display:block;max-height:26vh;max-width:100%;margin:auto;border-radius:10px" src="'+E(m.preview)+'">',options);
+        if(a==='name'){const name=await askName(m.name,m.preview,true);if(name){await shelf('rename',m,{name});tools()}}
+        if(a==='update'){if(!saving)return C.toast('Select one merge in Edit, then open Merges to update this slot.',true);await saveUnit(m)}
+        if(a==='delete'&&await C.confirm('Delete “'+m.name+'” from Merges? Placed copies will stay in your maps.')){await shelf('delete',m);tools()}
+      });
+    }
+   }catch(e){if(n===shelfSeq&&mode==='merges')panel.innerHTML='<div class="mg-empty">'+E(e.message)+'</div>'}
+  }
   function renderBox(){showSnap();
-    const available=mode==='edit'&&selectionMode==='object'&&!pendingPaste;
+    const info=selectionInfo(),available=mode==='edit'&&selectionMode==='object'&&!pendingPaste;
     box.hidden=false;viewport.classList.add('with-tools');
     box.classList.toggle('inactive',!available);
     const list=selectedObjects(),items=list.filter(o=>o.type!=='spawn'),count=list.length;
     const fixed=items.filter(o=>o.type==='car'?o.locked===true:o.locked!==false).length,locked=!!fixed&&fixed===items.length;
     const actionButton=(id,label,enabled=true,active=null)=>`<button id="ed${id}" ${available&&enabled?'':'disabled'} ${active===null?'':`aria-pressed="${active}"`}>${label}</button>`;
-    box.innerHTML=`<button id="edFold" aria-expanded="${!folded}" aria-controls="edActions"><span id="edSelectionCount" role="status">${nav==='box'?'Drag a box':count?count+' selected':'Selection'}</span><b>${folded?'＋':'−'}</b></button><div id="edActions" ${folded?'hidden':''}>`+
-      actionButton('Multi','Multi-select',true,nav==='box')+
+    box.innerHTML=`<div class="mg-head"><button id="edFold" aria-expanded="${!folded}" aria-controls="edActions"><span id="edSelectionCount" role="status">${nav==='box'?'Drag a box':scope?'Editing group':info.one?'Merge · '+budget(count):count?count+' selected':'Selection'}</span><b>${folded?'＋':'−'}</b></button></div><div id="edActions" ${folded?'hidden':''}>`+
+      (scope?'<button id="edFinish">Done · Level '+scope.split('.').length+'</button>':'')+
+      actionButton('Multi','Box Select',true,nav==='box')+actionButton('Tap','Tap Select',true,tapMode)+
+      actionButton('Merge','Merge',info.ok)+actionButton('Split','Unmerge',!!info.one)+
+      actionButton('Inside','Edit Group',!!info.one)+
       actionButton('Copy','Copy',items.length)+actionButton('Paste','Paste',available&&clipboard.read())+
       actionButton('Duplicate','Duplicate',items.length)+actionButton('Clear','Clear',count)+
-      actionButton('Lock',locked?'✓ Locked':fixed?'Lock all':'Lock position',items.some(v=>!M.isBridge(v)),locked)+actionButton('Focus','Focus',count)+'</div>';
-    $('edFold').onclick=()=>{folded=!folded;renderBox()};
-    if(!available){$('edActions').title=pendingPaste?'Finish placing the copy first':'Switch to Edit and choose Object to use these tools';return}
+      actionButton('Lock',locked?'✓ Locked':fixed?'Lock all':'Lock position',items.length&&!items.some(o=>M.isBridge(o)||o.mg&&M.fixedPart(o)),locked)+actionButton('Focus','Focus',count)+'</div>';
+    trash.disabled=!items.length||!!pendingPaste||testActive||!!draft;trash.onclick=action(()=>erase(selectedIds));$('edFold').onclick=()=>{folded=!folded;renderBox()};
+    if(scope)$('edFinish').onclick=finishInside;if(!available){$('edActions').title=pendingPaste?'Finish placing the copy first':'Switch to Edit and choose Object to use these tools';return}
     $('edMulti').title='Drag a box around the objects to select';
-    $('edMulti').onclick=()=>{setNav(nav==='box'?'select':'box');tools()};
+    $('edMerge').onclick=action(mergeNow);$('edSplit').onclick=action(unmergeNow);
+    $('edInside').onclick=editInside;
+    $('edTap').onclick=()=>{if(nav==='box')setNav(viewNav);tapMode=!tapMode;tools()};
+    $('edMulti').onclick=()=>{tapMode=false;setNav(nav==='box'?'select':'box');tools()};
     $('edClear').onclick=clearSelection;$('edCopy').onclick=action(copySelection);
     $('edDuplicate').onclick=action(duplicateSelection);$('edPaste').onclick=action(()=>beginPaste());
     $('edLock').title=locked?'Unlock position in play':'Lock position in play';
-    $('edLock').onclick=action(()=>{before();for(const o of items)if(!M.isBridge(o))o.locked=!locked;changed();tools()});
+    $('edLock').onclick=action(()=>{before();const groups=new Set(items.filter(o=>o.mg).map(o=>M.unit(o)));for(const o of map.objects)if((selectedIds.has(o.id)||groups.has(M.unit(o)))&&!M.isBridge(o))o.locked=!locked;changed();tools()});
     $('edFocus').onclick=()=>{selection.box.getCenter(target);radius=M.clamp(selection.box.getSize(new T.Vector3()).length()*2,25,map.size*1.6);refreshGrid()};
   }
   function editorPanel(panel,o){
@@ -425,7 +575,7 @@
     function previewEdits(){
       raf=0;if(!pending||!body.isConnected)return;
       for(const v of pending){
-        let g=groups.get(v.id);
+        versions.delete(v.id);let g=groups.get(v.id);
         if(M.types[v.type].group==='Roads'){
           world.remove(g);A.dispose(g);g=makeEditorObject(v);world.add(g);groups.set(v.id,g);
         }else{
@@ -494,24 +644,50 @@
  $('edGrid').onclick=()=>{$('edGrid').classList.toggle('active',showGrid=!showGrid);refreshGrid()};
  $('edStep').onclick=()=>{$('edStep').classList.toggle('active',snap=!snap)};$('edStep').textContent=U.length(1,1);$('edSnap').onclick=action(snapHere);
 
-  function updateSelection(){selectedIds=new Set([...selectedIds].filter(id=>groups.has(id)));selected=[...selectedIds].at(-1)||null;selection.visible=selectedIds.size>0;selection.box.makeEmpty();for(const helper of [...selectionOutlines.children]){selectionOutlines.remove(helper);helper.geometry.dispose();helper.material.dispose();}for(const id of selectedIds){const box=new T.Box3().setFromObject(groups.get(id));selection.box.union(box);if(selectedIds.size>1){const helper=new T.Box3Helper(box,0x95f4cd);helper.material.depthTest=false;helper.renderOrder=100;selectionOutlines.add(helper);}}showSnap();cellMarker.visible=!!cell;if(cell)cellMarker.position.set(cell.x+.5,Math.max(.03,height(cell.x+.5,cell.z+.5))+.12,cell.z+.5);}
-  function rebuild(){M.align(map,height);scene.remove(world);A.dispose(world);world=new T.Group();groups=new Map();ground=A.terrain(map,height);hot=A.hotSurface(map,height);surfaces=new T.Group();surfaces.add(ground,A.paint(map,height),hot);world.add(surfaces);for(const road of M.roads(map).filter(r=>!r.objectId)){const mesh=A.roadMesh(road,height);surfaces.add(mesh);}for(const o of map.objects){if(M.types[o.type].group==='Roads'){const group=new T.Group();group.userData.objectId=o.id;for(const r of M.objectRoads(o,height))group.add(A.roadMesh(r,height));groups.set(o.id,group);world.add(group);continue;}const g=A.object(o,height,true);groups.set(o.id,g);world.add(g);}scene.add(world);lamps.scan(world);applyClock();refreshGrid();updateSelection();reference.invalidate(true);$('edBudget').textContent=`${map.objects.length} / 5,000 objects`;}
-  function before(){undo.push(JSON.stringify(map));if(undo.length>40)undo.shift();redo=[];dirty=true;$('edSaved').textContent='Unsaved changes';}
-  function changed(){height=M.field(map);const cars=map.objects.filter(o=>o.type==='car'&&o.locked===false);if(cars.length){const rs=M.roads(map);for(const o of cars){const p=M.trafficSupport(map,o,rs,height);if(!p){C.toast('Place traffic on a road or lock it first.',true);if(undo.length)history(undo,redo);return}Object.assign(o,p)}}rebuild();}
-  function history(from,to){cancelSpan();lastBuilt=null;if(!from.length)return;frameData=null;if(pendingPaste)cancelPaste();if(testActive)cancelTest();to.push(JSON.stringify(map));map=JSON.parse(from.pop());selectedIds.clear();selected=null;cell=null;dirty=true;changed();tools();$('edSaved').textContent='Unsaved changes';}
+  function updateSelection(){selectedIds=new Set([...selectedIds].filter(id=>groups.has(id)));selected=[...selectedIds].at(-1)||null;selection.visible=selectedIds.size>0;selection.box.makeEmpty();for(const helper of [...selectionOutlines.children]){selectionOutlines.remove(helper);helper.geometry.dispose();helper.material.dispose();}for(const id of selectedIds){const box=new T.Box3().setFromObject(groups.get(id));selection.box.union(box);if(selectedIds.size>1&&selectedIds.size<=128){const helper=new T.Box3Helper(box,0x95f4cd);helper.material.depthTest=false;helper.renderOrder=100;selectionOutlines.add(helper);}}showSnap();cellMarker.visible=!!cell;if(cell)cellMarker.position.set(cell.x+.5,Math.max(.03,height(cell.x+.5,cell.z+.5))+.12,cell.z+.5);}
+
+  let surfaceKey='',versions=new Map();
+  function rebuild(){
+    scopeIndex=new Map(map.objects.map(o=>[o.id,o]));M.align(map,height);
+    const key=JSON.stringify([map.template,map.size,map.terrain,map.paint]);
+    if(surfaceKey!==key){
+      if(surfaces){world.remove(surfaces);A.dispose(surfaces)}
+      surfaceKey=key;versions.clear();
+      ground=A.terrain(map,height);hot=A.hotSurface(map,height);
+      surfaces=new T.Group();surfaces.add(ground,A.paint(map,height),hot);world.add(surfaces);
+      if(map.template==='roads')for(const road of M.roads({...map,objects:[]}))surfaces.add(A.roadMesh(road,height))
+    }
+    // Keep untouched meshes alive, including through undo and redo.
+    const discarded=new Set();
+    for(const [id,g] of groups)if(!scopeIndex.has(id)){discarded.add(g);versions.delete(id);groups.delete(id)}
+    for(const o of map.objects){
+      const stamp=JSON.stringify(o);if(versions.get(o.id)===stamp)continue;
+      if(groups.has(o.id))discarded.add(groups.get(o.id));
+      const g=makeEditorObject(o);groups.set(o.id,g);world.add(g);versions.set(o.id,stamp)
+    }
+    if(discarded.size){
+      world.children=world.children.filter(g=>!discarded.has(g));
+      for(const g of discarded){g.parent=null;A.dispose(g)}
+    }
+    lamps.scan(world);applyClock();refreshGrid();updateSelection();reference.invalidate(true);$('edBudget').textContent=map.objects.length+' / 10,000 objects';
+  }
+
+  function before(){undo.push(JSON.stringify(map));let bytes=0;for(let i=undo.length-1;i>=0;i--){bytes+=undo[i].length;if(i<undo.length-40||bytes>12500000&&i<undo.length-2){undo.splice(0,i+1);break}}redo=[];dirty=true;$('edSaved').textContent='Unsaved changes';}
+  function changed(){M.tidy(map.objects);if(scope&&!map.objects.some(o=>M.within(o,scope)))scope='';height=M.field(map);const cars=map.objects.filter(o=>o.type==='car'&&o.locked===false);if(cars.length){const rs=M.roads(map);for(const o of cars){const p=M.trafficSupport(map,o,rs,height);if(!p){C.toast('Place traffic on a road or lock it first.',true);if(undo.length)history(undo,redo);return}Object.assign(o,p)}}rebuild();}
+  function history(from,to){erasedCount=0;erasedType="";scope="";tapMode=false;cancelSpan();lastBuilt=null;if(!from.length)return;frameData=null;if(pendingPaste)cancelPaste();if(testActive)cancelTest();to.push(JSON.stringify(map));map=JSON.parse(from.pop());selectedIds.clear();selected=null;cell=null;dirty=true;changed();tools();$('edSaved').textContent='Unsaved changes';}
   function setHint(s){$('edHint').textContent=s;}
   function action(fn){return async()=>{try{await fn();}catch(e){C.toast(e.message,true);}};}
   function selectedObjects(){return S.chosen(map,selectedIds);}
   function clearSelection(){if(nav==='box')setNav('select');frameData=null;selectedIds.clear();selected=null;cell=null;updateSelection();tools();}
-  function selectIds(ids){selectedIds.clear();for(const id of ids)if(groups.has(id))selectedIds.add(id);selected=[...selectedIds].at(-1)||null;cell=null;updateSelection();tools();}
+  function selectIds(ids){ids=M.members(map.objects,ids,scope);selectedIds.clear();for(const id of ids)if(groups.has(id))selectedIds.add(id);selected=[...selectedIds].at(-1)||null;cell=null;updateSelection();tools();}
   function setNav(value){if(value==='pan'||value==='orbit')viewNav=value;nav=value==='select'?(mode==='terrain'?'paint':viewNav):value;root.querySelectorAll('[data-nav]').forEach(b=>b.classList.toggle('active',b.dataset.nav===nav));}
 
-  function copySelection(){const objects=selectedObjects(),clip=S.copy(map,selectedIds),persistent=clipboard.write(clip);C.toast('Copied '+clip.objects.length+' object'+(clip.objects.length===1?'':'s')+(objects.some(o=>o.type==='spawn')?' · starting diamond skipped':'')+(persistent?'':' · available in this editor only'));tools();return clip;}
+  function copySelection(){const objects=selectedObjects(),clip=S.copy(map,selectedIds,scope),persistent=clipboard.write(clip);C.toast('Copied '+clip.objects.length+' object'+(clip.objects.length===1?'':'s')+(objects.some(o=>o.type==='spawn')?' · starting diamond skipped':'')+(persistent?'':' · available in this editor only'));tools();return clip;}
   function removeGhost(){if(pasteGhost){scene.remove(pasteGhost);A.dispose(pasteGhost);pasteGhost=null;}}
   function cancelPaste(){pendingPaste=null;removeGhost();$('edPasteBar').hidden=true;root.classList.remove('pasting-objects');setHint('Select objects to edit, copy or duplicate.');renderBox();}
   function makeEditorObject(o){if(M.types[o.type].group!=='Roads')return A.object(o,height,true);const g=new T.Group();g.userData.objectId=o.id;for(const r of M.objectRoads(o,height))g.add(A.roadMesh(r,height));return g;}
   function positionPaste(point){if(!pendingPaste)return;pendingPaste.at={x:Math.round(point.x*4)/4,y:point.y,z:Math.round(point.z*4)/4};let i=0;pendingPaste.objects=S.paste(map,pendingPaste.clip,pendingPaste.at,()=> 'preview-'+i++);let error='';try{S.append(map,pendingPaste.objects);}catch(e){error=e.message;}pendingPaste.error=error;removeGhost();pasteGhost=new T.Group();for(const o of pendingPaste.objects)pasteGhost.add(makeEditorObject(o));pasteGhost.traverse(mesh=>{if(mesh.material){const materials=[].concat(mesh.material);for(const material of materials){material.transparent=true;material.opacity=.45;material.depthWrite=false;if(error&&material.color)material.color.set('#ed685a');}mesh.castShadow=false;}});scene.add(pasteGhost);$('edPastePlace').disabled=!!error;$('edPasteStatus').textContent=error||pendingPaste.objects.length+' copied objects · tap or drag on the map to position';}
-  function beginPaste(clip=clipboard.read(),at=null){cancelSpan();trayOpen(true);reference.cancel();if(!clip)throw Error('Copy some objects first.');if(testActive)cancelTest();cancelPaste();pendingPaste={clip};mode='edit';selectionMode='object';chosen=null;setNav('select');root.classList.add('pasting-objects');$('edPasteBar').hidden=false;const point=at||{x:target.x,y:height(target.x,target.z),z:target.z};positionPaste(point);setHint('Position the transparent group, then tap Place. Pinch or use two fingers to move the view.');tools();}
+  function beginPaste(clip=clipboard.read(),at=null){cancelSpan();trayOpen(true);reference.cancel();if(!clip)throw Error('Copy some objects first.');if(testActive)cancelTest();M.checkSpace(map.objects.length,clip.objects.length);cancelPaste();pendingPaste={clip};scope='';tapMode=false;mode='edit';selectionMode='object';chosen=null;setNav('select');root.classList.add('pasting-objects');$('edPasteBar').hidden=false;const point=at||{x:target.x,y:height(target.x,target.z),z:target.z};positionPaste(point);setHint('Position the transparent group, then tap Place. Pinch or use two fingers to move the view.');tools();}
   function placePaste(){if(!pendingPaste||pendingPaste.error)throw Error(pendingPaste?.error||'Choose a valid location.');const objects=S.paste(map,pendingPaste.clip,pendingPaste.at,()=>crypto.randomUUID()),next=S.append(map,objects);before();map=next;cancelPaste();selectedIds=new Set(objects.map(o=>o.id));selected=objects.at(-1).id;cell=null;changed();tools();C.toast('Placed '+objects.length+' objects. Undo removes the whole paste.');}
   function duplicateSelection(){const clip=copySelection(),pivot=S.center(selectedObjects().filter(o=>o.type!=='spawn'),height);beginPaste(clip,{x:pivot.x+5,y:height(pivot.x+5,pivot.z+5),z:pivot.z+5});}
 
@@ -525,15 +701,14 @@
   function showBox(e){const r=boxRect(e),box=$('edSelectionBox');box.hidden=false;Object.assign(box.style,{left:r.left+'px',top:r.top+'px',width:(r.right-r.left)+'px',height:(r.bottom-r.top)+'px'});}
   function finishBox(e){const rect=boxRect(e),r=canvas.getBoundingClientRect();camera.updateMatrixWorld();setNav('select');selectIds(S.projectedIds(groups,camera,rect,r.width,r.height));hideBox();}
 
-  function tools(){root.querySelector('[data-nav="paint"]').hidden=mode!=='terrain';$('edSnap').hidden=mode==='terrain';renderBox();const panel=$('edTools');panel.scrollTop=0;root.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('active',b.dataset.mode===mode));if(mode==='terrain')return terrainPanel(panel);if(mode==='build'){
+  function tools(){root.querySelector('[data-nav="paint"]').hidden=mode!=='terrain';$('edSnap').hidden=mode==='terrain';renderBox();const panel=$('edTools');panel.scrollTop=0;root.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('active',b.dataset.mode===mode));if(mode==='delete')return deletePanel(panel);if(mode==='merges'){showShelf(panel);return}if(mode==='terrain')return terrainPanel(panel);if(mode==='build'){
     panel.innerHTML=`<div class="palette-controls"><label>Road surface<select id="edSurface"><option value="asphalt">Asphalt</option><option value="stone">Stone</option></select></label><input id="edSearch" type="search" placeholder="Find objects" aria-label="Find objects"><select id="edGroup" aria-label="Object category"><option value="">All objects</option>${[...new Set(Object.values(M.types).map(t=>t.bridge?'Bridges':t.group))].map(g=>`<option>${g}</option>`).join('')}</select><label><input type="checkbox" id="edPlaceFixed" style="min-width:18px;width:18px;height:18px">Lock on placement</label></div><div class="object-palette">${Object.entries(M.types).map(([id,t])=>`<button draggable="true" data-place="${id}" class="object-tile ${chosen===id?'active':''}"><span class="object-symbol">${{cube:'□',pole:'┃',ring:'○',cup:'∪',wall:'▥',flatPoly:'⬡',polygon:'⬢',sphere:'●',text:'T',palm:'♧',pine:'♠',oak:'♣',building:'▥',tower:'▥',home1:'⌂',home2:'⌂',apartments:'▦',straight:'┃',curve:'╭',cross:'╋',ramp:'◩',car:'▰',spawn:'◆',rock:'⬡',bush:'♣',loop:'◯',signSmall:'⚑',signLarge:'▤',signOverpass:'Π',lamp:'☀',cactus:'♧',restaurant:'▰',fence:'╫',bridgeWood:'╥',bridgeTruss:'⩓',bridgeConcrete:'Π',bridgeSuspension:'╬',shop:'▰',police:'★',clinic:'✚',seesaw:'↗',basketball:'◉',hoop:'◎',soccerball:'⚽',cannon:'➤',foam:'▣',bowlingball:'●',tunnel:'∩'}[id]}</span><b>${t.label}</b><small>${U.number(U.toLength(t.w),1)} × ${t.bridge?'A ↔ B':U.length(t.d,1)}</small></button>`).join('')}</div>`;
     $('edSearch').oninput=$('edGroup').onchange=()=>{const q=$('edSearch').value.trim().toLowerCase(),g=$('edGroup').value;panel.querySelectorAll('[data-place]').forEach(el=>{const t=M.types[el.dataset.place];el.hidden=(g&&g!==(t.bridge?'Bridges':t.group))||!(t.label+' '+t.group).toLowerCase().includes(q)})};panel.querySelectorAll('[data-place]').forEach(b=>{b.onclick=()=>{cancelSpan();lastBuilt=null;chosen=b.dataset.place;showSnap();panel.querySelectorAll('[data-place]').forEach(x=>x.classList.toggle('active',x===b));if(M.types[chosen].bridge){startSpan(chosen);return}setHint(chosen==='spawn'?'Place the diamond to move the starting point. The arrow faces the driving direction.':'Tap the ground to place '+b.querySelector('b').textContent.toLowerCase()+'.');};b.ondragstart=e=>{cancelSpan();lastBuilt=null;chosen=b.dataset.place;showSnap();e.dataTransfer.setData('text/plain',chosen);};});
    }else{
     const o=map.objects.find(o=>o.id===selected);panel.innerHTML=`<div class="ed-switch"><div class="selection-switch"><button id="edObject" class="${selectionMode==='object'?'active':''}">Object</button><button id="edGround" class="${selectionMode==='ground'?'active':''}">Ground / water</button></div>${o?`<strong>${selectedIds.size>1?selectedIds.size+' objects':E(M.types[o.type].label)}</strong>`:cell?`<strong>Square ${cell.x}, ${cell.z}</strong>`:`<span>${selectionMode==='object'?'Tap an object to select it.':'Tap a square to select it.'}</span>`}</div>`;
     $('edObject').onclick=()=>{selectionMode='object';cell=null;updateSelection();tools();};$('edGround').onclick=()=>{selectionMode='ground';selectedIds.clear();selected=null;setNav('select');updateSelection();tools();};
 
-    if(selectedIds.size>1){if(mode==='delete'){panel.insertAdjacentHTML('beforeend','<div class="edit-controls"><button id="edDeleteGroup" class="danger">Delete selected objects</button><span>The starting diamond is always kept.</span></div>');$('edDeleteGroup').onclick=action(()=>{const ids=new Set(selectedObjects().filter(o=>o.type!=='spawn').map(o=>o.id));if(!ids.size)throw Error('Keep the starting diamond.');before();map.objects=map.objects.filter(o=>!ids.has(o.id));selectedIds.clear();selected=null;changed();tools();});}else editorPanel(panel,o);return;}
-    if(mode==='delete'){if(o){const count=map.objects.filter(x=>x.type===o.type).length;panel.insertAdjacentHTML('beforeend',`<div class="edit-controls"><button id="edDelete" class="danger">Delete selected</button><button id="edDeleteKind" class="danger">Delete all ${count} of this kind</button></div>`);const remove=async all=>{if(o.type==='spawn')throw Error('Keep the starting diamond. You can move it instead.');if(all&&!await C.confirm('Delete all '+count+' '+M.types[o.type].label.toLowerCase()+' objects?'))return;before();map.objects=map.objects.filter(x=>all?x.type!==o.type:x.id!==o.id);selectedIds.clear();selected=null;changed();tools();};$('edDelete').onclick=action(()=>remove(false));$('edDeleteKind').onclick=action(()=>remove(true));}else if(cell){panel.insertAdjacentHTML('beforeend','<p>Use Terrain to change the ground.</p>');}return;}
+    if(selectedIds.size>1){editorPanel(panel,o);return;}
     if(o){
       editorPanel(panel,o);
 
@@ -548,9 +723,29 @@
     }else if(cell){const stamp=map.terrain.find(s=>s.x===cell.x&&s.z===cell.z);panel.insertAdjacentHTML('beforeend',`<div class="edit-controls"><label>Land elevation <output id="edHeightValue">${U.length(height(cell.x,cell.z),1)}</output><input id="edHeight" type="range" min="-80" max="600" value="${stamp?.height??height(cell.x,cell.z)}"></label><label>Hill radius <output id="edRadiusValue">${U.length(stamp?.radius||24,1)}</output><input id="edRadius" type="range" min="2" max="160" value="${stamp?.radius||24}"></label><p>This changes the land, including the seabed. Water stays at 0 ${U.lengthUnit}. Raise land above 0 ${U.lengthUnit} to make an island; lower it below 0 ${U.lengthUnit} to fill with water. Roads follow the land.</p></div>`);for(const id of ['edHeight','edRadius']){$(id).oninput=()=>$(id+'Value').textContent=U.length(Number($(id).value),1);$(id).onchange=()=>{if(!stamp&&map.terrain.length>=3000){C.toast('You have reached 3,000 terrain edits. Edit an existing hill or undo.',true);return;}before();const s=map.terrain.find(v=>v.x===cell.x&&v.z===cell.z);const value={x:cell.x,z:cell.z,height:Number($('edHeight').value),radius:Number($('edRadius').value)};if(s)map.terrain.splice(map.terrain.indexOf(s),1);map.terrain.push(value);changed();};}}
    }
   }
-  const ray=new T.Raycaster(),pointer=new T.Vector2();function hit(e,objects=false){const r=renderer.domElement.getBoundingClientRect();pointer.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(pointer,camera);if(objects){const hits=ray.intersectObjects([...groups.values()].filter(g=>g.visible),true);if(hits.length){let object=hits[0].object;while(object&&!object.userData.objectId)object=object.parent;if(object)return {id:object.userData.objectId,point:hits[0].point};}}
+  const ray=new T.Raycaster(),pointer=new T.Vector2();function hit(e,objects=false){const r=renderer.domElement.getBoundingClientRect();pointer.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(pointer,camera);if(objects){const hits=ray.intersectObjects([...groups.values()].filter(g=>g.visible&&(!scope||M.within(scopeIndex.get(g.userData.objectId)||{},scope))),true);if(hits.length){let object=hits[0].object;while(object&&!object.userData.objectId)object=object.parent;if(object)return {id:object.userData.objectId,point:hits[0].point};}}
     const hits=ray.intersectObjects([ground,water]);return hits.find(({object,point:p})=>Math.abs(p.x)<=map.size/2&&Math.abs(p.z)<=map.size/2&&(object===water?height(p.x,p.z)<=water.position.y:p.y>=water.position.y-.001))||null;}
-  function select(e){if(draft)return pickSpan(e);const h=hit(e,selectionMode==='object');if(!h)return;if(selectionMode==='ground'){cell={x:Math.floor(h.point.x),z:Math.floor(h.point.z)};selectedIds.clear();selected=null;updateSelection();tools();return;}let id=h.id||null;
+  
+  let erasedType='',erasedCount=0;
+  function erase(ids){
+    const targets=new Set(M.members(map.objects,ids,scope));
+    const parts=map.objects.filter(o=>targets.has(o.id)&&o.type!=='spawn');
+    if(!parts.length){C.toast('The start diamond stays on the map.');return}
+    before();frameData=null;lastBuilt=null;cell=null;selected=null;selectedIds.clear();
+    erasedCount=parts.length;erasedType=parts.length===1?parts[0].type:'';
+    map.objects=map.objects.filter(o=>o.type==='spawn'||!targets.has(o.id));
+    if(nav==='box')setNav(viewNav);
+    changed();tools();
+  }
+  function deletePanel(panel){
+    const rest=erasedType?map.objects.filter(o=>o.type===erasedType&&M.unit(o,scope)==='o:'+o.id):[];
+    panel.innerHTML='<div class="edit-controls"><span>'+(erasedCount?'Deleted '+budget(erasedCount)+(erasedCount===1?' part. ':' parts. '):'')+(scope?'Tap a part or subgroup to delete it.':'Tap an object or merge to delete it.')+'</span><button id="edRestore" '+(!undo.length?'disabled':'')+'>Undo</button>'+(rest.length?'<button class="danger" id="edDeleteKind">Delete remaining '+E(M.types[erasedType].label)+' ('+rest.length+')</button>':'')+'</div>';
+    $('edRestore').onclick=()=>history(undo,redo);
+    if(rest.length)$('edDeleteKind').onclick=action(async()=>{
+      if(await C.confirm('Delete all '+rest.length+' remaining '+M.types[erasedType].label+' objects '+(scope?'in this group':'on the map')+'? Items inside '+(scope?'subgroups':'merges')+' stay intact.'))erase(rest.map(o=>o.id));
+    })
+  }
+  function select(e){if(mode==='delete'){const target=hit(e,true);if(target?.id)erase([target.id]);return}if(draft)return pickSpan(e);const h=hit(e,selectionMode==='object');if(!h)return;if(selectionMode==='ground'){cell={x:Math.floor(h.point.x),z:Math.floor(h.point.z)};selectedIds.clear();selected=null;updateSelection();tools();return;}let id=h.id||null;
     if(!id&&mode==='edit'&&e.pointerType==='touch'){
       const r=canvas.getBoundingClientRect(),v=new T.Vector3();let near=15;
       for(const o of map.objects){
@@ -560,8 +755,15 @@
         if(dist<near){near=dist;id=o.id}
       }
     }
-    if(!id){let closest=5;for(const o of M.roadObjects(map))for(const p of M.paths(o,height))for(const a of p){const d=Math.hypot(a.x-h.point.x,a.z-h.point.z,a.y-h.point.y);if(d<closest){id=o.id;closest=d;}}}selectIds(id?[id]:[]);}
-  function place(e){if(!chosen)return;if(M.types[chosen]?.bridge)return pickSpan(e);const h=hit(e);if(!h)return;const x=snap?Math.round(h.point.x):h.point.x,z=snap?Math.round(h.point.z):h.point.z;{if(map.objects.length>=5000)throw Error('Object limit reached.');before();if(chosen==='spawn'){Object.assign(map.objects.find(o=>o.type==='spawn'),{x,z});}else map.objects.push({id:crypto.randomUUID(),locked:!!$("edPlaceFixed")?.checked,align:true,type:chosen,x,z,y:0,rotation:0,pitch:0,roll:0,scale:1,text:chosen==='text'||M.types[chosen].group==='Signs'?'Your text':undefined,surface:$('edSurface')?.value||'asphalt',color:M.defaultColor(chosen,$('edSurface')?.value),customColor:false});}lastBuilt=chosen==='spawn'?null:map.objects.at(-1).id;changed();}
+    if(!id){let closest=5;for(const o of M.roadObjects(map))for(const p of M.paths(o,height))for(const a of p){const d=Math.hypot(a.x-h.point.x,a.z-h.point.z,a.y-h.point.y);if(d<closest){id=o.id;closest=d;}}}if(scope&&!map.objects.some(o=>o.id===id&&M.within(o,scope)))id=null;
+    if(tapMode&&mode==='edit'){
+      if(!id)return;
+      const hit=M.members(map.objects,[id],scope),set=new Set(selectedIds),remove=set.has(id);
+      for(const key of hit)remove?set.delete(key):set.add(key);
+      selectIds([...set]);
+    }else selectIds(id?[id]:[]);
+   }
+  function place(e){if(!chosen)return;if(M.types[chosen]?.bridge)return pickSpan(e);const h=hit(e);if(!h)return;const x=snap?Math.round(h.point.x):h.point.x,z=snap?Math.round(h.point.z):h.point.z;{if(chosen!=='spawn')M.checkSpace(map.objects.length,1);before();if(chosen==='spawn'){Object.assign(map.objects.find(o=>o.type==='spawn'),{x,z});}else map.objects.push({id:crypto.randomUUID(),locked:!!$("edPlaceFixed")?.checked,align:true,type:chosen,x,z,y:0,rotation:0,pitch:0,roll:0,scale:1,text:chosen==='text'||M.types[chosen].group==='Signs'?'Your text':undefined,surface:$('edSurface')?.value||'asphalt',color:M.defaultColor(chosen,$('edSurface')?.value),customColor:false});}lastBuilt=chosen==='spawn'?null:map.objects.at(-1).id;changed();}
   const canvas=renderer.domElement;
   const reference=globalThis.installIslaReference({viewport,canvas,header:root.querySelector('.editor-top'),camera,renderer,
    buildHandles,layoutHandles,pickHandle,moveDistance,
@@ -575,10 +777,10 @@
   const two=()=>{const p=[...pointers.values()];return {x:(p[0].x+p[1].x)/2,y:(p[0].y+p[1].y)/2,d:Math.max(1,Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y))};};
   canvas.onpointerdown=e=>{if(!pointers.size&&!op&&beginOp(e)){canvas.setPointerCapture(e.pointerId);return}if(op)return;pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});canvas.setPointerCapture(e.pointerId);if(pointers.size>1){gesture=two();if(drag)drag.cancel=true;hideBox();return;}drag={x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,moved:false,button:e.button,pointer:e.pointerId,box:nav==='box'&&mode!=='build'&&selectionMode==='object'&&!pendingPaste&&!testActive};};
   canvas.onpointermove=e=>{if(op&&op.id===e.pointerId)return moveOp(e);if(pointers.has(e.pointerId))pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pointers.size>1){const next=two();if(gesture){radius=M.clamp(radius*gesture.d/next.d,12,map.size*1.6);C.panEditorView(target,next.x-gesture.x,next.y-gesture.y,theta,radius,map.size);refreshGrid();}gesture=next;return;}const h=hit(e);if(h)$('edCoords').textContent=U.length(h.point.x)+', '+U.length(h.point.z)+' · '+U.length(h.point.y)+' · '+U.grid();if(!drag||drag.cancel)return;if(!drag.moved){if(Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)<6)return;drag.moved=true}const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;if(drag.box){showBox(e);return;}if(pendingPaste&&drag.button===0){if(h){const dx=h.point.x-pendingPaste.at.x,dy=h.point.y-pendingPaste.at.y,dz=h.point.z-pendingPaste.at.z;pasteGhost?.position.set(dx,dy,dz);}return;}if(nav==='orbit'||drag.button===2){theta-=dx*.006;phi=M.clamp(phi-dy*.006,.08,Math.PI-.08);}else if(nav==='pan'||drag.button===1){C.panEditorView(target,dx,dy,theta,radius,map.size);refreshGrid();}};
-  canvas.onpointerup=e=>{if(endOp(e))return;pointers.delete(e.pointerId);if(drag&&!drag.cancel&&drag.button===0){try{if(drag.box){if(Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>=6)finishBox(e);else{setNav('select');select(e);renderBox()}}else if(pendingPaste){const h=hit(e);if(h)positionPaste(h.point);}else if(!drag.moved&&Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)<6&&nav!=='box'){if(testActive)pickTest(e);else if(mode==='build')place(e);else if(mode!=='terrain')select(e);}}catch(err){C.toast(err.message,true);}}hideBox();drag=null;gesture=null;};canvas.onpointercancel=canvas.onlostpointercapture=e=>{if(endOp(e))return;pointers.delete(e.pointerId);if(pasteGhost)pasteGhost.position.set(0,0,0);hideBox();drag=null;gesture=null;};
+  canvas.onpointerup=e=>{if(endOp(e))return;pointers.delete(e.pointerId);if(drag&&!drag.cancel&&drag.button===0){try{if(drag.box){if(Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>=6)finishBox(e);else{setNav('select');select(e);renderBox()}}else if(pendingPaste){const h=hit(e);if(h)positionPaste(h.point);}else if(!drag.moved&&Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)<6&&nav!=='box'){if(testActive)pickTest(e);else if(mode==='build')place(e);else if(mode!=='terrain'&&mode!=='merges')select(e);}}catch(err){C.toast(err.message,true);}}hideBox();drag=null;gesture=null;};canvas.onpointercancel=canvas.onlostpointercapture=e=>{if(endOp(e))return;pointers.delete(e.pointerId);if(pasteGhost)pasteGhost.position.set(0,0,0);hideBox();drag=null;gesture=null;};
   canvas.addEventListener('wheel',e=>{e.preventDefault();radius=M.clamp(radius*Math.exp(e.deltaY*.001),12,map.size*1.6);},{passive:false});
-  root.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{cancelSpan();lastBuilt=null;reference.cancel();if(pendingPaste)cancelPaste();if(testActive)cancelTest();if(nav==='box')setNav('select');mode=b.dataset.mode;chosen=null;setNav(mode==='terrain'?'paint':viewNav);setHint(mode==='terrain'?'Select a brush and drag on the landscape.':mode==='build'?'Drag or tap an object to place it.':mode==='edit'?'Tap an object or use Multi-select to drag a box.':'Choose an object to delete. Undo can bring it back.');tools();});root.querySelectorAll('[data-nav]').forEach(b=>b.onclick=()=>{reference.cancel();setNav(b.dataset.nav);if(mode!=='build')tools();else setHint('Tap to place. Drag to move the camera.');});$('edZoomIn').onclick=()=>radius=Math.max(12,radius*.8);$('edZoomOut').onclick=()=>radius=Math.min(map.size*1.6,radius*1.25);$('edHome').onclick=()=>{const s=map.objects.find(o=>o.type==='spawn');target.set(s.x,Math.max(.02,height(s.x,s.z)),s.z);radius=110;phi=.8;refreshGrid();};$('edUndo').onclick=()=>history(undo,redo);$('edRedo').onclick=()=>history(redo,undo);
-  const key=e=>{if(e.target.matches('input,textarea,select,[contenteditable=true]'))return;if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();history(e.shiftKey?redo:undo,e.shiftKey?undo:redo);}if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'){e.preventDefault();history(redo,undo);}if((e.ctrlKey||e.metaKey)&&['c','v','d'].includes(e.key.toLowerCase())&&!testActive&&mode==='edit'&&selectionMode==='object'&&!pendingPaste){e.preventDefault();try{if(e.key.toLowerCase()==='c')copySelection();else if(e.key.toLowerCase()==='v')beginPaste();else duplicateSelection();}catch(error){C.toast(error.message,true);}}if(e.key==='Escape'){if(draft){$('spanCancel').click();return}if(reference.cancel())return;if(nav==='box'&&!testActive){setNav('select');tools();return}if(pendingPaste)cancelPaste();else if(testActive)cancelTest();else pause();}};window.addEventListener('keydown',key);
+  root.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{cancelSpan();lastBuilt=null;reference.cancel();if(pendingPaste)cancelPaste();if(testActive)cancelTest();if(nav==='box')setNav('select');mode=b.dataset.mode;erasedCount=0;erasedType="";tapMode=false;if(mode!=='edit'&&mode!=='delete'&&scope){scope='';selectedIds=new Set(M.members(map.objects,selectedIds));updateSelection()}chosen=null;setNav(mode==='terrain'?'paint':viewNav);setHint(mode==='terrain'?'Select a brush and drag on the landscape.':mode==='build'?'Drag or tap an object to place it.':mode==='edit'?'Choose Box Select or Tap Select to pick multiple objects.':mode==='merges'?'Place a saved merge or save a selection.':'Tap to delete. Drag to move the camera.');tools();});root.querySelectorAll('[data-nav]').forEach(b=>b.onclick=()=>{reference.cancel();setNav(b.dataset.nav);if(mode!=='build')tools();else setHint('Tap to place. Drag to move the camera.');});$('edZoomIn').onclick=()=>radius=Math.max(12,radius*.8);$('edZoomOut').onclick=()=>radius=Math.min(map.size*1.6,radius*1.25);$('edHome').onclick=()=>{const s=map.objects.find(o=>o.type==='spawn');target.set(s.x,Math.max(.02,height(s.x,s.z)),s.z);radius=110;phi=.8;refreshGrid();};$('edUndo').onclick=()=>history(undo,redo);$('edRedo').onclick=()=>history(redo,undo);
+  const key=e=>{if(e.target.matches('input,textarea,select,[contenteditable=true]'))return;if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();history(e.shiftKey?redo:undo,e.shiftKey?undo:redo);}if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'){e.preventDefault();history(redo,undo);}if((e.ctrlKey||e.metaKey)&&['c','v','d'].includes(e.key.toLowerCase())&&!testActive&&mode==='edit'&&selectionMode==='object'&&!pendingPaste){e.preventDefault();try{if(e.key.toLowerCase()==='c')copySelection();else if(e.key.toLowerCase()==='v')beginPaste();else duplicateSelection();}catch(error){C.toast(error.message,true);}}if(e.key==='Escape'){if(scope){finishInside();return}if(draft){$('spanCancel').click();return}if(reference.cancel())return;if(nav==='box'&&!testActive){setNav('select');tools();return}if(pendingPaste)cancelPaste();else if(testActive)cancelTest();else pause();}};window.addEventListener('keydown',key);
   function preview(){if(ghost65)ghost65.visible=false;if(marker)marker.visible=false;gizmo.visible=groundLines.visible=liquidLines.visible=false;const markerVisible=testArrow.visible;testArrow.visible=false;selection.visible=selectionOutlines.visible=cellMarker.visible=grid.visible=false;if(pasteGhost)pasteGhost.visible=false;renderer.render(scene,camera);const small=document.createElement('canvas');small.width=640;small.height=360;small.getContext('2d').drawImage(canvas,0,0,640,360);const image=small.toDataURL('image/jpeg',.68);grid.visible=selectionOutlines.visible=true;if(pasteGhost)pasteGhost.visible=true;if(ghost65)ghost65.visible=true;testArrow.visible=markerVisible;updateSelection();refreshGrid();return image;}
   let saving=false;async function save(kind){if(saving)return;saving=true;try{if(kind==='exit'&&!record.name){const values=await C.nameMap(record);if(!values)return;Object.assign(record,values);$('edName').textContent=record.name;}record=await C.saveDraft({...record,document:map,preview:preview()});dirty=false;$('edSaved').textContent='Saved '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});if(!C.query.get('id'))historyReplace();if(kind==='play'||kind==='test'){if(kind==='play'&&M.spawnPoint(map).y<.3)throw Error('Use Terrain → Add land under the starting diamond before driving.');if(kind==='test'&&!testPoint)throw Error('Tap a road or solid ground to choose your test start.');const start=kind==='test'?C.makeTestStart(map,testPoint,testNormal,testHeading):null;C.rememberWorkshop(record.id,record.document,workshopState(),start);C.go({map:'custom',draft:record.id,...(start?{test:'1'}:{})});}if(kind==='exit')C.go({view:record.adminId?'owner':'maker'});return record;}finally{saving=false;}}
   function historyReplace(){const u=new URL(location.href);u.searchParams.set('id',record.id);u.searchParams.delete('template');u.searchParams.delete('size');u.searchParams.delete('slot');window.history.replaceState({},'',u);C.query=new URLSearchParams(u.search);}

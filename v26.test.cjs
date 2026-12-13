@@ -24,9 +24,9 @@ test('unlocked cars must be on a road, old traffic can use a route, locked cars 
  const m=M.fresh();m.objects.push(obj(1,'car',{locked:false,y:8}));assert.throws(()=>M.validate(m),/road/);
  m.objects.push(obj(2,'straight',{y:8,locked:true}));assert(M.validate(m));m.objects[1].y=25;m.objects[1].locked=true;assert(M.validate(m));assert.equal(M.trafficPaths(m).length,0)
 });
-test('5,000 objects including the diamond and editable polygon faces',()=>{
- const m=M.fresh();for(let i=1;i<5000;i++)m.objects.push(obj(i,'polygon',{sides:8,rows:7,locked:false}));
- const v=M.validate(m);assert.equal(v.objects[1].rows,7);assert.equal(v.objects[1].sides,8);assert.equal(v.objects.length,5000);m.objects.push(obj(5000));assert.throws(()=>M.validate(m),/5,000/)
+test('10,000 objects including the diamond and editable polygon faces',()=>{
+ const m=M.fresh();for(let i=1;i<10000;i++)m.objects.push(obj(i,'polygon',{sides:8,rows:7,locked:false}));
+ const v=M.validate(m);assert.equal(v.objects[1].rows,7);assert.equal(v.objects[1].sides,8);assert.equal(v.objects.length,10000);m.objects.push(obj(10000));assert.throws(()=>M.validate(m),/10,000/)
 });
 test('Inferno uses heat and leaves no trail across lava but forges on water',()=>{
  const s=V.stoneField(),car={x:0,y:0,z:0},spec={inferno:true,heatDuration:20,heatRecharge:10};
@@ -71,11 +71,11 @@ test('V2.63 bounds reject the whole selection before anything can be saved',()=>
 test('V2.63 online and offline use one inspector and keep the new selection toolbox',()=>{
  const off=JSON.parse(fs.readFileSync(path.join(root,'offline/v24-source.json'),'utf8'));
  for(const js of [fs.readFileSync(path.join(root,'public/map-editor.js'),'utf8'),off.modules['map-editor.js']]){
- assert.match(js,/edToolbox/);assert.match(js,/actionButton\('Multi','Multi-select',true,nav==='box'\)/);assert.doesNotMatch(js,/edBox|Box select|multi\|\|e.shiftKey/);assert.match(js,/edUniform/);assert.match(js,/S\.adjust\(/);
+ assert.match(js,/edToolbox/);assert.match(js,/Box Select/);assert.match(js,/Tap Select/);assert.doesNotMatch(js,/edBox|multi\|\|e.shiftKey/);assert.match(js,/edUniform/);assert.match(js,/S\.adjust\(/);
  assert.doesNotMatch(js,/Move step|data-nudge|edSlope|data-group-nudge|Rotate group|Scale group/);
  }
  for(const html of [fs.readFileSync(path.join(root,'public/index.html'),'utf8'),off.template]){
- assert.match(html,/V2\.65/);assert.doesNotMatch(html,/MAKE IT YOURS|first island run to maximum aura/);assert.match(html,/DRIVE WITHOUT LIMITS/);
+ assert.match(html,/V2\.66/);assert.doesNotMatch(html,/MAKE IT YOURS|first island run to maximum aura/);assert.match(html,/DRIVE WITHOUT LIMITS/);
  }
 });
 
@@ -187,4 +187,45 @@ test('V2.63 a turned wall supports a car on its broad side and collapsed roofs d
  close(sim.support(c).y,4.325);
  c.x=30;c.z=0;c.y=8.2;assert(sim.support(c).slope);
  sim.bodies[1].buildingRef={collapsed:true};assert.equal(sim.support(c),null);
+});
+
+test('V2.66 merges nest and split one level, with scoped member editing and independent pastes',()=>{
+ const map=M.fresh(),p=map.objects;
+ for(let i=1;i<=4;i++)p.push(obj(i,'cube',{x:10*i,locked:false}));
+ assert.throws(()=>M.mergeUnits(p,[p[0].id,'1']),/diamond/);
+ assert.throws(()=>M.mergeUnits(p,['1']),/two/);
+ const sub=M.mergeUnits(p,['1','2']),pair=M.mergeUnits(p,['3','4']),outer=M.mergeUnits(p,['1','4']);
+ assert.deepEqual(M.members(p,['3']),['1','2','3','4']);
+ assert.deepEqual(M.members(p,['3'],outer),['3','4']);
+ assert.deepEqual(M.members(p,['1'],outer+'.'+sub),['1']);
+ const clip=M.validMerge(edit.copy(map,['1','2','3','4']));
+ let n=0;const inserted=edit.paste(map,clip,{x:-30,z:40,y:4},()=> 'copy'+(++n));
+ const result=M.validate(JSON.parse(M.compact(edit.append(map,inserted))));
+ assert.notEqual(M.unit(inserted[0]),M.unit(p[1]));
+ assert.deepEqual(M.members(result.objects,['copy3']),['copy1','copy2','copy3','copy4']);
+ M.splitUnit(p,outer);assert.equal(p[1].mg,sub);assert.equal(p[4].mg,pair);
+ M.splitUnit(p,sub);assert.equal(p[1].mg,undefined);assert.equal(p[3].mg,pair);
+ assert.throws(()=>M.validMerge(edit.copy(map,['1','2'])),/one merge/);
+ p[1].x=-10;assert.equal(clip.objects[0].x,10);
+ M.tidy(p.slice(0,-1));assert.equal(p[3].mg,undefined);
+});
+test('V2.66 grouped objects fall, take a hit and replicate together',()=>{
+ const map=M.fresh();
+ map.objects.push(obj(1,'sphere',{x:55,y:12,locked:false}),obj(2,'cube',{x:62,y:15,locked:false}));
+ M.mergeUnits(map.objects,['1','2']);
+ const m=M.validate(map),d=M.dynamics(m,M.field(m));
+ for(let i=0;i<140;i++)d.step(1/60,[]);
+ const [a,b]=d.bodies;assert.equal(a.y,4);assert.equal(b.y,7);
+ d.step(1/60,[{state:{x:52,z:0,y:4,yaw:0,vx:45,vz:0},spec:{size:1}}]);d.step(1/60,[]);
+ assert(a.x>55);close(b.x-a.x,7);close(b.y-a.y,3);
+ const replica=M.dynamics(m,M.field(m)),rows=d.snapshot(true);assert.equal(rows.length,1);replica.apply(rows);
+ close(replica.bodies[1].x,b.x);close(replica.bodies[1].y,b.y);
+});
+test('V2.66 full map counts individual members, not groups, and rejects overflow before pasting',()=>{
+ const map=M.fresh();for(let i=1;i<=9999;i++)map.objects.push(obj(i,'cube',{x:i%100,z:Math.floor(i/100)}));
+ M.mergeUnits(map.objects,['1','2']);
+ const m=M.validate(JSON.parse(M.compact(map)));assert.equal(m.objects.length,10000);
+ assert.deepEqual(M.members(m.objects,['1']),['1','2']);
+ assert.throws(()=>edit.paste(m,edit.copy(m,['1','2']),{x:20,y:4,z:20},()=>{throw Error('should never allocate')}),/Space left: 0 of 10,000/);
+ assert.equal(M.slots,40);
 });
