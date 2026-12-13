@@ -114,3 +114,18 @@ body.test-driving #header .top-right{visibility:visible;flex-shrink:0}body.test-
  #refPanel .refActions button{font-size:12px;min-height:34px!important;padding:3px!important}
 }
 @media(max-width:370px) and (orientation:portrait){#refPanel .refSize div{display:block}}
+
+/* Reference movement controls and test-drive exits */
+#refPanel .refActions{gap:3px}
+#refPanel .refActions button{padding:4px 2px!important;font-size:11px;min-width:0}
+#refPanel .refActions #refArrows{flex:1.15}
+#refPanel .refActions #refLock[aria-pressed=true]{flex:1.16}
+#refPanel .refActions button:disabled{opacity:.48}
+.maker-return{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+#pause .maker-return button{width:auto;min-height:44px;margin:0;padding:6px;border:1px solid #c2f5cd88;background:#24423c;color:#d9ffce;border-radius:4px;font-size:13px;font-weight:600}
+#pause .maker-return button:hover,#makerHomeQuick:hover{background:#37685c}
+#header #makerHomeQuick{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:44px;min-height:44px;pointer-events:auto;padding:8px 12px;border:1px solid #c2f5cd99;background:#163b35ed;color:#e4ffdc;border-radius:6px;font:600 12px system-ui;white-space:nowrap}
+@media(max-width:950px),(any-pointer:coarse){#header #makerHomeQuick span{display:none}#header #makerHomeQuick{padding:5px}}
+@media(max-width:610px){body.test-driving #header{gap:4px;left:5px;right:5px}body.test-driving #header #retryTestBtn,body.test-driving #header #backToEditorBtn{padding:7px 5px}}
+@media(max-height:610px) and (orientation:landscape){#refPanel .refActions button{font-size:10px!important}}
+#refPanel .refActions button[aria-pressed=true]:enabled{background:#daf7ac;color:#153a3c}

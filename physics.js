@@ -56,7 +56,7 @@
   if(best)for(const step of new Set([spacing/2,spacing/4,1,.5])){const p={...best};for(let dz=-spacing;dz<=spacing;dz+=step)for(let dx=-spacing;dx<=spacing;dx+=step)consider(p.x+dx,p.z+dz);}
   return best;
  };
- function collide(c,time){const size=W.getCarSpec?.()?.size??1,mass=W.getCarSpec?.()?.mass??1;let list=bins.get(Math.floor(c.x/cs)+','+Math.floor(c.z/cs));if(!list)return;let sx=Math.sin(c.yaw),sz=Math.cos(c.yaw);for(let b of list){if(b.collapsed||c.roof===b||(b.rampStructure&&c.ramp?.id===b.rampId))continue;if(c.y>(b.y+(b.h||6)+(b.rampStructure||b.preciseHeight?0:.7))||c.y+1.6*size<b.y)continue;for(let off of [(W.getCarSpec?.()?.launcher?2.2:1.22)*size,-1.22*size]){const radius=(off>0&&W.getCarSpec?.()?.launcher?(W.getCarSpec().scoopRadius||1.2):.96)*size;let x=c.x+sx*off,z=c.z+sz*off,hit;if(b.kind==='ramp'&&(c.ramp===b||c.y>=W.rampHeight(b,x,z)-.4))continue;if(b.obb&&W.makerBoxHit){hit=W.makerBoxHit(x,c.y+.8*size,z,radius,b);if(!hit)continue;}else if(b.kind&&!b.w){let dx=x-b.x,dz=z-b.z,d=Math.hypot(dx,dz),r=b.r+radius;if(d>=r)continue;hit={nx:dx/(d||1),nz:dz/(d||1),depth:r-d};}else hit=W.circleOBB(x,z,radius,b.kind==='ramp'&&b.openFrame?W.rampBlockingPart(b,c.y,1.6*size):b);if(!hit)continue;let approach=-(c.vx*hit.nx+c.vz*hit.nz+c.vy*(hit.ny||0));
+ function collide(c,time){const size=W.getCarSpec?.()?.size??1,mass=W.getCarSpec?.()?.mass??1;let list=bins.get(Math.floor(c.x/cs)+','+Math.floor(c.z/cs));if(!list)return;let sx=Math.sin(c.yaw),sz=Math.cos(c.yaw);for(let b of list){if(b.collapsed||c.roof===b||(b.obb&&W.makerDynamics?.onRoof?.(b.object?.id,c,size))||(b.rampStructure&&c.ramp?.id===b.rampId))continue;if(c.y>(b.y+(b.h||6)+(b.rampStructure||b.preciseHeight?0:.7))||c.y+1.6*size<b.y)continue;for(let off of [(W.getCarSpec?.()?.launcher?2.2:1.22)*size,-1.22*size]){const radius=(off>0&&W.getCarSpec?.()?.launcher?(W.getCarSpec().scoopRadius||1.2):.96)*size;let x=c.x+sx*off,z=c.z+sz*off,hit;if(b.kind==='ramp'&&(c.ramp===b||c.y>=W.rampHeight(b,x,z)-.4))continue;if(b.obb&&W.makerBoxHit){hit=W.makerBoxHit(x,c.y+.8*size,z,radius,b);if(!hit)continue;}else if(b.kind&&!b.w){let dx=x-b.x,dz=z-b.z,d=Math.hypot(dx,dz),r=b.r+radius;if(d>=r)continue;hit={nx:dx/(d||1),nz:dz/(d||1),depth:r-d};}else hit=W.circleOBB(x,z,radius,b.kind==='ramp'&&b.openFrame?W.rampBlockingPart(b,c.y,1.6*size):b);if(!hit)continue;let approach=-(c.vx*hit.nx+c.vz*hit.nz+c.vy*(hit.ny||0));
    if(W.tryLauncherHit?.(c,b,hit,approach,time))continue;
    if(!b.kind&&W.tryWallClimb?.(c,b,hit,approach))return;
    if(W.getCarSpec?.()?.beast&&approach>=4){if(!b.kind&&!b.indestructible){W.hitBuilding(b,approach,time);continue;}if(b.kind==='tree'){W.fellTree?.(b,-hit.nx,-hit.nz);continue;}}
@@ -86,8 +86,13 @@
   if(boosting)c.throttle=1;
   let hFront=surfaceHeight(c.x+sx*1.42*size,c.z+sz*1.42*size),hRear=surfaceHeight(c.x-sx*1.43*size,c.z-sz*1.43*size),hLeft=surfaceHeight(c.x-rx*.94*size,c.z-rz*.94*size),hRight=surfaceHeight(c.x+rx*.94*size,c.z+rz*.94*size),groundY=(hFront+hRear+hLeft+hRight)*.25+.12+(boosting?.08:0),groundDelta=groundY-c.y;
   if(ramp){groundY=W.rampHeight(ramp,c.x,c.z)+.12+(boosting?.08:0);groundDelta=groundY-c.y;}
-  const propSupport=W.vehicleGroundSupport?.(c);if(!ramp&&propSupport&&Math.abs(c.y-propSupport.y-.12)<.5){groundY=propSupport.y+.12;groundDelta=groundY-c.y;}
-  c.grounded=!!ramp||(groundDelta>-.24&&c.vy<3.8);
+  const propSupport=W.vehicleGroundSupport?.(c);
+  const face=!ramp&&propSupport?.slab&&propSupport.y>=W.height(c.x,c.z)-.035&&Math.abs(c.y-propSupport.y-.12)<=.56&&c.waterMode==='dry'?propSupport:null;
+  if(face){
+   groundY=face.y+.12+(boosting?.08:0);groundDelta=groundY-c.y;
+   grip=1.05*(spec?.grip??1);
+  }else if(!ramp&&propSupport&&Math.abs(c.y-propSupport.y-.12)<.5){groundY=propSupport.y+.12;groundDelta=groundY-c.y;}
+  c.grounded=!!face||!!ramp||(groundDelta>-.24&&c.vy<3.8);
   let ax=0,az=0,acc=0;
   if(c.waterMode==='skimming'){
    // Momentum carries the car; throttle cannot extend or restart this one-shot timer.
@@ -114,15 +119,17 @@
    if(spec?.id==='f1'&&boosting&&!brake&&!input.handbrake)acc=IslaV22.f1NitroAcceleration(spec,forward,dt);
    let lateralAccel=clamp(-lateral*(input.handbrake?1.5:7.5),-available*(input.handbrake?.46:1),available*(input.handbrake?.46:1));
    // A ramp above an overpass supplies the launch slope, even while its underlying deck is flat.
-   let slope=c.roof&&W.v25RoofSlope?W.v25RoofSlope(c.roof):ramp?W.rampGradient(ramp,c.x,c.z):onBridge?{x:0,z:0}:W.approachSurface?.(c.x,c.z)!=null?{x:(surfaceHeight(c.x+1,c.z)-surfaceHeight(c.x-1,c.z))*.5,z:(surfaceHeight(c.x,c.z+1)-surfaceHeight(c.x,c.z-1))*.5}:W.slope(c.x,c.z);ax=sx*acc+rx*lateralAccel-9.81*slope.x;az=sz*acc+rz*lateralAccel-9.81*slope.z;
+   let slope=face?face.slope:c.roof&&W.v25RoofSlope?W.v25RoofSlope(c.roof):ramp?W.rampGradient(ramp,c.x,c.z):onBridge?{x:0,z:0}:W.approachSurface?.(c.x,c.z)!=null?{x:(surfaceHeight(c.x+1,c.z)-surfaceHeight(c.x-1,c.z))*.5,z:(surfaceHeight(c.x,c.z+1)-surfaceHeight(c.x,c.z-1))*.5}:W.slope(c.x,c.z);
+   const gravity=face?9.81/(1+slope.x*slope.x+slope.z*slope.z):9.81;
+   ax=sx*acc+rx*lateralAccel-gravity*slope.x;az=sz*acc+rz*lateralAccel-gravity*slope.z;
    let targetYaw=forward/(2.85*size)*Math.tan(steer)*(input.handbrake?1.23*(spec?.driftSteer||1):1);let limit=available/Math.max(absSpeed,4);targetYaw=clamp(targetYaw,-limit*(input.handbrake?1.7:1),limit*(input.handbrake?1.7:1));
    c.yawRate=mix(c.yawRate,targetYaw,1-Math.exp(-dt*(input.handbrake?3.6:7.5)/Math.sqrt(mass)));
    if(absSpeed<.08&&!input.gas&&!input.brake&&Math.hypot(slope.x,slope.z)<.045){c.vx*=.92;c.vz*=.92;c.yawRate*=.9;}
    // A damped vertical spring follows the ground; a crest can release the chassis.
-   if(ramp){c.y=groundY;c.vy=slope.x*c.vx+slope.z*c.vz;c.contact=1;}else{let spring=groundDelta*(boosting?110:170)-c.vy*(boosting?11:18);c.vy+=spring*dt;c.contact=clamp(1+spring/35,0,1.5);
+   if(ramp||face){c.y=groundY;c.vy=slope.x*c.vx+slope.z*c.vz;c.contact=1;}else{let spring=groundDelta*(boosting?110:170)-c.vy*(boosting?11:18);c.vy+=spring*dt;c.contact=clamp(1+spring/35,0,1.5);
    if(groundDelta>.38){c.y=groundY-.15;c.vy=Math.max(c.vy,0);}}
-   let desiredPitch=(ramp?Math.atan(slope.x*sx+slope.z*sz):Math.atan2(hFront-hRear,2.85*size))+acc*.006,desiredRoll=Math.atan2(hRight-hLeft,1.88*size)-c.yawRate*forward*.007;
-   c.pitch=mix(c.pitch,desiredPitch,1-Math.exp(-dt*8));c.roll=mix(c.roll,desiredRoll,1-Math.exp(-dt*7));
+   let desiredPitch=(ramp||face?Math.atan(slope.x*sx+slope.z*sz):Math.atan2(hFront-hRear,2.85*size))+acc*.006,desiredRoll=(face?Math.atan(slope.x*rx+slope.z*rz):Math.atan2(hRight-hLeft,1.88*size))-c.yawRate*forward*.007;
+   c.pitch=mix(c.pitch,desiredPitch,1-Math.exp(-dt*(face?18:8)));c.roll=mix(c.roll,desiredRoll,1-Math.exp(-dt*(face?18:7)));
    if(c.airtime>.27&&W.onLanding)W.onLanding(c.airtime,c.vy);c.airtime=0;
    }else{
    c.vy-=9.81*(spec?.glider?W.nitro.gravityScale:boosting?W.nitro.gravityScale:1)*dt;
@@ -145,6 +152,12 @@
   if(boosting&&spec?.boostLimit&&!W.rocketCoasting?.()&&!(spec.grappler&&c.grappleLaunchCoast)){const limit=!c.grounded&&c.waterMode==='dry'&&spec.glider?spec.airBoostLimit:spec.boostLimit,v=Math.hypot(c.vx,c.vz);if(v>limit){c.vx*=limit/v;c.vz*=limit/v;}}
   c.x+=c.vx*dt;c.z+=c.vz*dt;c.y+=c.vy*dt;c.yaw+=c.yawRate*dt;
   if(ramp){if(W.rampAt(c.x,c.z)===ramp){const g=W.rampGradient(ramp,c.x,c.z);c.y=W.rampHeight(ramp,c.x,c.z)+.12+(boosting?.08:0);c.vy=g.x*c.vx+g.z*c.vz;}else{c.ramp=null;c.grounded=false;c.contact=0;c.airtime=dt;}}
+  if(face){
+   const next=W.vehicleGroundSupport?.(c);
+   if(next?.slab&&Math.abs(next.y+.12-c.y)<.56&&next.y>=W.height(c.x,c.z)-.035){
+    c.y=next.y+.12+(boosting?.08:0);c.vy=next.slope.x*c.vx+next.slope.z*c.vz;
+   }else if(c.y>surfaceHeight(c.x,c.z)+.35){c.grounded=false;c.contact=0;c.airtime=dt;}
+  }
   // Reaching shore ends the skim safely; submerged ground must not lift a sinking car.
   if(c.roof||W.v24StoneHeight?.(c.x,c.z)!=null||W.height(c.x,c.z)>=(W.waterLevelAt?.(c.x,c.z)??0)-.5||(W.bridgeSurface?.(c.x,c.z)!=null&&c.y>=W.bridge.deckY-.6)){c.waterMode='dry';c.skimTime=0;c.waterTime=0;}
   let floor=surfaceHeight(c.x,c.z)+.10;if(c.waterMode==='dry'&&c.y<floor-.15){if(c.vy<-3&&W.onLanding)W.onLanding(.35,c.vy);c.y=floor-.06;c.vy=Math.max(0,-c.vy*.12);}

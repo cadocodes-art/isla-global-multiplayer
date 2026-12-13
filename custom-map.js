@@ -3,7 +3,14 @@
    let document,info;if(C.query.has('draft')){const draft=await C.draft(C.query.get('draft'));if(!draft||draft.deleted)throw Error('This draft could not be found. Open it from Map Maker.');document=draft.document;info={name:draft.name||'Untitled map',approved:false,id:null,draft:draft.id};}else{const data=await C.api('maps/document?id='+encodeURIComponent(C.query.get('level')||''));document=data.document;info=data.map;}C.custom={document:M.validate(document),info};configure(C.custom.document,info);
   }C.installGarage();return false;};
  W.afterCommunityStart=()=>{C.menu();if(W.auraDisabled)document.querySelector('.aura-heading').textContent='PRACTICE · NO AURA';const pause=document.querySelector('#pause .menu-actions'),back=document.createElement('button');back.textContent=C.custom?.info.draft?'Back to editor':C.custom?'Map details':'Main menu';back.onclick=async()=>{if(!C.custom?.info.draft)await C.flush();C.go(C.custom?.info.draft?{view:'editor',id:C.custom.info.draft}:C.custom?{view:'map',id:C.custom.info.id}:{menu:1,map:W.mapId});};back.id='communityBackBtn';pause.before(back);
-  if(C.custom?.info.draft){document.body.classList.add('test-driving');const direct=back.cloneNode(true);direct.id='backToEditorBtn';direct.textContent='← Back to editor';direct.setAttribute('aria-label','Back to editor');direct.onclick=back.onclick;document.getElementById('header').prepend(direct);const retry=document.createElement('button');retry.id='retryTestBtn';retry.textContent='↻ Retry test';retry.onclick=()=>W.resetVehicle(true);direct.after(retry);}
+  if(C.custom?.info.draft){document.body.classList.add('test-driving');
+   const home=document.createElement('button');home.id='makerHomeBtn';home.textContent='Map Maker home';
+   home.onclick=()=>C.go({view:'maker'});
+   const links=document.createElement('div');links.className='maker-return';back.before(links);links.append(back,home);
+   const quick=home.cloneNode(false);quick.id='makerHomeQuick';quick.title='Map Maker home';quick.setAttribute('aria-label',quick.title);
+   quick.innerHTML='<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 11 12 2l10 9M5 9v12h5v-7h4v7h5V9"/></svg><span>Map Maker</span>';
+   quick.onclick=home.onclick;
+   const direct=back.cloneNode(true);direct.id='backToEditorBtn';direct.textContent='← Back to editor';direct.setAttribute('aria-label','Back to editor');direct.onclick=back.onclick;document.getElementById('header').prepend(direct);const retry=document.createElement('button');retry.id='retryTestBtn';retry.textContent='↻ Retry test';retry.onclick=()=>W.resetVehicle(true);direct.after(retry,quick);}
   if(C.custom?.info.draft){for(const id of ['friendsBtn','roomBtn']){const b=document.getElementById(id);b.disabled=true;b.title='Share this map before opening its global room.';}document.getElementById('startBtn').click();}else if(C.query.has('join'))document.getElementById('friendsBtn').click();
  };
  function configure(map,info){const height=M.field(map),half=map.size/2,roads=M.roads(map),bins=new Map();W.auraDisabled=!info.approved;W.customMap=map;const testStart=info.draft&&C.query.get('test')==='1'?C.readWorkshop?.(info.draft,map)?.start:null;W.placeName=()=>info.name;W.mapId='custom:'+ (info.id||info.draft);W.mapInfo={name:info.name,short:info.name,index:0};W.mapBounds={x:-half,z:-half,size:map.size};Object.assign(W,{span:map.size,depth:map.size,minX:-half,minZ:-half,N:129,NZ:129});const sp=map.objects.find(o=>o.type==='spawn');W.spawn=M.spawnPoint(map);W.vehicle.lastSafe={...W.spawn};W.bridge={start:1e9,end:1e9+1,length:0};W.bridgeSurface=W.approachSurface=()=>null;W.mapGroundColor=(x,z,h,slope,color)=>A.groundColor(map,h,color);
@@ -25,6 +32,7 @@
   const byId=new Map(W.buildings.map(b=>[b.object?.id,b]));
   for(const b of sim.bodies){
    const o=b.o;
+   if(b.building)b.buildingRef=byId.get(o.id);
    if(b.fixed)continue;
    const building=byId.get(o.id),g=building?.group||bindings.get(o.id),collider=building||W.colliders.find(c=>c.customGroup===g&&g||c.owner26===o.id);
    if(g)g.userData.dynamic=true;

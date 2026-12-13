@@ -1,12 +1,12 @@
-ISLA V2.62
+ISLA V2.63
 
 Online update
 
-1. Extract ISLA-V2.62-Update.zip. Open the folder inside.
+1. Extract ISLA-V2.63-Update.zip. Open the folder inside.
 2. Open the isla-global-multiplayer repository on GitHub. Select the branch used by Cloudflare. Look for package.json and wrangler.jsonc in the file list.
 3. Choose Add file, then Upload files. Drag all the files inside the extracted folder into GitHub together. Include isla-v16-upload.json. Upload the individual files in a single commit. Keep the ZIP and its folder off GitHub.
 4. Keep the existing wrangler.jsonc, secrets, bindings and Worker. The current npm run build and npx wrangler deploy commands still apply. No database reset is needed.
-5. After the build finishes, reload and look for V2.62 on the main menu. If a device still shows an older version, refresh the page. Clearing site data can remove local saves.
+5. After the build finishes, reload and look for V2.63 on the main menu. If a device still shows an older version, refresh the page. Clearing site data can remove local saves.
 
 Map Maker
 
@@ -18,6 +18,16 @@ Tap the minus sign to fold the menu into the top bar. Tap the car with the plus 
 
 Cyan means clear. Red means the model overlaps an object. This is a visual fit check, so test drive to check actual handling and clearance. The reference is separate from the map, its object budget, saved previews and play mode.
 
+V2.63 controls
+
+Open Reference car and switch on Arrows from any editor tab. The green arrows raise or lower the reference. Red and blue move it sideways at the same height. Turn Snap off for finer movements. Place still sets it down on a surface. Hide and Lock also hide the arrows.
+ 
+Object dimensions now range from 0.125× to 8×. To make a ramp, stretch a cube or wall, thin it out and rotate it so the low end meets the ground. Lock it if you want it to stay in place during a test drive.
+ 
+While playtesting, tap the house button or pause and select Map Maker home to return to your slots. Back to editor still opens your current draft.
+ 
+On phones, tap the chevron beside Test to fold or expand the lower panel. Tap a tab to bring its tools back. Swipe along the row of controls to see additional options.
+
 Other controls
 
 Choose a tile in Build. Tap to place in Select, Pan or Orbit. Drag to move the view in Pan or Orbit. In Pan the world follows your finger. Pinching still zooms. In Orbit, swipe up to look underneath objects. The terrain hides while the camera is underground. Swipe down to come back up, or use Start to reset the view. Select an object and use Focus in Edit to center it before orbiting.
@@ -27,6 +37,6 @@ New items follow the terrain. Editing pitch or roll overrides automatic tilt. Se
 
 Offline use
 
-Open ISLA-V2.62-Offline.html directly in a browser. For a mobile HTML viewer, import the HTML or paste the entire contents of ISLA-V2.62-Offline-PASTE-SMALL-No-Music.txt. In a restricted viewer, progress may last only until the preview is closed or refreshed.
+Open ISLA-V2.63-Offline.html directly in a browser. For a mobile HTML viewer, import the HTML or paste the entire contents of ISLA-V2.63-Offline-PASTE-SMALL-No-Music.txt. In a restricted viewer, progress may last only until the preview is closed or refreshed.
 Offline includes local split screen and Map Maker. Online rooms, accounts and community features require the hosted version.
 The complete source ZIP is a backup. Keep the site's existing wrangler.jsonc separately.

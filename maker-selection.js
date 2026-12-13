@@ -8,7 +8,7 @@
  function paste(map,data,at,uuid){const clip=validateClipboard(data),sourceHeight=M.field(clip),height=M.field(map),pivot=center(clip.objects,sourceHeight),lift=pivot.y-sourceHeight(pivot.x,pivot.z);if(![at.x,at.y,at.z].every(Number.isFinite))throw Error('Choose a place inside the map.');return clip.objects.map(o=>{const x=o.x-pivot.x+at.x,z=o.z-pivot.z+at.z,worldY=sourceHeight(o.x,o.z)+(o.y||0)-pivot.y+at.y+lift;return {...o,id:uuid(),x,z,y:worldY-height(x,z)};});}
  function append(map,objects){return M.validate({...map,objects:[...map.objects,...objects]});}
  function transform(map,ids,change){const originals=chosen(map,ids),height=M.field(map),pivot=center(originals,height),axis=change.axis||'y',angle=change.angle||0,factor=change.scale??1,move=change.move||{x:0,y:0,z:0};if(!['x','y','z'].includes(axis)||![angle,factor,move.x,move.y,move.z].every(Number.isFinite)||factor<=0)throw Error('Use a valid group transform.');const rotation=new T.Quaternion().setFromAxisAngle(new T.Vector3(axis==='x'?1:0,axis==='y'?1:0,axis==='z'?1:0),angle),objects=originals.map(o=>{const p=new T.Vector3(o.x,height(o.x,o.z)+(o.y||0),o.z).sub(pivot).multiplyScalar(factor).applyQuaternion(rotation).add(pivot).add(new T.Vector3(move.x,move.y,move.z)),q=new T.Quaternion().setFromEuler(new T.Euler(o.pitch||0,o.rotation||0,o.roll||0,'YXZ')).premultiply(rotation),e=new T.Euler().setFromQuaternion(q,'YXZ');return {...o,x:p.x,z:p.z,y:p.y-height(p.x,p.z),scale:o.scale*factor,...(change.angle&&change.axis!=="y"?{align:false}:{}),pitch:e.x,rotation:e.y,roll:e.z};});
-  for(const o of objects){if(o.scale<.25-1e-9||o.scale>4+1e-9)throw Error('Every object must stay between 0.25× and 4×.');o.scale=M.clamp(o.scale,.25,4);if(Math.abs(o.x)>map.size/2||Math.abs(o.z)>map.size/2||o.y< -200||o.y>650)throw Error('The whole group must stay inside the map and height limits.');}
+  for(const o of objects){if(o.scale<.125-1e-9||o.scale>8+1e-9||['sx','sy','sz'].some(k=>o.scale*(o[k]||1)<.125-1e-9||o.scale*(o[k]||1)>8+1e-9))throw Error('Every object must stay between 0.125× and 8×.');o.scale=M.clamp(o.scale,.125,8);if(Math.abs(o.x)>map.size/2||Math.abs(o.z)>map.size/2||o.y< -200||o.y>650)throw Error('The whole group must stay inside the map and height limits.');}
   const byId=new Map(objects.map(o=>[o.id,o]));M.validate({...map,objects:map.objects.map(o=>byId.get(o.id)||o)});return objects;
  }
  function projectedIds(groups,camera,rect,width,height){const result=[];for(const [id,group]of groups){if(!group.visible)continue;const box=new T.Box3().setFromObject(group),mid=box.getCenter(new T.Vector3()).project(camera);if(mid.z< -1||mid.z>1)continue;const points=[];for(const x of [box.min.x,box.max.x])for(const y of [box.min.y,box.max.y])for(const z of [box.min.z,box.max.z]){const p=new T.Vector3(x,y,z).project(camera);points.push({x:(p.x+1)*width/2,y:(1-p.y)*height/2});}const left=Math.min(...points.map(p=>p.x)),right=Math.max(...points.map(p=>p.x)),top=Math.min(...points.map(p=>p.y)),bottom=Math.max(...points.map(p=>p.y));if(right>=rect.left&&left<=rect.right&&bottom>=rect.top&&top<=rect.bottom)result.push(id);}return result;}
@@ -32,10 +32,14 @@
       if(manual)v.align=false;
       if(reset)v.align=true;
     }
-    for(const [i,key] of ['sx','sy','sz'].entries()){
-      const value=scale[i]*(many?(o[key]||1):1);
-      if(value<.25-1e-7||value>4+1e-7)throw Error('Each dimension must stay between 0.25× and 4×.');
-      v[key]=M.clamp(value,.25,4);
+    const axes=['sx','sy','sz'];
+    const resize=axes.some((k,i)=>Math.abs(scale[i]-(many?1:o.scale*(o[k]||1)))>1e-8);
+    if(resize)v.scale=1;
+    for(const [i,key] of axes.entries()){
+      if(!resize){v[key]=o[key]||1;continue}
+      const value=scale[i]*(many?o.scale*(o[key]||1):1);
+      if(value<.125-1e-7||value>8+1e-7)throw Error('Each dimension must stay between 0.125× and 8×.');
+      v[key]=M.clamp(value,.125,8);
     }
     if(Math.abs(v.x)>size/2||Math.abs(v.z)>size/2||v.y< -200||v.y>650)throw Error('Keep the selection inside the map and height limits.');
     return v;

@@ -1,5 +1,5 @@
 {
-  "version": "2.62",
+  "version": "2.63",
   "files": [
     {
       "name": "three.min.js",
@@ -29,7 +29,7 @@
     {
       "name": "physics.js",
       "destination": "public/physics.js",
-      "sha256": "4798f980fdb2efffad3a7d7f9756772ab34b1680cc4ca9f75ba0f8c13c561174"
+      "sha256": "b4a1fefe0abb16d355b1b547484b709875ff987826885fd74f2b0e5b34ecc5d0"
     },
     {
       "name": "aura.js",
@@ -84,7 +84,7 @@
     {
       "name": "maker-core.js",
       "destination": "public/maker-core.js",
-      "sha256": "92fc2e614316a41e7996215e79cc834910b3a3493568704b9176056a6457527f"
+      "sha256": "4bba6ba37e68ce903643ebf7b8effd5a946eac65abd05c7a6d05cf88a1c629a4"
     },
     {
       "name": "maker-assets.js",
@@ -104,7 +104,7 @@
     {
       "name": "maker-selection.js",
       "destination": "public/maker-selection.js",
-      "sha256": "2800ac3e6503d6946dc38b8972caab5d13a7483e0105ad634cb229672e95ccf9"
+      "sha256": "d297b0d85f4e35a8c7575c9d02dcfda376499b2322e3b0ef6e9d27440aff6c36"
     },
     {
       "name": "daylight.js",
@@ -114,12 +114,12 @@
     {
       "name": "map-editor.js",
       "destination": "public/map-editor.js",
-      "sha256": "6729e18fe49d3eaf6d4bdce7994dc55de16e894e46932ad0164a03472e4a834d"
+      "sha256": "b370724f2eb6c61fe38ae167d044ad38a2dbb2ef215eafe8717b35034860dcf8"
     },
     {
       "name": "community-ui.js",
       "destination": "public/community-ui.js",
-      "sha256": "f64e20fdb66bbca38e1ababd2ff45dc441b3a47c1d95f4d6355fc15db5ecd776"
+      "sha256": "ad45b84053bbc3274cc6ec4d1da80f616833915b40805cfe30e6a734c9436b38"
     },
     {
       "name": "social-rules.js",
@@ -199,7 +199,7 @@
     {
       "name": "custom-map.js",
       "destination": "public/custom-map.js",
-      "sha256": "e4151794263f4bf51a12dd64030ce7f9bdc72ae6620f3b0b74af2a734502193a"
+      "sha256": "9a76f3f445c3d965f304ecd036cd32f42d11162abe51dd15802ae3c4e5e8b5ba"
     },
     {
       "name": "launcher-props.js",
@@ -224,7 +224,7 @@
     {
       "name": "community.css",
       "destination": "public/community.css",
-      "sha256": "7c846cfa0900af76aafbb013a5955a4856b53e1a5c930cb5eae26a29214fbe2e"
+      "sha256": "b983b6e3c5ad750526c55c92d84b1ddf9e665112369fb5932aa1c94153633ac7"
     },
     {
       "name": "social.css",
@@ -234,7 +234,7 @@
     {
       "name": "index.html",
       "destination": "public/index.html",
-      "sha256": "d979cfe3abe05e5309bebf9217a3b6fcf877a4eb807dd5ccd8f3f8a65152b7c5"
+      "sha256": "c2652da296a8ac652dee1ad1a0678c4869b43d0bf8ffe85e7d69b70efdce9773"
     },
     {
       "name": "player-collisions.js",
@@ -274,7 +274,7 @@
     {
       "name": "build-offline.cjs",
       "destination": "scripts/build-offline.cjs",
-      "sha256": "74887eaeab0d60200632def62842f911de2f3214c54ebc86d734e7aadf75628c"
+      "sha256": "9062ec724060c2c886ce971675c8e70f6b6e3543ef0683a568dfca63eeb9b9de"
     },
     {
       "name": "build-world.cjs",
@@ -319,7 +319,7 @@
     {
       "name": "maker.test.cjs",
       "destination": "test/maker.test.cjs",
-      "sha256": "8f49ee2954c25e5629dfed32e1253bccb7bed09abb45ce6a4298edd070979ae3"
+      "sha256": "da223928d3e937cfdfd69c069ecc388329f13897bcb164248de2a476bfdad689"
     },
     {
       "name": "notifications.test.cjs",
@@ -344,7 +344,7 @@
     {
       "name": "selection.test.cjs",
       "destination": "test/selection.test.cjs",
-      "sha256": "8a189c233dc4f604bdd8debd4129b35fc53d4375c9308db622f55670c45cf3a5"
+      "sha256": "0bf7a47d71f71d20137132fba9d9ba1d946df190788e9eebf10d04d838e88f2f"
     },
     {
       "name": "social.test.cjs",
@@ -379,7 +379,7 @@
     {
       "name": "v17.test.cjs",
       "destination": "test/v17.test.cjs",
-      "sha256": "cd37eaf2cde2454753a6e54e00b1bd9e1e1659d4e27263ecedbad7ebd75ae1ae"
+      "sha256": "591fe7ea263f9921df02c701c1769f19393b35b5e886975a9cb37d7886df4e21"
     },
     {
       "name": "v19-network.test.cjs",
@@ -474,22 +474,22 @@
     {
       "name": "package.json",
       "destination": "package.json",
-      "sha256": "097f82ae2dd14b44ee03caf2c9c0405ae41b608f3a57670799c4c53268c74954"
+      "sha256": "71817d3f6fe4121f3e424120678f720456b784efdda019323f0af4d053a742e4"
     },
     {
       "name": "package-lock.json",
       "destination": "package-lock.json",
-      "sha256": "047aec60edb4e29339b9f5a7511634ae8b262e15d505ced3e94a5805d3b438f4"
+      "sha256": "587c474721fca7ec6155ef12583f4c2f35e77ddc77de357e857d548d84c55855"
     },
     {
       "name": "prepare-cloudflare.cjs",
       "destination": "prepare-cloudflare.cjs",
-      "sha256": "33284fdf4e0246ece306dd80b7808b76f41c77f0e8bf08652765d975e0f76532"
+      "sha256": "f0a65a7b32b25ce1db46a700e06b48d39c2eada9646fa0b4128b72ae1d5a9c6d"
     },
     {
       "name": "README.txt",
       "destination": "README.txt",
-      "sha256": "c426b4dfc75efb9ce8755b47c61d4f2027d02d60e589eb08315e74c966d22daf"
+      "sha256": "8292f3b290a72cbef15da6f5e91cc8d29d8690e4765c926a9665c86e1da4cc59"
     },
     {
       "name": "v22-shared.js",
@@ -534,7 +534,7 @@
     {
       "name": "refresh-manifest.cjs",
       "destination": "refresh-manifest.cjs",
-      "sha256": "4ff1f07513f03b4fbe97ecdf39b634a8e052fbcb5a35ea6573797cc129fc7aa3"
+      "sha256": "00da6b2c0f3c4fd3cb4e0cf0a7b0f05c43320f82f56b48b98d67cd66f5d3251d"
     },
     {
       "name": "dev.cjs",
@@ -789,7 +789,7 @@
     {
       "name": "v24-client.js",
       "destination": "public/v24-client.js",
-      "sha256": "825deddc7cf4152db552510edb43552bbc3d069e9e3f253264f8692651a3f085"
+      "sha256": "d36d35f6e36558c4424d05eaaebe0b29b99d210e24bb6ed5914a3046bf941e02"
     },
     {
       "name": "v24-server.js",
@@ -814,7 +814,7 @@
     {
       "name": "v24-offline-source.json",
       "destination": "offline/v24-source.json",
-      "sha256": "47fdbb121a779a1347168a6cd59c0fd4a5d2d42824bd8b1540a4c028fe86c566"
+      "sha256": "17631d54f36cacecf1fc559044de6d9f1c8b769cfae507d12adefb2d5887567e"
     },
     {
       "name": "V2.4-Notes.md",
@@ -904,7 +904,7 @@
     {
       "name": "v25-cars.js",
       "destination": "public/v25-cars.js",
-      "sha256": "a0c2061b5e0d085b996dc2f64d85cda3f7ac0be6af7370a641847e2996f2888c"
+      "sha256": "9744ff0c904b22d7052ffeead507c78fdb60f121629f60a6a4628fe9d8906941"
     },
     {
       "name": "ironhaven.js",
@@ -1169,7 +1169,7 @@
     {
       "name": "inferno.test.cjs",
       "destination": "test/inferno.test.cjs",
-      "sha256": "53ce9c8906c2970b7466bf68b2448c6e19f53719802e7f586c91ec82baa15fb9"
+      "sha256": "33fe9dba00d1fca44f2c93d3eea251a5ee69060e85e79aba90695104d85bde8f"
     },
     {
       "name": "mount-inferno.js",
@@ -1179,12 +1179,12 @@
     {
       "name": "v26.test.cjs",
       "destination": "test/v26.test.cjs",
-      "sha256": "4e9b1407fa122f540644a52dede7188761936436d7b7ea4426ba7bb0d9fc5a43"
+      "sha256": "00d9eba312a9a518aa1d66ac2c3f531e919550bef073125abe0bb741a08c3d51"
     },
     {
       "name": "reference-car.js",
       "destination": "public/reference-car.js",
-      "sha256": "8a22d1317568cb8b2f8dc149c06c4f05c9aa500a515a747ecd28e735b7bf5374"
+      "sha256": "bbb51d271675e18abe28cb2fd482c61b2950c0270875f20b9f1cbc28f3a48844"
     }
   ]
 }

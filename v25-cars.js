@@ -13,7 +13,7 @@
   if(c.roof){const q=R.roof(c.roof,c.x,c.z);if(!q||Math.abs(c.y-q.y-.12)>1||c.vy>4){c.roof=null;}else return;}
   if(c.vy>1)return;
   const x=c.x+c.vx*dt,z=c.z+c.vz*dt,nextY=c.y+c.vy*dt-.5*9.81*dt*dt;let best=null;
-  for(const b of candidates(x,z)){if(b.kind||!(W.buildings||[]).includes(b))continue;const r=R.roof(b,x,z,.04);if(!r||c.y<r.y-.35||nextY>r.y+.9)continue;if(!best||r.y>best.y)best=r;}
+  for(const b of candidates(x,z)){if(b.kind||b.obb&&W.makerDynamics?.onRoof||!(W.buildings||[]).includes(b))continue;const r=R.roof(b,x,z,.04);if(!r||c.y<r.y-.35||nextY>r.y+.9)continue;if(!best||r.y>best.y)best=r;}
   if(best){const at=R.roof(best.building,c.x,c.z);if(!at)return;c.roof=best.building;c.y=Math.max(c.y,at.y+.12);if(c.y-at.y<.5){c.vy=best.slope.x*c.vx+best.slope.z*c.vz;c.grounded=true;c.waterMode='dry';c.pitch=c.roll=0;}}
  }
  function clearTravel(c){c.wall=null;c.wallMode='';c.ramp=null;c.roadMode=false;c.roadFrame=null;c.playSupport=null;c.playAir=true;c.roof=null;c.waterMode='dry';c.skimTime=c.waterTime=0;c.trickAngle=0;c.trickSpin=false;W.aura?.interrupt('NEW PATH');W.resetV22Activities?.();}

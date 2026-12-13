@@ -8,7 +8,7 @@
   if(resume){const finite=n=>typeof n==='number'&&Number.isFinite(n);if(finite(resume.radius))radius=M.clamp(resume.radius,12,map.size*1.6);if(finite(resume.theta))theta=resume.theta;if(finite(resume.phi))phi=M.clamp(resume.phi,.08,Math.PI-.08);if(Array.isArray(resume.target)&&resume.target.length===3&&resume.target.every(finite))target.set(M.clamp(resume.target[0],-map.size/2,map.size/2),resume.target[1],M.clamp(resume.target[2],-map.size/2,map.size/2));if(['build','edit','delete'].includes(resume.mode))mode=resume.mode;if(['select','pan','orbit'].includes(resume.nav))nav=resume.nav;if(['object','ground'].includes(resume.selectionMode))selectionMode=resume.selectionMode;selected=map.objects.some(o=>o.id===resume.selected)?resume.selected:null;cell=resume.cell&&finite(resume.cell.x)&&finite(resume.cell.z)?resume.cell:null;chosen=M.types[resume.chosen]||['paint:grass','paint:sand','paint:snow','paint:water'].includes(resume.chosen)?resume.chosen:null;const validHistory=list=>(Array.isArray(list)?list:[]).filter(s=>{try{return typeof s==='string'&&!!M.validate(JSON.parse(s));}catch{return false;}}).slice(-40);undo=validHistory(resume.undo);redo=validHistory(resume.redo);}
   let selectedIds=new Set((resume?.selectedIds||[selected]).filter(id=>map.objects.some(o=>o.id===id))),pendingPaste=null,pasteGhost=null;
   const clipboardStore={getItem:key=>sessionStorage.getItem(key),setItem:(key,value)=>sessionStorage.setItem(key,value)},clipboard=S.clipboard(clipboardStore,'isla-maker-clipboard-v181:'+(C.account?.id||'guest'));
-  root.innerHTML=`<div class="editor-shell"><header class="editor-top"><button id="edPause" aria-label="Editor pause menu">☰</button><div><span class="c-kicker">${record.adminId?'OWNER · LIVE MAP':'MAP MAKER'} / ${U.length(map.size).toUpperCase()}</span><h2 id="edName">${E(record.name||'Untitled map')}</h2></div><span id="edSaved">Saved draft</span><button id="edUndo" title="Undo · Ctrl Z">↶ Undo</button><button id="edRedo" title="Redo · Ctrl Y">↷ Redo</button><button id="edHome" aria-label="Return view to starting point">⌂ Start</button><button id="edSave">${record.adminId?'Publish edits':'Save'}</button></header><div id="edViewport"><div class="editor-hint" id="edHint">Tap a tile, then tap to place. Pinch to zoom; two fingers pan.</div><div class="editor-nav"><button data-nav="select" class="active">Select</button><button data-nav="pan">Pan</button><button data-nav="orbit">Orbit</button><button id="edGrid" class="active">Grid</button><button id="edSnap" class="active">Snap</button><button id="edZoomIn">＋</button><button id="edZoomOut">−</button></div><div id="edTestPanel" class="editor-test-panel" hidden><span id="edTestStatus" role="status">Tap solid ground or a road to place your car.</span><div><button id="edTestLeft" aria-label="Turn test car left">↶ 15°</button><button id="edTestRight" aria-label="Turn test car right">↷ 15°</button><button id="edTestGo" class="c-primary" disabled>Start test drive</button><button id="edTestCancel">Cancel</button></div></div><div id="edSelectionBox" class="editor-selection-box" hidden></div><label class="editor-clock" for="edTime">Time of day <output id="edTimeLabel"></output><input id="edTime" type="range" min="0" max="24" step="0.25" aria-label="Time of day"><span>12 AM · 12 PM · 12 AM</span><span style="display:flex;align-items:center;gap:6px"><input id="edDayCycle" type="checkbox" style="width:20px;height:20px" aria-label="Enable ten-minute day and night cycle"> Ten-minute cycle</span></label><div id="edCoords">${U.grid()}</div></div><section class="editor-dock"><div class="editor-tabs"><button data-mode="build" class="active">Build</button><button data-mode="terrain">Terrain</button><button data-mode="edit">Edit</button><button data-mode="delete">Delete</button><button id="edTest" title="Test from here" aria-label="Test from here">▶ Test from here</button><span id="edBudget"></span></div><div id="edTools"></div><div id="edPasteBar" class="editor-paste-bar" hidden><span id="edPasteStatus" role="status"></span><div><button id="edPastePlace" class="c-primary">Place objects</button><button id="edPasteCancel">Cancel paste</button></div></div></section></div>`;
+  root.innerHTML=`<div class="editor-shell"><header class="editor-top"><button id="edPause" aria-label="Editor pause menu">☰</button><div><span class="c-kicker">${record.adminId?'OWNER · LIVE MAP':'MAP MAKER'} / ${U.length(map.size).toUpperCase()}</span><h2 id="edName">${E(record.name||'Untitled map')}</h2></div><span id="edSaved">Saved draft</span><button id="edUndo" title="Undo · Ctrl Z">↶ Undo</button><button id="edRedo" title="Redo · Ctrl Y">↷ Redo</button><button id="edHome" aria-label="Return view to starting point">⌂ Start</button><button id="edSave">${record.adminId?'Publish edits':'Save'}</button></header><div id="edViewport"><div class="editor-hint" id="edHint">Tap a tile, then tap to place. Pinch to zoom; two fingers pan.</div><div class="editor-nav"><button data-nav="select" class="active">Select</button><button data-nav="pan">Pan</button><button data-nav="orbit">Orbit</button><button id="edGrid" class="active">Grid</button><button id="edSnap" class="active">Snap</button><button id="edZoomIn">＋</button><button id="edZoomOut">−</button></div><div id="edTestPanel" class="editor-test-panel" hidden><span id="edTestStatus" role="status">Tap solid ground or a road to place your car.</span><div><button id="edTestLeft" aria-label="Turn test car left">↶ 15°</button><button id="edTestRight" aria-label="Turn test car right">↷ 15°</button><button id="edTestGo" class="c-primary" disabled>Start test drive</button><button id="edTestCancel">Cancel</button></div></div><div id="edSelectionBox" class="editor-selection-box" hidden></div><label class="editor-clock" for="edTime">Time of day <output id="edTimeLabel"></output><input id="edTime" type="range" min="0" max="24" step="0.25" aria-label="Time of day"><span>12 AM · 12 PM · 12 AM</span><span style="display:flex;align-items:center;gap:6px"><input id="edDayCycle" type="checkbox" style="width:20px;height:20px" aria-label="Enable ten-minute day and night cycle"> Ten-minute cycle</span></label><div id="edCoords">${U.grid()}</div></div><section class="editor-dock"><div class="editor-tabs"><button data-mode="build" class="active">Build</button><button data-mode="terrain">Terrain</button><button data-mode="edit">Edit</button><button data-mode="delete">Delete</button><button id="edTest" title="Test from here" aria-label="Test from here">▶ Test<span> from here</span></button><button id="edTray" aria-controls="edTools" aria-expanded="true" aria-label="Collapse tools"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7l6 6 6-6"/></svg></button><span id="edBudget"></span></div><div id="edTools"></div><div id="edPasteBar" class="editor-paste-bar" hidden><span id="edPasteStatus" role="status"></span><div><button id="edPastePlace" class="c-primary">Place objects</button><button id="edPasteCancel">Cancel paste</button></div></div></section></div>`;
   const $=id=>root.querySelector('#'+id),viewport=$('edViewport'),scene=new T.Scene();scene.background=new T.Color(map.template==='snow'?'#bacbd3':'#b8d9df');scene.fog=new T.Fog(scene.background,800,6000);const camera=new T.PerspectiveCamera(48,1,.2,12000),renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.outputEncoding=T.sRGBEncoding;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.85;renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;viewport.prepend(renderer.domElement);const hemi=new T.HemisphereLight(0xd8f0ff,0x65734c,1.1);scene.add(hemi);const sun=new T.DirectionalLight(0xffedcf,1.5);sun.position.set(100,180,80);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=sun.shadow.camera.bottom=-180;sun.shadow.camera.right=sun.shadow.camera.top=180;scene.add(sun);let world=new T.Group();scene.add(world);const lamps=IslaDaylight.lamps(scene);let clockEditing=false;
   function applyClock(){$('edDayCycle').checked=!!map.dayCycle;const value=map.timeOfDay??14;$('edTime').value=value;$('edTimeLabel').textContent=IslaDaylight.clock(value);const light=IslaDaylight.apply({scene,renderer,sun,hemi},value);lamps.setNight(light.night);}
   $('edDayCycle').onchange=()=>{before();map.dayCycle=$('edDayCycle').checked;dirty=true;};$('edDayCycle').onpointerdown=e=>e.stopPropagation();
@@ -18,7 +18,7 @@
   let testActive=false,testPoint=null,testNormal=new T.Vector3(0,1,0),testHeading=0,testNav=nav;
   const testArrow=new T.ArrowHelper(new T.Vector3(0,0,1),new T.Vector3(),7,0xe5ff8f,2,1.4);testArrow.visible=false;scene.add(testArrow);
   function showTestPoint(){if(!testPoint)return;const start=C.makeTestStart(map,testPoint,testNormal,testHeading);testArrow.position.set(start.x+start.up.x*.35,start.y+start.up.y*.35,start.z+start.up.z*.35);testArrow.setDirection(new T.Vector3(start.forward.x,start.forward.y,start.forward.z));testArrow.visible=true;$('edTestGo').disabled=false;$('edTestStatus').textContent='Start here · '+U.length(testPoint.x)+', '+U.length(testPoint.z)+' · Turn the arrow to face your route.';}
-  function beginTest(){reference.cancel();if(pendingPaste)cancelPaste();if(testActive){cancelTest();return;}testActive=true;testPoint=null;testArrow.visible=false;$('edTestGo').disabled=true;$('edTestStatus').textContent='Tap solid ground or a road to place your car.';testNav=nav;nav='select';root.querySelectorAll('[data-nav]').forEach(b=>b.classList.toggle('active',b.dataset.nav===nav));$('edTestPanel').hidden=false;$('edTest').classList.add('active');root.classList.add('picking-test');setHint('Tap a road or the ground for a temporary test start. Your starting diamond stays in place.');if(testPoint)showTestPoint();}
+  function beginTest(){trayOpen(true);reference.cancel();if(pendingPaste)cancelPaste();if(testActive){cancelTest();return;}testActive=true;testPoint=null;testArrow.visible=false;$('edTestGo').disabled=true;$('edTestStatus').textContent='Tap solid ground or a road to place your car.';testNav=nav;nav='select';root.querySelectorAll('[data-nav]').forEach(b=>b.classList.toggle('active',b.dataset.nav===nav));$('edTestPanel').hidden=false;$('edTest').classList.add('active');root.classList.add('picking-test');setHint('Tap a road or the ground for a temporary test start. Your starting diamond stays in place.');if(testPoint)showTestPoint();}
   function cancelTest(){testActive=false;nav=testNav;testArrow.visible=false;$('edTestPanel').hidden=true;$('edTest').classList.remove('active');root.classList.remove('picking-test');root.querySelectorAll('[data-nav]').forEach(b=>b.classList.toggle('active',b.dataset.nav===nav));setHint('Drag or tap to keep building.');}
   function pickTest(e){const r=canvas.getBoundingClientRect();pointer.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(pointer,camera);const surfaces=[ground];world.traverse(m=>{if(m.userData.testSurface)surfaces.push(m);});const h=ray.intersectObjects(surfaces,false)[0];if(!h)throw Error('Tap solid ground or a road inside the map.');const normal=h.face.normal.clone().transformDirection(h.object.matrixWorld);let owner=h.object;while(owner&&!owner.userData.objectId)owner=owner.parent;const o=map.objects.find(o=>o.id===owner?.userData.objectId);let heading=o?.rotation??theta+Math.PI;C.makeTestStart(map,h.point,normal,heading);testPoint=h.point.clone();testNormal=normal;testHeading=heading;showTestPoint();}
   function workshopState(){return {radius,theta,phi,target:target.toArray(),mode,nav:testActive?testNav:nav,selectionMode,selected,selectedIds:[...selectedIds],cell,chosen,undo,redo};}
@@ -143,6 +143,52 @@
 #edTools .ed-inspector{margin:3px 0 1px}
 }
 @media(max-width:620px) and (orientation:portrait){.editor-shell,.editor-shell:has(.ed-switch){grid-template-rows:58px minmax(0,1fr) min(46dvh,276px)}}
+
+.editor-shell #edTray{display:none}
+@media(max-width:620px) and (orientation:portrait),(max-height:540px) and (orientation:landscape){
+ #community .editor-shell{--dock:160px;--bar:58px;grid-template-rows:var(--bar) minmax(0,1fr) min(42dvh,var(--dock))}
+ #community .editor-shell:has(.ed-switch){--dock:202px}
+ #community .editor-shell #edTray{display:grid;place-items:center;min-width:38px;padding:0!important}
+ #community #edTray[aria-expanded=false] svg{transform:rotate(180deg)}
+ #community .editor-shell .editor-tabs{flex:0 0 41px;min-height:41px;padding:1px 6px;gap:3px;align-items:center}
+ #community .editor-shell .editor-tabs button{min-height:37px!important;font-size:11px!important;padding:4px 9px!important}
+ #community .editor-shell #edBudget{display:none}
+ #community .editor-shell #edTools{padding:1px 6px 3px}
+ #community .editor-shell .palette-controls{display:flex!important;align-items:center;gap:7px;margin-bottom:4px;min-height:33px}
+ #community .editor-shell .palette-controls>*{flex:none}
+ #community .editor-shell .palette-controls label{white-space:nowrap;gap:5px}
+ #community .editor-shell .palette-controls #edSearch{order:-2;width:min(37vw,182px);min-width:104px;height:32px;padding:4px 9px;font-size:13px}
+ #community .editor-shell .palette-controls #edGroup{order:-1}
+ #community .editor-shell .palette-controls select{min-height:31px!important}
+ #community .editor-shell #edTools .object-palette{padding-bottom:0;gap:5px}
+ #community .editor-shell .object-tile{min-width:80px;width:88px;min-height:71px;padding:3px!important;gap:2px}
+ #community .editor-shell .object-tile b{font-size:10px}
+ #community .editor-shell .object-tile .object-symbol{font-size:20px;line-height:22px}
+ #community .editor-shell #edTools .ed-switch{flex-wrap:nowrap;overflow-x:auto;gap:6px;white-space:nowrap;min-height:35px}
+ #community #edTools .ed-switch>*{flex:none}
+ #community #edTools .ed-switch .selection-switch{width:auto}
+ #community #edTools .ed-inspector{margin:2px 0;gap:3px}
+ #community .editor-shell #edTools .ed-axis{padding:2px 5px;column-gap:5px}
+ #community .editor-shell:has(#edTray[aria-expanded=false]){--dock:42px}
+ #community .editor-shell:has(#edTray[aria-expanded=false]) #edTools{display:none}
+}
+@media(max-height:540px) and (orientation:landscape){
+ #community .editor-shell,#community .editor-shell:has(.ed-switch){--dock:128px;--bar:50px}
+ #community .editor-shell #edTools .ed-axes{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #community .editor-shell #edTools .ed-axis{grid-template-columns:auto minmax(0,1fr) auto}
+ #community .editor-shell #edTools .ed-axis input[type=range]{grid-column:auto;grid-row:auto;height:34px}
+ #community .editor-shell #edTools .ed-axis input[type=number]{width:55px}
+ #community .editor-shell .object-tile{display:grid;grid-template-columns:25px auto;grid-template-rows:1fr 1fr;min-width:112px;width:auto;min-height:44px;height:44px;text-align:left;justify-content:start;column-gap:4px;padding:3px 8px!important}
+ #community .editor-shell .object-tile .object-symbol{grid-row:1/3}
+ #community .editor-shell .object-tile b{white-space:nowrap}
+ #community .editor-shell .palette-controls{margin-bottom:2px}
+ #community .editor-shell .editor-clock{max-height:calc(100% - 62px);overflow:auto}
+}
+@media(max-width:500px){
+ #community .editor-shell .editor-tabs button{font-size:11px!important;padding:4px 7px!important}
+ #community .editor-shell #edTest span{display:none}
+}
+@media(max-width:360px){#community .editor-shell .editor-tabs button{padding:3px 5px!important;font-size:10px!important}}
 `;root.append(style);
  function overlay(geo,y=0){
   const mat=new T.ShaderMaterial({uniforms:{strength:{value:1}},transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,side:T.DoubleSide,extensions:{derivatives:true},vertexShader:`varying vec2 coord;void main(){coord=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position+vec3(0.,.11,0.),1.);}`,fragmentShader:`uniform float strength;varying vec2 coord;float grid(float unit){vec2 p=coord/unit;vec2 w=max(fwidth(p),vec2(.001));vec2 v=abs(fract(p-.5)-.5)/w;return (1.-min(1.,min(v.x,v.y)))*(1.-smoothstep(.18,.6,max(w.x,w.y)));}void main(){float a=grid(1.)*.43+grid(10.)*.45+grid(100.)*.25;gl_FragColor=vec4(.05,.14,.19,strength*min(.8,a));}`});
@@ -155,21 +201,41 @@
   }
   groundLines.visible=liquidLines.visible=showGrid;grid.visible=false;
  }
- const gizmo=new T.Group();scene.add(gizmo);let center=new T.Vector3(),ext=new T.Vector3();
+ const gizmo=buildHandles(scene);
+ function buildHandles(parent){
+  const gizmo=new T.Group();parent.add(gizmo);
  for(const [axis,color]of [['x',0xff705b],['y',0xc6fa73],['z',0x53c9ff]])for(const sign of [-1,1]){
   const a=new T.Group(),dir=new T.Vector3();dir[axis]=sign;a.userData={axis,dir,sign};
   const mat=new T.MeshBasicMaterial({color:new T.Color(color).convertSRGBToLinear(),toneMapped:false,depthTest:false,depthWrite:false,transparent:true}),stem=new T.Mesh(new T.CylinderGeometry(.072,.072,.66,10),mat),tip=new T.Mesh(new T.ConeGeometry(.205,.46,16),mat);
   stem.position.y=.33;tip.position.y=.84;stem.renderOrder=tip.renderOrder=995;a.add(stem,tip);a.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),dir);gizmo.add(a)
  }
+  gizmo.visible=false;return gizmo;
+ }
  function updateHandles(){
   gizmo.visible=mode==='edit'&&nav==='select'&&selectedIds.size>0&&selectionMode==='object'&&!pendingPaste&&!testActive;
   if(!gizmo.visible)return;
-  selection.box.getCenter(center);selection.box.getSize(ext).multiplyScalar(.5);
-  let size=camera.position.distanceTo(center)*Math.tan(camera.fov*Math.PI/360)*88/Math.max(100,viewport.clientHeight);
+  layoutHandles(gizmo,selection.box);
+ }
+ function layoutHandles(gizmo,bounds,scale=1){
+  const center=bounds.getCenter(new T.Vector3()),ext=bounds.getSize(new T.Vector3()).multiplyScalar(.5);
+  let size=camera.position.distanceTo(center)*Math.tan(camera.fov*Math.PI/360)*88*scale/Math.max(100,viewport.clientHeight);
   for(let a of gizmo.children){const {axis,dir}=a.userData;a.position.copy(center).addScaledVector(dir,ext[axis]+size*.3);a.scale.setScalar(size)}
   gizmo.updateMatrixWorld(true)
  }
  function canvasPoint(p){const r=canvas.getBoundingClientRect(),v=p.clone().project(camera);return new T.Vector2((v.x+1)*r.width/2+r.left,(1-v.y)*r.height/2+r.top)}
+ function pickHandle(gizmo,e){
+  const pt=new T.Vector2(e.clientX,e.clientY);let choice=null,min=e.pointerType==='touch'?26:17;
+  for(const a of gizmo.children){const {dir,axis}=a.userData,start=canvasPoint(a.position),v=canvasPoint(a.position.clone().addScaledVector(dir,a.scale.x)).sub(start);
+    const d=pt.distanceTo(start.clone().addScaledVector(v,M.clamp(pt.clone().sub(start).dot(v)/Math.max(1,v.lengthSq()),.1,1)));
+    if(d<min){min=d;choice={axis,dir,v:v.multiplyScalar(1/a.scale.x),sign:a.userData.sign}}
+  }
+  return choice;
+ }
+ function moveDistance(e,action){
+  const delta=new T.Vector2(e.clientX,e.clientY).sub(action.pt);
+  const step=snap?1:.01;
+  return Math.round(delta.dot(action.v)/Math.max(.001,action.v.lengthSq())/step)*step*action.sign
+ }
  function beginOp(e){
   if(reference.begin(e)){op={id:e.pointerId,reference:true};return true}
   if(nav!=='select'||testActive||pendingPaste||e.button!==0)return false;
@@ -178,11 +244,7 @@
    before();op={id:e.pointerId,paint:true,level:height(p.x,p.z)};brushAt(e);return true
   }
   updateHandles();if(!gizmo.visible)return false;
-  const pt=new T.Vector2(e.clientX,e.clientY);let choice=null,min=e.pointerType==='touch'?26:17;
-  for(const a of gizmo.children){const {dir,axis}=a.userData,start=canvasPoint(a.position),v=canvasPoint(a.position.clone().addScaledVector(dir,a.scale.x)).sub(start);
-    const d=pt.distanceTo(start.clone().addScaledVector(v,M.clamp(pt.clone().sub(start).dot(v)/Math.max(1,v.lengthSq()),.1,1)));
-    if(d<min){min=d;choice={axis,dir,v:v.multiplyScalar(1/a.scale.x),sign:a.userData.sign}}
-  }
+  const choice=pickHandle(gizmo,e),pt=new T.Vector2(e.clientX,e.clientY);
   if(!choice)return false;
   const list=selectedObjects();if(choice.axis==='y'&&list.some(o=>o.type==='car'&&o.locked!==true)){C.toast('Lock the traffic car before lifting it.',true);return true}
   op={...choice,id:e.pointerId,pt,list:list.map(o=>({o,old:{...o},start:groups.get(o.id).position.clone()}))};return true;
@@ -203,7 +265,7 @@
   if(op.reference)return reference.move(e);if(op.paint)return brushAt(e);
   const delta=new T.Vector2(e.clientX,e.clientY).sub(op.pt);if(!op.moved&&delta.length()<3)return;
   if(!op.moved){before();op.moved=true}
-  const k=op.axis,step=snap?1:.01,units=Math.round(delta.dot(op.v)/Math.max(.001,op.v.lengthSq())/step)*step*op.sign;
+  const k=op.axis,units=moveDistance(e,op);
   for(let {o,old,start}of op.list){
     const lim=map.size/2;o[k]=M.clamp(old[k]+units,k==='y'?-200:-lim,k==='y'?650:lim);
     const g=groups.get(o.id);g.position.copy(start);g.position[k]+=o[k]-old[k];
@@ -249,7 +311,7 @@
     const signature=()=>JSON.stringify(list.map(v=>[v.id,v.x,v.y,v.z,v.pitch,v.rotation,v.roll,v.sx,v.sy,v.sz,v.scale,v.align,v.locked,v.surface,v.customColor,v.color,v.text,v.rows,v.sides]));
     if(!many||frameData?.stamp!==signature()){
       const angles=many?[0,0,0]:[first.pitch,first.rotation,first.roll].map(x=>((x||0)*180/Math.PI)%360);
-      frameData={stamp:signature(),base:list.map(v=>({...v})),angles,scale:many?[1,1,1]:[first.sx||1,first.sy||1,first.sz||1]};
+      frameData={stamp:signature(),base:list.map(v=>({...v})),angles,scale:many?[1,1,1]:['sx','sy','sz'].map(k=>first.scale*(first[k]||1))};
     }
     const f=frameData,bar=panel.querySelector('.ed-switch');
     const tabs=document.createElement('div');tabs.className='ed-tabs';
@@ -282,11 +344,11 @@
     body.classList.add('ed-axes');
     const limits=['sx','sy','sz'].map(k=>{
       if(!scale)return [-360,360];
-      if(!many)return [.25,4];
-      const sizes=f.base.map(v=>v[k]||1);
-      return [Math.max(.25,.25/Math.min(...sizes)),Math.min(4,4/Math.max(...sizes))];
+      if(!many)return [.125,8];
+      const sizes=f.base.map(v=>v.scale*(v[k]||1));
+      return [Math.max(.125,.125/Math.min(...sizes)),Math.min(8,8/Math.max(...sizes))];
     });
-    body.innerHTML=names.map((name,i)=>`<div class="ed-axis"><label for="edAxis${i}"><b>${'XYZ'[i]}</b>${name}</label><input id="edAxis${i}" aria-label="${name}" type="range" min="${limits[i][0]}" max="${limits[i][1]}" step="${scale?.01:1}"><div><input type="number" step="any" aria-label="Exact ${name.toLowerCase()}" inputmode="decimal">${scale?'×':'°'}</div></div>`).join('');
+    body.innerHTML=names.map((name,i)=>`<div class="ed-axis"><label for="edAxis${i}"><b>${'XYZ'[i]}</b>${name}</label><input id="edAxis${i}" aria-label="${name}" type="range" min="${limits[i][0]}" max="${limits[i][1]}" step="${scale?(many?'any':.005):1}"><div><input type="number" step="any" aria-label="Exact ${name.toLowerCase()}" inputmode="decimal">${scale?'×':'°'}</div></div>`).join('');
     const rows=[...body.children];
     function display(value){rows.forEach((row,i)=>{const v=Number(value[i].toFixed(3));row.querySelector('[type=range]').value=v;row.querySelector('[type=number]').value=v})}
     display(f[key]);
@@ -381,7 +443,7 @@
   function cancelPaste(){pendingPaste=null;removeGhost();$('edPasteBar').hidden=true;root.classList.remove('pasting-objects');setHint('Select objects to edit, copy or duplicate.');renderBox();}
   function makeEditorObject(o){if(M.types[o.type].group!=='Roads')return A.object(o,height,true);const g=new T.Group();g.userData.objectId=o.id;for(const r of M.objectRoads(o,height))g.add(A.roadMesh(r,height));return g;}
   function positionPaste(point){if(!pendingPaste)return;pendingPaste.at={x:Math.round(point.x*4)/4,y:point.y,z:Math.round(point.z*4)/4};let i=0;pendingPaste.objects=S.paste(map,pendingPaste.clip,pendingPaste.at,()=> 'preview-'+i++);let error='';try{S.append(map,pendingPaste.objects);}catch(e){error=e.message;}pendingPaste.error=error;removeGhost();pasteGhost=new T.Group();for(const o of pendingPaste.objects)pasteGhost.add(makeEditorObject(o));pasteGhost.traverse(mesh=>{if(mesh.material){const materials=[].concat(mesh.material);for(const material of materials){material.transparent=true;material.opacity=.45;material.depthWrite=false;if(error&&material.color)material.color.set('#ed685a');}mesh.castShadow=false;}});scene.add(pasteGhost);$('edPastePlace').disabled=!!error;$('edPasteStatus').textContent=error||pendingPaste.objects.length+' copied objects · tap or drag on the map to position';}
-  function beginPaste(clip=clipboard.read(),at=null){reference.cancel();if(!clip)throw Error('Copy some objects first.');if(testActive)cancelTest();cancelPaste();pendingPaste={clip};mode='edit';selectionMode='object';chosen=null;setNav('select');root.classList.add('pasting-objects');$('edPasteBar').hidden=false;const point=at||{x:target.x,y:height(target.x,target.z),z:target.z};positionPaste(point);setHint('Position the transparent group, then tap Place. Pinch or use two fingers to move the view.');tools();}
+  function beginPaste(clip=clipboard.read(),at=null){trayOpen(true);reference.cancel();if(!clip)throw Error('Copy some objects first.');if(testActive)cancelTest();cancelPaste();pendingPaste={clip};mode='edit';selectionMode='object';chosen=null;setNav('select');root.classList.add('pasting-objects');$('edPasteBar').hidden=false;const point=at||{x:target.x,y:height(target.x,target.z),z:target.z};positionPaste(point);setHint('Position the transparent group, then tap Place. Pinch or use two fingers to move the view.');tools();}
   function placePaste(){if(!pendingPaste||pendingPaste.error)throw Error(pendingPaste?.error||'Choose a valid location.');const objects=S.paste(map,pendingPaste.clip,pendingPaste.at,()=>crypto.randomUUID()),next=S.append(map,objects);before();map=next;cancelPaste();selectedIds=new Set(objects.map(o=>o.id));selected=objects.at(-1).id;cell=null;changed();tools();C.toast('Placed '+objects.length+' objects. Undo removes the whole paste.');}
   function duplicateSelection(){const clip=copySelection(),pivot=S.center(selectedObjects().filter(o=>o.type!=='spawn'),height);beginPaste(clip,{x:pivot.x+5,y:height(pivot.x+5,pivot.z+5),z:pivot.z+5});}
 
@@ -434,6 +496,7 @@
   function place(e){if(!chosen)return;const h=hit(e);if(!h)return;const x=snap?Math.round(h.point.x):h.point.x,z=snap?Math.round(h.point.z):h.point.z;{if(map.objects.length>=5000)throw Error('Object limit reached.');before();if(chosen==='spawn'){Object.assign(map.objects.find(o=>o.type==='spawn'),{x,z});}else map.objects.push({id:crypto.randomUUID(),locked:!!$("edPlaceFixed")?.checked,align:true,type:chosen,x,z,y:0,rotation:0,pitch:0,roll:0,scale:1,text:chosen==='text'||M.types[chosen].group==='Signs'?'Your text':undefined,surface:$('edSurface')?.value||'asphalt',color:M.defaultColor(chosen,$('edSurface')?.value),customColor:false});}changed();}
   const canvas=renderer.domElement;
   const reference=globalThis.installIslaReference({viewport,canvas,header:root.querySelector('.editor-top'),camera,renderer,
+   buildHandles,layoutHandles,pickHandle,moveDistance,
    worldState:()=>({map,groups,height,water,terrain:ground}),
    aim:()=>({center:target,radius,theta}),
    focus:(p,d)=>{target.copy(p);radius=d;refreshGrid()},
@@ -452,6 +515,13 @@
   let saving=false;async function save(kind){if(saving)return;saving=true;try{if(kind==='exit'&&!record.name){const values=await C.nameMap(record);if(!values)return;Object.assign(record,values);$('edName').textContent=record.name;}record=await C.saveDraft({...record,document:map,preview:preview()});dirty=false;$('edSaved').textContent='Saved '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});if(!C.query.get('id'))historyReplace();if(kind==='play'||kind==='test'){if(kind==='play'&&M.spawnPoint(map).y<.3)throw Error('Use Terrain → Add land under the starting diamond before driving.');if(kind==='test'&&!testPoint)throw Error('Tap a road or solid ground to choose your test start.');const start=kind==='test'?C.makeTestStart(map,testPoint,testNormal,testHeading):null;C.rememberWorkshop(record.id,record.document,workshopState(),start);C.go({map:'custom',draft:record.id,...(start?{test:'1'}:{})});}if(kind==='exit')C.go({view:record.adminId?'owner':'maker'});return record;}finally{saving=false;}}
   function historyReplace(){const u=new URL(location.href);u.searchParams.set('id',record.id);u.searchParams.delete('template');u.searchParams.delete('size');u.searchParams.delete('slot');window.history.replaceState({},'',u);C.query=new URLSearchParams(u.search);}
   async function pause(){if(pendingPaste)cancelPaste();const choice=await C.modal('Map Maker','',[{label:'Test from here',value:'testHere'},{label:'Save and play map',value:'play',primary:true},{label:'Save and exit map',value:'exit'},{label:'Save map',value:'save'},{label:'Back to editor',value:null}]);if(choice)try{if(choice==='testHere'){if(!testActive)beginTest();}else await save(choice);}catch(e){C.toast(e.message,true);}}
+  const tray=$('edTray');
+  function trayOpen(expanded){
+    tray.setAttribute('aria-expanded',String(expanded));
+    tray.setAttribute('aria-label',expanded?'Collapse tools':'Expand tools');
+  }
+  tray.onclick=()=>trayOpen(tray.getAttribute('aria-expanded')==='false');
+  root.querySelector('.editor-tabs').addEventListener('click',e=>{if(!tray.contains(e.target))trayOpen(true)},true);
   $('edTools').after($('edTestPanel'));$('edTest').onclick=beginTest;$('edTestCancel').onclick=cancelTest;$('edTestLeft').onclick=()=>{testHeading-=Math.PI/12;showTestPoint();};$('edTestRight').onclick=()=>{testHeading+=Math.PI/12;showTestPoint();};$('edTestGo').onclick=action(()=>save('test'));
   $('edPastePlace').onclick=action(placePaste);$('edPasteCancel').onclick=cancelPaste;
   $('edPause').onclick=pause;$('edSave').onclick=action(()=>save('save'));window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});setInterval(()=>{if(dirty&&!saving&&!record.adminId)save('save').catch(e=>{$('edSaved').textContent='Could not autosave';});},30000);

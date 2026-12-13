@@ -104,7 +104,7 @@ globalThis.IslaReferenceKit=function referenceKit(T){
  }
  return {bake,measure,pose,normalAt,overlaps,blocked};
 };
-globalThis.installIslaReference=function installReference({viewport,header,worldState,camera,renderer,aim,focus,canvas,usable,toast}){
+globalThis.installIslaReference=function installReference({viewport,header,worldState,camera,renderer,aim,focus,canvas,usable,toast,buildHandles,layoutHandles,pickHandle,moveDistance}){
  const T=THREE,W=Isla,M=IslaMaker,U=W.units,K=globalThis.IslaReferenceKit(T),V=T.Vector3;
  const wrap=document.createElement('div');
  wrap.innerHTML=`<button type="button" id="edReference" title="Reference car" aria-label="Reference car" aria-expanded="false" aria-controls="refPanel"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l2.8-6h12.4l2.8 6M3 10h18l1 3v5H2v-5zM4 18v2m16-2v2M5 14h2m10 0h2M2 8l2 1m18-1-2 1"/></svg><span>Reference car</span><b aria-hidden="true" hidden>+</b></button>
@@ -113,7 +113,7 @@ globalThis.installIslaReference=function installReference({viewport,header,world
  <select id="refModel" aria-label="Reference model"></select>
  <div class="refSize">${['Length','Width','Height'].map(name=>`<div>${name}<b id="ref${name}"></b></div>`).join('')}</div>
  <div class="refRanges"><label>Rotation<input id="refYaw" type="range" min="0" max="360" step="1" value="0"><output id="refDegrees">0°</output></label><label>Opacity<input id="refAlpha" type="range" min="15" max="90" value="64"><output id="refPercent">64%</output></label></div>
- <div class="refActions"><button id="refPick" aria-pressed="false">Place</button><button id="refFocus">Focus</button><button id="refLock" aria-pressed="false">Lock</button><button id="refShow">Hide</button></div>
+ <div class="refActions"><button id="refPick" aria-pressed="false">Place</button><button id="refArrows" aria-pressed="false" title="Move the car along X, Y or Z">Arrows</button><button id="refFocus">Focus</button><button id="refLock" aria-pressed="false">Lock</button><button id="refShow">Hide</button></div>
  </aside>`;
  const button=wrap.firstElementChild,panel=wrap.lastElementChild;
  header.insertBefore(button,header.querySelector('#edUndo'));viewport.append(panel);
@@ -127,6 +127,12 @@ globalThis.installIslaReference=function installReference({viewport,header,world
  let shown=false,locked=false,placing=false,model=null,body=null,yaw=0,support=null,collision=null,dirty=true,drag=null;
  let cache=null,compute=true,relevel=false,first=true;
  scene.add(rig);
+ const handles=buildHandles(scene),bounds=new T.Box3();
+ let arrows=false,free=false;
+ function positionHandles(){
+  handles.visible=shown&&arrows&&!placing&&!locked&&usable();
+  if(handles.visible)layoutHandles(handles,bounds.copy(model.bounds).applyMatrix4(rig.matrixWorld),.89);
+ }
  function index(){
   if(!dirty)return;
   const {map,groups}=worldState();cache=[];
@@ -168,7 +174,7 @@ globalThis.installIslaReference=function installReference({viewport,header,world
   return hit&&hit.p.y>=floor.p.y-.08?hit:floor;
  }
  function commit(hit){
-  origin.copy(hit.p);normal.copy(hit.n);support=hit.id;relevel=false;compute=true;
+  free=false;origin.copy(hit.p);normal.copy(hit.n);support=hit.id;relevel=false;compute=true;
  }
  function setRay(x,y){
   const r=canvas.getBoundingClientRect();
@@ -193,6 +199,8 @@ globalThis.installIslaReference=function installReference({viewport,header,world
   $('Show').textContent=shown?'Hide':'Show';
   $('Lock').textContent=locked?'Unlock':'Lock';$('Lock').setAttribute('aria-pressed',String(locked));
   $('Pick').textContent=active?'Cancel':'Place';$('Pick').setAttribute('aria-pressed',String(active));
+  $('Arrows').disabled=!shown||locked;
+  $('Arrows').setAttribute('aria-pressed',String(arrows));
   $('Pick').disabled=$('Yaw').disabled=locked||!shown;
   $('Lock').disabled=$('Focus').disabled=$('Alpha').disabled=!shown;
   const label=!shown?'Hidden':active?'Tap map':collision?'Overlap':'Clear';
@@ -205,7 +213,7 @@ globalThis.installIslaReference=function installReference({viewport,header,world
  function sync(){
   if(!shown||!model||!compute)return;
   index();
-  if(relevel){if(!locked)commit(support?at(origin.x,origin.z,support):ground(origin.x,origin.z));relevel=false}
+  if(relevel){if(!locked&&!free)commit(support?at(origin.x,origin.z,support):ground(origin.x,origin.z));relevel=false}
   K.pose(rig,origin,normal,yaw);
   collision=K.blocked(rig,model,cache,support);
   mat.color.set(collision?0xff372b:0x24e5fe).convertSRGBToLinear();
@@ -239,10 +247,19 @@ globalThis.installIslaReference=function installReference({viewport,header,world
  $('Yaw').oninput=e=>{if(locked)return;yaw=e.target.valueAsNumber*Math.PI/180;$('Degrees').textContent=e.target.value+'°';compute=true;sync()};
  $('Focus').onclick=()=>{placing=false;focus(origin.clone().addScaledVector(normal,model.dim.y/2),Math.max(12,model.dim.length()*2.5));refresh()};
  $('Lock').onclick=()=>{locked=!locked;placing=false;drag=null;refresh()};
+ $('Arrows').onclick=()=>{arrows=!arrows;refresh()};
  $('Pick').onclick=()=>{if(!locked){placing=!placing;refresh()}};
  function begin(e){
   if(!shown||locked||e.button!==0||!usable())return false;
   sync();
+  positionHandles();
+  if(handles.visible){
+   const grip=pickHandle(handles,e);
+   if(grip){
+    drag={...grip,pt:new T.Vector2(e.clientX,e.clientY),start:origin.clone(),normal:normal.clone()};
+    return true;
+   }
+  }
   const base=origin.clone().project(camera),r=canvas.getBoundingClientRect(),x=r.left+(1+base.x)*r.width/2,y=r.top+(1-base.y)*r.height/2;
   setRay(e.clientX,e.clientY);
   if(!placing&&!ray.intersectObject(body,false).length&&(base.z>1||base.z< -1||Math.hypot(e.clientX-x,e.clientY-y)>(e.pointerType==='touch'?19:9)))return false;
@@ -250,12 +267,23 @@ globalThis.installIslaReference=function installReference({viewport,header,world
   if(placing){placing=false;moveTo(e.clientX,e.clientY);refresh()}
   return true;
  }
- function move(e){if(drag&&!locked)moveTo(e.clientX+drag.dx,e.clientY+drag.dy)}
+ function move(e){
+  if(!drag||locked)return;
+  if(!drag.axis)return moveTo(e.clientX+drag.dx,e.clientY+drag.dy);
+  const k=drag.axis,half=worldState().map.size/2,p=drag.start.clone();
+  p[k]=M.clamp(p[k]+moveDistance(e,drag),k==='y'?-200:-half,k==='y'?1250:half);
+  const floor=ground(p.x,p.z);
+  if(p.y<=floor.p.y+.001)commit(floor);
+  else{
+   free=true;support=null;origin.copy(p);normal.copy(drag.normal);compute=true;
+  }
+  sync();
+ }
  function end(){drag=null}
  function cancel(){if(!placing)return false;placing=false;refresh();return true}
  function draw(){
   if(!shown||!usable(true))return;
-  sync();const auto=renderer.autoClear;
+  sync();positionHandles();const auto=renderer.autoClear;
   try{
    renderer.autoClear=false;
    if(collision)renderer.clearDepth();

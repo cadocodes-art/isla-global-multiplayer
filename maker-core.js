@@ -17,7 +17,7 @@
   if(!finite(input.timeOfDay??14,0,24))throw Error('Choose a time between 12 AM and 12 AM.');
   if(input.objects.filter(o=>['seesaw','basketball','soccerball','bowlingball','foam','cannon'].includes(o.type)).length>128)throw Error('Map limit: 128 moving Playplace objects.');
   const half=input.size/2,ids=new Set();let spawns=0,cars=0;
-  const objects=input.objects.map(o=>{if(!o||!Object.hasOwn(types,o.type)||typeof o.id!=='string'||o.id.length>64||ids.has(o.id)||!finite(o.x,-half,half)||!finite(o.z,-half,half)||!finite(o.y??0,-200,650)||!finite(o.pitch??0,-Math.PI*20,Math.PI*20)||!finite(o.roll??0,-Math.PI*20,Math.PI*20)||!finite(o.scale,.25,4)||!finite(o.rotation,-Math.PI*20,Math.PI*20))throw Error('An object has invalid placement or scale.');if(o.text!==undefined&&(typeof o.text!=='string'||o.text.length>75||/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(o.text)))throw Error('Sign text can contain up to 75 characters.');ids.add(o.id);if(o.type==='spawn')spawns++;if(o.type==='car')cars++;return {id:o.id,type:o.type,x:o.x,z:o.z,y:o.y||0,rotation:o.rotation,pitch:o.pitch||0,roll:o.roll||0,scale:o.scale,...options(o),text:o.type==='text'||types[o.type].group==='Signs'?(o.text??'Your text'):undefined,customColor:!!o.customColor,surface:o.surface==='stone'?'stone':'asphalt',color:/^#[0-9a-f]{6}$/i.test(o.color||'')?o.color:defaultColor(o.type,o.surface)};});
+  const objects=input.objects.map(o=>{if(!o||!Object.hasOwn(types,o.type)||typeof o.id!=='string'||o.id.length>64||ids.has(o.id)||!finite(o.x,-half,half)||!finite(o.z,-half,half)||!finite(o.y??0,-200,650)||!finite(o.pitch??0,-Math.PI*20,Math.PI*20)||!finite(o.roll??0,-Math.PI*20,Math.PI*20)||!finite(o.scale,.125,8)||!finite(o.rotation,-Math.PI*20,Math.PI*20))throw Error('An object has invalid placement or scale.');if(o.text!==undefined&&(typeof o.text!=='string'||o.text.length>75||/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(o.text)))throw Error('Sign text can contain up to 75 characters.');ids.add(o.id);if(o.type==='spawn')spawns++;if(o.type==='car')cars++;return {id:o.id,type:o.type,x:o.x,z:o.z,y:o.y||0,rotation:o.rotation,pitch:o.pitch||0,roll:o.roll||0,scale:o.scale,...options(o),text:o.type==='text'||types[o.type].group==='Signs'?(o.text??'Your text'):undefined,customColor:!!o.customColor,surface:o.surface==='stone'?'stone':'asphalt',color:/^#[0-9a-f]{6}$/i.test(o.color||'')?o.color:defaultColor(o.type,o.surface)};});
   if(spawns!==1)throw Error('Place exactly one starting diamond.');if(cars>64)throw Error('A map can have up to 64 traffic cars.');
   const terrain=input.terrain.map(s=>{if(!s||!finite(s.x,-half,half)||!finite(s.z,-half,half)||!finite(s.radius,.5,160)||!finite(s.height,-80,600))throw Error('Invalid terrain elevation.');return {x:Math.round(s.x),z:Math.round(s.z),radius:s.radius,height:s.height,...(finite(s.soft,.05,1)?{soft:s.soft}:{}),...(Object.hasOwn(textures,s.material)?{material:s.material}:{}),...(['water','lava'].includes(s.fluid)?{fluid:s.fluid}:{})};});
   if(!input.paint||typeof input.paint!=='object'||Array.isArray(input.paint)||Object.keys(input.paint).length>12000)throw Error('Map limit: 12,000 painted squares.');
@@ -32,7 +32,7 @@
   if(o.locked===false&&o.type!=='spawn')extra.locked=false;
   if(o.type==='car'&&o.locked===true)extra.locked=true;
   if(o.align===true)extra.align=true;
-  for(let k of ['sx','sy','sz'])if(o[k]!=null&&o[k]!==1){if(!finite(o[k],.25,4))throw Error('Choose a dimension between 0.25 and 4.');extra[k]=o[k]}
+  for(let k of ['sx','sy','sz'])if(o[k]!=null&&o[k]!==1){const total=o[k]*o.scale,legacy=finite(o.scale,.25,4)&&finite(o[k],.25,4);if(!finite(o[k],.125,8)||(!legacy&&!finite(total,.125,8)))throw Error('Choose a dimension between 0.125 and 8.');extra[k]=o[k]}
   if(['flatPoly','polygon'].includes(o.type)){extra.sides=clamp(Math.floor(Number(o.sides)||6),3,32);if(o.type==='polygon')extra.rows=clamp(Math.floor(Number(o.rows)||5),2,24)}
   return extra
  }
@@ -125,10 +125,11 @@
     const w=t.w*o.scale*(o.sx||1),d=t.d*o.scale*(o.sz||1),y=t.h*o.scale*(o.sy||1);
     const p={x:o.x,y:h(o.x,o.z)+(o.y||0),z:o.z};
     const b={...p,p,o,w,d,h:y,i:bodies.length,r:Math.hypot(w,d,raised(o)?y*2:0)/2+4,vx:0,vy:0,vz:0,fixed,mass:clamp(Math.pow(w*d*y,.66)*.21,.25,75),building:t.group==='Buildings',road:t.group==='Roads'||o.type==='ramp',special:['tunnel','hoop','cannon','seesaw'].includes(o.type),axes:[{x:1,y:0,z:0},{x:0,y:1,z:0},{x:0,y:0,z:1}].map(a=>rotate(o,a))};
-    bodies.push(b);index(b);if(!fixed)active.add(b)
+    b.faces=faces(b);bodies.push(b);index(b);if(!fixed)active.add(b)
   }
   function local(b,x,y,z){return b.axes.map(a=>(x-b.x)*a.x+(y-b.y)*a.y+(z-b.z)*a.z)}
   function surface(b,x,z){
+    if(b.faces)return deck(b,x,z)?.y??-Infinity;
     if(b.dead||b.special||b.o.type==='text'||b.axes[1].y<.2)return -Infinity;
     const n=b.axes[1],dy=(b.h-(x-b.x)*n.x-(z-b.z)*n.z)/n.y,[u,,v]=local(b,x,b.y+dy,z),a=u*2/b.w,d=v*2/b.d,r=Math.hypot(a,d);
     if(Math.abs(a)>1||Math.abs(d)>1)return -Infinity;
@@ -139,14 +140,66 @@
     if(type==='ring'||b.road)return -Infinity;
     return b.y+dy
   }
+  // Flat faces on builder solids can serve as roads, even when a wall is laid on its side.
+  // Use the same local axes as the mesh and reserve the side response for tall edges.
+  function faces(b){
+    const round=b.o.type==='flatPoly'||b.o.type==='pole';
+    if(!round&&!['cube','wall','foam'].includes(b.o.type)&&!(b.building&&raised(b.o)))return null;
+    const low=[-b.w/2,0,-b.d/2],high=[b.w/2,b.h,b.d/2],result=[];
+    for(let i=0;i<3;i++){
+      const n=b.axes[i];if(round&&i!==1||Math.abs(n.y)<.50)continue;
+      result.push({i,n,plane:n.y>0?high[i]:low[i],low,high,round,slope:{x:-n.x/n.y,z:-n.z/n.y}});
+    }
+    return result;
+  }
+  function deck(b,x,z,reach=0){
+    if(!b.faces||b.dead||b.buildingRef?.collapsed)return null;
+    let best=null;
+    for(const f of b.faces){
+      const n=f.n;
+      let y=b.y+(f.plane-(x-b.x)*n.x-(z-b.z)*n.z)/n.y;
+      const pos=local(b,x,y,z);
+      let dx=0,dz=0,inside=true;
+      for(let i=0;i<3;i++)if(i!==f.i){
+        const delta=clamp(pos[i],f.low[i],f.high[i])-pos[i];
+        if(Math.abs(delta)<1e-6)continue;
+        if(!reach){inside=false;break}
+        dx+=b.axes[i].x*delta;dz+=b.axes[i].z*delta;y+=b.axes[i].y*delta;
+      }
+      if(!inside||dx*dx+dz*dz>reach*reach)continue;
+      if(f.round){
+        const u=2*pos[0]/b.w,v=2*pos[2]/b.d,count=b.o.type==='pole'?16:b.o.sides||6;
+        const half=Math.PI/count,angle=Math.atan2(u,v);
+        const radial=Math.hypot(u,v)*Math.cos(angle-(2*Math.floor(angle/(2*half))+1)*half);
+        if(radial>Math.cos(half)+1e-6+2*reach/Math.min(b.w,b.d))continue;
+      }
+      if(!best||y>best.y)best={y,slope:f.slope,slab:true};
+    }
+    return best;
+  }
   function support(c){
-    let y=-Infinity;
-    for(const b of bins.get(key(c.x,c.z))||[]){if(b.building||b.road)continue;const v=surface(b,c.x,c.z);if(c.y>=v-.75&&c.vy<=4)y=Math.max(y,v)}
-    return Number.isFinite(y)?{y}:null
+    let best=null;
+    for(const b of bins.get(key(c.x,c.z))||[]){
+      if(b.building&&!b.faces||b.road||b.dead)continue;
+      const hit=b.faces?deck(b,c.x,c.z):{y:surface(b,c.x,c.z)};
+      if(!hit||!Number.isFinite(hit.y)||best&&hit.y<=best.y)continue;
+      if(hit.slope){
+        const rise=hit.slope.x*(c.vx||0)+hit.slope.z*(c.vz||0);
+        const gap=c.y-hit.y-.12;
+        // Compare vertical speed with the rising surface. A fast ascent isn't a jump.
+        if(gap<-.56||((c.vy||0)>Math.max(0,rise)+4&&gap>.12))continue;
+      }else if(c.y<hit.y-.75||c.vy>4)continue;
+      best=hit;
+    }
+    return best;
   }
   function contact(b,c,s){
     const size=s?.size||1,r=.89*size;
     if(b.dead||b.fixed&&b.special||b.o.type==='text'||(b.fixed&&b.o.type!=='car'&&types[b.o.type].group!=='Basics'&&!root.IslaV24?.kinds[b.o.type]))return;
+    if(b.faces){
+      const top=deck(b,c.x,c.z)||deck(b,c.x,c.z,2.5*size);
+      if(top&&c.y+.44>=top.y)return;
+    }
     for(const t of [1.32,0,-1.32]){
      const x=c.x+Math.sin(c.yaw)*t*size,z=c.z+Math.cos(c.yaw)*t*size,[u,v,w]=local(b,x,c.y+r,z);
      if(v< -r||v>b.h+r||Math.abs(u)>b.w/2+r||Math.abs(w)>b.d/2+r)continue;
@@ -161,7 +214,12 @@
       const direction=type==='cup'&&rad<.92?-1:1;a=direction*u/(Math.hypot(u,w)||1);d=direction*w/(Math.hypot(u,w)||1);
       depth=Math.min(depth,Math.abs(rad-(direction===1?1:.85))*Math.min(b.d,b.w)*.5+r)
      }
-     return {nx:a*b.axes[0].x+d*b.axes[2].x,nz:a*b.axes[0].z+d*b.axes[2].z,depth}
+     const nx=a*b.axes[0].x+d*b.axes[2].x,nz=a*b.axes[0].z+d*b.axes[2].z;
+     // Resolve a blocking edge along its horizontal unit normal. A tilted
+     // solid otherwise retains part of the speed into a wall every step.
+     const len=b.faces?Math.hypot(nx,nz):1;
+     if(len<.01)continue;
+     return {nx:nx/len,nz:nz/len,depth:depth/Math.max(.5,len)}
     }
   }
   function collide(c,s,move){
@@ -197,7 +255,13 @@
   for(const b of bodies)if(b.special&&!b.fixed){const group=items.filter(k=>k.id===b.o.id),pos={...b.p},prior=b.sync;
     b.sync=()=>{for(const g of group){g.x+=b.x-pos.x;g.y+=b.y-pos.y;g.z+=b.z-pos.z}Object.assign(pos,{x:b.x,y:b.y,z:b.z});prior?.()}
   }}
-  return {bodies,snapshot,step,apply,support,collide,bindProps}
+  const roofs=new Map(bodies.filter(b=>b.building&&b.faces).map(b=>[b.o.id,b]));
+  function onRoof(id,c,size){
+    const b=roofs.get(id);if(!b)return false;
+    const face=deck(b,c.x,c.z)||deck(b,c.x,c.z,2.5*size);
+    return !!face&&c.y+.44>=face.y;
+  }
+  return {bodies,snapshot,step,apply,support,collide,bindProps,onRoof}
  }
 
  function compact(m){
