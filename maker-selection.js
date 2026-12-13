@@ -13,5 +13,35 @@
  }
  function projectedIds(groups,camera,rect,width,height){const result=[];for(const [id,group]of groups){if(!group.visible)continue;const box=new T.Box3().setFromObject(group),mid=box.getCenter(new T.Vector3()).project(camera);if(mid.z< -1||mid.z>1)continue;const points=[];for(const x of [box.min.x,box.max.x])for(const y of [box.min.y,box.max.y])for(const z of [box.min.z,box.max.z]){const p=new T.Vector3(x,y,z).project(camera);points.push({x:(p.x+1)*width/2,y:(1-p.y)*height/2});}const left=Math.min(...points.map(p=>p.x)),right=Math.max(...points.map(p=>p.x)),top=Math.min(...points.map(p=>p.y)),bottom=Math.max(...points.map(p=>p.y));if(right>=rect.left&&left<=rect.right&&bottom>=rect.top&&top<=rect.bottom)result.push(id);}return result;}
  function clipboard(storage,key){let memory=null;return {read(){try{const raw=storage.getItem(key);if(raw)memory=validateClipboard(JSON.parse(raw));}catch{}return memory&&clone(memory);},write(value){memory=validateClipboard(value);try{storage.setItem(key,JSON.stringify(memory));return true;}catch{return false;}}};}
- const api={chosen,center,copy,paste,append,transform,projectedIds,clipboard,validateClipboard};root.IslaMakerSelection=api;if(typeof module!=='undefined')module.exports=api;
+ function adjust(objects,h,size,{scale,angles,manual=false,reset=false}) {
+  const many=objects.length>1,pivot=many?center(objects,h):null;
+  const [ax,ay,az]=angles.map(n=>n*Math.PI/180),turn=new T.Quaternion().setFromEuler(new T.Euler(ax,ay,az,'YXZ'));
+  const list=objects.map(o=>{
+    let v={...o};
+    if(many){
+      const p=new T.Vector3(o.x,h(o.x,o.z)+(o.y||0),o.z).sub(pivot);
+      p.x*=scale[0];p.y*=scale[1];p.z*=scale[2];
+      p.applyQuaternion(turn).add(pivot);
+      v.x=p.x;v.z=p.z;v.y=p.y-h(p.x,p.z);
+      const q=new T.Quaternion().setFromEuler(new T.Euler(o.pitch||0,o.rotation,o.roll||0,'YXZ'));
+      const r=new T.Euler().setFromQuaternion(q.premultiply(turn),'YXZ');
+      v.rotation=r.y;v.pitch=r.x;v.roll=r.z;
+      if(Math.abs(ax)+Math.abs(az)>1e-8)v.align=false;
+    }else{
+      v.rotation=ay;v.pitch=ax;v.roll=az;
+      if(manual)v.align=false;
+      if(reset)v.align=true;
+    }
+    for(const [i,key] of ['sx','sy','sz'].entries()){
+      const value=scale[i]*(many?(o[key]||1):1);
+      if(value<.25-1e-7||value>4+1e-7)throw Error('Each dimension must stay between 0.25× and 4×.');
+      v[key]=M.clamp(value,.25,4);
+    }
+    if(Math.abs(v.x)>size/2||Math.abs(v.z)>size/2||v.y< -200||v.y>650)throw Error('Keep the selection inside the map and height limits.');
+    return v;
+  });
+  M.align({objects:list},h);
+  return list;
+}
+ const api={adjust,chosen,center,copy,paste,append,transform,projectedIds,clipboard,validateClipboard};root.IslaMakerSelection=api;if(typeof module!=='undefined')module.exports=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

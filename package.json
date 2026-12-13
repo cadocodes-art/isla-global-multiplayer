@@ -1,8 +1,8 @@
 {
   "name": "isla-drive-cloudflare",
-  "version": "2.6.0",
+  "version": "2.61.0",
   "private": true,
-  "description": "ISLA V2.6 public release",
+  "description": "ISLA V2.61 public release",
   "engines": {
     "node": ">=22.0.0"
   },

@@ -16,7 +16,7 @@
   const pauseRoot=document.getElementById('pause');if(pauseRoot.classList.contains('hidden'))return;
   const seq=++request;clearTimeout(timer);form.hidden=signIn.hidden=true;submit.disabled=false;input.value='';wallet.textContent='';dialog.classList.remove('vault-granted','vault-ready');title.textContent='Checking access…';message.textContent='';dialog.showModal();musicButton.hidden=false;music.open();
   try{
-   if(!C.account){const remaining=Math.max(0,1000000-W.garage.earned);if(remaining)error(missing(remaining));else{music.close();musicButton.hidden=true;title.textContent='Save your discovery.';message.textContent='Sign in to enter the vault and keep rewards on your account.';signIn.hidden=false;}return;}
+   if(!C.account){const remaining=Math.max(0,1000000-W.garage.earned);if(remaining)error(missing(remaining));else{music.close();musicButton.hidden=true;title.textContent='Sign in required';message.textContent='Sign in to enter the vault and keep rewards on your account.';signIn.hidden=false;}return;}
    await C.flush?.();const out=await C.api('v224/vault',{action:'status'});if(seq!==request||!dialog.open)return;reflect(out.garage);
    if(!out.access){error(missing(out.remaining));return;}
    title.textContent='Access granted.';dialog.classList.add('vault-granted');message.textContent='';

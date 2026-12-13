@@ -34,3 +34,69 @@ test('Inferno uses heat and leaves no trail across lava but forges on water',()=
  assert.equal(s.patches.length,0);assert(Math.abs(s.drivers.get('hot').used-20)<.001);
  s.forge(car,spec,.1,0,()=>-6,'wet',true,false);assert(s.patches.length>0)
 });
+
+const edit=require('../public/maker-selection.js');
+const props=(id,x,props={})=>({id,type:'cube',x,y:0,z:0,scale:1,rotation:0,align:true,...props});
+const axes={scale:[1,1,1],angles:[0,0,0]};
+const close=(v,w)=>assert(Math.abs(v-w)<1e-6,v+' should equal '+w);
+test('V2.61 scales and turns a selection about its shared center without editing the originals',()=>{
+ const m=M.fresh(),items=[props('a',-4),props('b',4,{sy:1.5})],h=M.field(m);
+ const adjusted=edit.adjust(items,h,m.size,{scale:[2,2,.6],angles:[0,90,0]});
+ close(adjusted[0].x,0);close(adjusted[0].z,8);close(adjusted[1].z,-8);
+ close(adjusted[1].sy,3);close(adjusted[0].sz,.6);
+ assert.equal(items[0].x,-4);assert.equal(items[1].sy,1.5);
+ const saved=M.validate({...m,objects:[...m.objects,...adjusted]});
+ close(saved.objects[1].rotation,Math.PI/2);close(saved.objects[2].sy,3);
+});
+test('V2.61 automatic tilt follows edits to a hill, manual tilt takes priority and reset restores it',()=>{
+ const m=M.fresh();m.terrain.push({x:0,z:0,height:20,radius:40});const h=M.field(m);
+ const [auto]=edit.adjust([props('hill',17)],h,m.size,axes);
+ assert(auto.roll<-.1);
+ const [manual]=edit.adjust([auto],h,m.size,{...axes,angles:[25,60,12],manual:true});
+ const saved=M.validate({...m,objects:[...m.objects,manual]}).objects.at(-1);
+ close(saved.pitch,25*Math.PI/180);close(saved.roll,12*Math.PI/180);assert(!saved.align);
+ const [restored]=edit.adjust([manual],h,m.size,{...axes,reset:true});close(restored.roll,auto.roll);
+});
+test('V2.61 X and Z turns move elevated group members without changing their relative distance',()=>{
+ const h=()=>4,items=[props('a',0),props('b',0,{y:12})];
+ for(const angles of [[90,0,0],[0,0,90]]){
+ const [a,b]=edit.adjust(items,h,1024,{...axes,angles});close(a.y,6);close(b.y,6);close(Math.hypot(a.x-b.x,a.z-b.z),12);assert(!a.align&&!b.align)
+ }
+});
+test('V2.61 bounds reject the whole selection before anything can be saved',()=>{
+ const h=()=>4;
+ assert.throws(()=>edit.adjust([props('a',-450),props('b',450)],h,1024,{...axes,scale:[2,1,1]}),/inside the map/);
+ assert.throws(()=>edit.adjust([props('a',-4,{sx:3}),props('b',4)],h,1024,{...axes,scale:[2,1,1]}),/dimension/);
+});
+test('V2.61 online and offline use one inspector and keep the new selection toolbox',()=>{
+ const off=JSON.parse(fs.readFileSync(path.join(root,'offline/v24-source.json'),'utf8'));
+ for(const js of [fs.readFileSync(path.join(root,'public/map-editor.js'),'utf8'),off.modules['map-editor.js']]){
+ assert.match(js,/edToolbox/);assert.match(js,/actionButton\('Multi','Multi-select',true,nav==='box'\)/);assert.doesNotMatch(js,/edBox|Box select|multi\|\|e.shiftKey/);assert.match(js,/edUniform/);assert.match(js,/S\.adjust\(/);
+ assert.doesNotMatch(js,/Move step|data-nudge|edSlope|data-group-nudge|Rotate group|Scale group/);
+ }
+ for(const html of [fs.readFileSync(path.join(root,'public/index.html'),'utf8'),off.template]){
+ assert.match(html,/V2\.61/);assert.doesNotMatch(html,/MAKE IT YOURS|first island run to maximum aura/);assert.match(html,/DRIVE WITHOUT LIMITS/);
+ }
+});
+
+test('V2.61 both editions reverse orbit and pan directions while taps, drags, pinch and cancellation remain distinct',()=>{
+ const vm=require('node:vm'),off=JSON.parse(fs.readFileSync(path.join(root,'offline/v24-source.json'),'utf8'));
+ for(const js of [fs.readFileSync(path.join(root,'public/map-editor.js'),'utf8'),off.modules['map-editor.js']]){
+  let placed=0;
+  const canvas={setPointerCapture(){}},ctx={C:{toast(e){throw Error(e)}},M,canvas,op:null,beginOp:()=>false,endOp:()=>false,hit:()=>null,refreshGrid(){},hideBox(){},testActive:false,pendingPaste:null,pasteGhost:null,mode:'build',nav:'pan',drag:null,target:{x:0,y:35,z:0},radius:110,map:{size:1024},theta:0,phi:.8,place(){placed++}};
+  vm.runInNewContext(js.slice(js.indexOf('C.panEditorView='),js.indexOf('C.openEditor='))+js.slice(js.indexOf('const pointers=new Map()'),js.indexOf("canvas.addEventListener('wheel'")),ctx);
+  const ev=(x,y,id=1)=>({pointerId:id,clientX:x,clientY:y,button:0});
+  for(const mode of ['pan','orbit']){
+   ctx.nav=mode;canvas.onpointerdown(ev(20,20));canvas.onpointerup(ev(20,20));
+   canvas.onpointerdown(ev(20,20));canvas.onpointermove(ev(40,30));
+   if(mode==='pan'){assert(ctx.target.x<0&&ctx.target.z<0);close(ctx.target.y,35)}
+   else {close(ctx.theta,.12);close(ctx.phi,.74)}
+   canvas.onpointermove(ev(20,20));canvas.onpointerup(ev(20,20));
+   canvas.onpointerdown(ev(20,20));canvas.onpointercancel(ev(20,20));canvas.onpointerup(ev(20,20));
+  }
+  assert.equal(placed,2);
+  canvas.onpointerdown(ev(20,20));canvas.onpointerdown(ev(80,20,2));canvas.onpointermove(ev(140,20,2));
+  close(ctx.radius,55);assert(ctx.target.x<0);
+  canvas.onpointerup(ev(140,20,2));canvas.onpointerup(ev(20,20));assert.equal(placed,2);
+ }
+});
