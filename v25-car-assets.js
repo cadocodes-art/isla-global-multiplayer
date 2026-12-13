@@ -5,7 +5,7 @@
  function beam(g,a,b,r,m){const from=new T.Vector3(...a),to=new T.Vector3(...b),delta=to.sub(from),o=mesh(g,new T.CylinderGeometry(r,r,delta.length(),8),m);o.position.copy(from).addScaledVector(delta,.5);o.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),delta.normalize());return o;}
  function spring(g,x,z,m){const points=Array.from({length:49},(_,i)=>{const t=i/48;return new T.Vector3(x+Math.cos(t*Math.PI*12)*.15,.65+Math.sin(t*Math.PI*12)*.15,z+t*.65);});return mesh(g,new T.TubeGeometry(new T.CatmullRomCurve3(points),48,.04,5,false),m);}
  W.makeCar=(model=W.getCarSpec?.(),detached=false)=>{if(!ids.has(model?.id))return make(model,detached);const c=make({...model,style:'hyper'},detached);c.model=model;
-  for(const child of c.body.children)if(child!==c.nitro.group&&child!==c.nitro.light)child.visible=false;
+  for(const child of c.body.children)if(!child.userData.wheelMount&&child!==c.nitro.group&&child!==c.nitro.light)child.visible=false;
   const g=new T.Group();g.name='v25-'+model.id;c.body.add(g);const steel=W.mat('#9baebb',.28,.8),dark=W.mat('#15212c',.5,.45),glass=W.mat('#18323e',.12,.6),accent=W.mat(model.id==='rebound'?'#fce871':model.id==='transfer'?'#b7a5ff':'#80efff',.3,.6),glow=new T.MeshStandardMaterial({color:model.id==='transfer'?'#d4bdff':'#a7f6ff',emissive:model.id==='transfer'?'#915aff':'#3cbce0',emissiveIntensity:1.3,roughness:.35});
   box(g,0,.64,0,1.9,.44,4.25,c.paint);box(g,0,.92,-.1,1.55,.26,2.15,c.paint);box(g,0,1.14,-.1,1.42,.34,1.65,glass);box(g,0,1.34,-.13,1.48,.08,1.7,c.paint);box(g,0,.42,0,2.04,.12,4.36,dark);
   for(const side of [-1,1]){box(g,side*.67,.83,2.15,.42,.09,.08,glow);box(g,side*.7,.78,-2.15,.36,.08,.07,c.tail);box(g,side*.99,.63,0,.06,.1,3.7,accent);}

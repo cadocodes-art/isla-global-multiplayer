@@ -2,7 +2,7 @@
 const fs=require('node:fs'),path=require('node:path');
 // Row deltas retain the native terrain detail without a large JSON number array.
 function packHeights(heights,nx){const bytes=[];let last=0;for(let i=0;i<heights.length;i++){const value=Math.round(heights[i]*20),delta=value-(i%nx?last:0);let n=delta<0?-delta*2-1:delta*2;do{bytes.push((n&127)|(n>127?128:0));n>>>=7;}while(n);last=value;}return Buffer.from(bytes).toString('base64');}
-function build(mapId){const {W,buildings,trees,rocks,playground,coins,bounds,pools}=require('./source-world.cjs')(mapId,true);
+function build(mapId){const {W,buildings,trees,rocks,playground,coins,bounds,pools,surfaces}=require('./source-world.cjs')(mapId,true);
 W.initTraffic();
 const round=n=>Math.round(n*10000)/10000;
 const routes=W.trafficRoutes.map(r=>({length:r.length,lengths:r.lengths,lanes:[-1,1].map(direction=>r.p.map((p,i)=>{
@@ -17,7 +17,7 @@ const terrain=mapId==='playplace'?{kind:'playplace',floor:W.playplace.floor,pits
 // Playplace coin placement intersects exact layered road faces; quantizing an
 // overlapping edge can change which candidate consumes the next random sample.
 const coinRound=mapId==='playplace'?n=>n:round;
-const coinWorld={terrain,bounds,roads:W.roads.map(r=>({width:r.width,samples:r.samples.map(p=>({x:coinRound(p.x),z:coinRound(p.z),y:coinRound(p.y),width:p.width||r.width}))}))};
+const coinWorld={terrain,bounds,launches:surfaces.launches,roads:W.roads.map(r=>({width:r.width,samples:r.samples.map(p=>({x:coinRound(p.x),z:coinRound(p.z),y:coinRound(p.y),width:p.width||r.width}))}))};
 const data={mapId,lava:W.inferno?.pools,ground,rocks,coins,coinWorld,...(playground?{playground}:{}),buildings,trees,cars:W.carModels.map(m=>({...m,mass:m.mass||1})),bridge:{start:W.bridge.start,end:W.bridge.end},routes,traffic,spawns};
 
 console.log('Prepared '+buildings.length+' buildings, '+traffic.length+' traffic cars, and '+spawns.length+' global spawn points for '+mapId+'.');return data;}

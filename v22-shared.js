@@ -37,7 +37,7 @@
  {id:'grappler',name:'Grappler',price:750000,color:'#27aaa2',style:'hyper',engine:2.2,grip:1.35,offroad:1.1,boostMax:87,thrust:30,boostKph:279,boostLimit:279/3.6,grappler:true,grappleRange:75,grapplePull:28,description:'Tap F or GRAPPLE to hook the nearest building in any direction. Orbit upright and slowly descend. Left/right changes direction; brake slows the orbit. Release for an extra-fast launch. Ten-second grapple limit and a five-second cooldown after every release. Re-hook in midair without gaining height.'},
  {id:'f1',name:'F1',price:900000,color:'#e53436',style:'f1',size:1.05,engine:5,grip:1.9,offroad:.85,boostMax:165,thrust:140,boostKph:550,boostLimit:550/3.6,brakeFactor:1.2,description:'Open wheels, a low cockpit and broad racing wings. 550 km/h nitro at level 1.'}
  ];
- const flappy={id:'flappy',name:'Flappy Car',price:705000,color:'#e9e4ff',style:'hyper',size:1,engine:1.9,grip:1.2,offroad:1,boostMax:79,thrust:24,boostKph:268,boostLimit:268/3.6,flappy:true,flaps:20,flapImpulse:3.2,flapCap:9,description:'Angel wings and 20 midair flaps. Each flap gives a little upward jump. Press F or FLAP.'};
+ const flappy={id:'flappy',name:'Flapper Car',price:705000,color:'#e9e4ff',style:'hyper',size:1,engine:1.9,grip:1.2,offroad:1,boostMax:79,thrust:24,boostKph:268,boostLimit:268/3.6,flappy:true,flaps:20,flapImpulse:3.2,flapCap:9,description:'Angel wings and 20 midair flaps. Each flap gives a little upward jump. Press F or FLAP.'};
  function level(v){return Number.isInteger(v)&&v>=1&&v<=3?v:1;}
  function spec(base,l=1){if(!base)return null;l=level(l);const p=catalog[base.id]?.[l]?.params||{},f=l===2?1.25:l===3?1.5:1,m={...base,...p,upgradeLevel:l,upgradeName:catalog[base.id]?.[l]?.name||'Original',price:prices[base.id]??base.price};
   m.boostKph=Math.round(base.boostKph*f);m.boostMax=base.boostMax*f;m.boostLimit=m.boostKph/3.6;if(l>1)m.boostMax=Math.max(m.boostMax,m.boostLimit+5);m.engine=base.engine*(l===2?1.25:l===3?1.5:1);m.thrust=base.thrust*f*f;m.grip=base.grip*(p.gripFactor||1);m.offroad=base.offroad*(p.offroadFactor||1);m.mass=(base.mass||1)*(p.massFactor||1);m.size=p.sizeOverride??(base.size||1)*(p.sizeFactor||1);if(l>1){m.nitroMin=p.nitroMin??(l===2?6:8);m.nitroMax=p.nitroMax??(l===2?8:10);m.nitroRecharge=p.nitroRecharge??(l===2?6:5);}if(base.airBoostLimit)m.airBoostLimit=Math.round(base.airBoostLimit*3.6*f)/3.6;return m;}
@@ -101,7 +101,58 @@
    if(y<0||Math.abs(surfaceAt(p.x+3,p.z).y-y)>4||Math.abs(surfaceAt(p.x,p.z+3).y-y)>4)continue;
    add(p.x,y+.8,p.z,rand()<.2?5:1,placement);
   }
-  return result;
+  // Keep the original sequence completely intact, including IDs, placement and cooldowns.
+  const count=result.length;
+  if(!count)return result;
+  const rng=random('air-264:'+key+':'+visit),ceiling=key==='playplace'?109:Infinity;
+  const round=n=>Math.round(n*100)/100;
+  // A separate spatial index keeps the placement cost bounded on large maps.
+  const airCells=new Map(),air=[],limit=Math.max(1,Math.round(count*.1));
+  function mark(p){index(airCells,p,p.x-32,p.x+32,p.z-32,p.z+32)}
+  for(const p of result)mark(p);
+  function place(x,z,kind,fromRamp=null,space=32){
+   x=round(x);z=round(z);
+   if(x<=b.minX+5||x>=b.maxX-5||z<=b.minZ+5||z>=b.maxZ-5)return false;
+   if((airCells.get(cell(x,z))||[]).some(p=>(p.x-x)**2+(p.z-z)**2<space*space))return false;
+   let base=Math.max(0,surfaceAt(x,z).y);
+   if(!Number.isFinite(base))return false;
+   if(space>0&&!fromRamp&&base===0&&height(x,z)<-1&&key!=='custom')return false;
+   const flight=kind==='flight';
+   const lift=flight?86+rng()*45:kind==='jump'?6.8+rng()*5:17+rng()*21;
+   const y=round(Math.min(ceiling,fromRamp?.y??base+lift));
+   if(!Number.isFinite(y)||y<base+(flight?72:6.4)||blocked(x,z,y))return false;
+   // Keep the pickup clear of walls, rising hills and nearby roof edges.
+   for(const [dx,dz]of [[4,0],[-4,0],[0,4],[0,-4]])if(surfaceAt(x+dx,z+dz).y>y-3||blocked(x+dx,z+dz,y))return false;
+   const p={id:264000+air.length,x,y,z,value:1,nearRoad:nearRoad(x,z),placement:'air',tier:kind};
+   air.push(p);mark(p);return true;
+  }
+  // Follow the launch tangent just beyond each lip, with a second chance farther out.
+  const ramps=surfaces?.launches||[],budget=Math.floor(count*.35);
+  for(let pass=0;pass<2&&air.length<budget;pass++)for(const r of ramps){
+   if(air.length>=budget)break;
+   for(let k=0;k<8;k++){
+    const run=(pass?42:8)+rng()*(pass?20:14);
+    const y=r.y+.9+run*r.grade-4.905*(run/(pass?45:33))**2;
+    if(place(r.x+run*r.dx,r.z+run*r.dz,'ramp',{y},k<4?32:15))break;
+   }
+  }
+  const goal=Math.max(1,Math.round(count*.14));
+  let high=0;
+  for(let k=0;k<count*70&&air.length<count;k++){
+   const x=b.minX+rng()*(b.maxX-b.minX),z=b.minZ+rng()*(b.maxZ-b.minZ);
+   const kind=high<goal&&k<count*12?'flight':rng()<.55?'jump':'glide';
+   if(place(x,z,kind,null,k<count*15?32:k<count*35?19:10)&&kind==='flight')high++;
+  }
+  // Especially small or flooded custom maps can reuse an existing clear column.
+  for(const p of result){
+   if(air.length===count)break;
+   if(!place(p.x,p.z,'glide',null,0))place(p.x,p.z,'flight',null,0);
+  }
+  // Shuffle actual denominations, so every visit has the same proportion of tens.
+  const shuffled=air.slice();
+  for(let i=shuffled.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[shuffled[i],shuffled[j]]=[shuffled[j],shuffled[i]]}
+  shuffled.forEach((p,i)=>p.value=i<limit?10:rng()<.2?5:1);
+  return result.concat(air);
  }
  const rewards={basket:[7000,9000],launch:[1100,1200],drift:[700,1300],nuke:[1000,2000],ram:[1200,1300],spare:[6000,8000],strike:[10000,15000],pins9:[2000,3000],pins8:[800,1000],pins7:[200,300],slide:[600,800],repeat:[100,200]};
  const reward=(kind,event)=>{const r=rewards[kind];return r?r[0]+hash(event)%(r[1]-r[0]+1):0;};
@@ -121,9 +172,20 @@
  }
  // Plain geometry shared by guest/offline placement and the account server.
  function playplaceSurfaces(floor,pools,roads,height){return {floor,pools,roads:roads.map(r=>({width:r.width,coinArea:['Skybridge','Cloud bridge','Sky link','High traverse'].includes(r.name)?'skybridge':'road',samples:r.samples.map(p=>({x:p.x,y:p.y,z:p.z,width:p.width||r.width})),corners:r.samples.map((p,i)=>{const next=r.samples[Math.min(i+1,r.samples.length-1)],prev=r.samples[Math.max(0,i-1)],len=Math.hypot(next.x-prev.x,next.z-prev.z)||1,right=p.right||{x:(next.z-prev.z)/len,y:0,z:-(next.x-prev.x)/len},up=p.up||{x:0,y:1,z:0};return [-1,1].map(side=>{const q={x:p.x+right.x*side*r.width/2,y:p.y+right.y*side*r.width/2,z:p.z+right.z*side*r.width/2};q.y=r.conform?height(q.x,q.z)+(r.offset||0)+.16:q.y+up.y*.16;q.x+=r.conform?0:up.x*.16;q.z+=r.conform?0:up.z*.16;return q;});})}))};}
- function coinSurfaces(W){return W.mapId==='playplace'&&W.playplace?playplaceSurfaces(W.playplace.floor,root.IslaV20Layout?.pools||[],W.playplace.roads,W.height):null;}
+ function launches(ramps,height){
+  const precise=n=>Math.round(n*100000)/100000;
+  return (ramps||[]).map(r=>{
+   const dx=Math.sin(r.yaw),dz=Math.cos(r.yaw),x=r.x+dx*r.d/2,z=r.z+dz*r.d/2;
+   return {x:precise(x),z:precise(z),dx:precise(dx),dz:precise(dz),y:precise((r.baseY??height(x,z))+.04+r.rise),grade:precise(clamp(2*r.rise/r.d,.1,1.4))};
+  }).filter(r=>Object.values(r).every(Number.isFinite));
+ }
+ function coinSurfaces(W){
+  const s=W.mapId==='playplace'&&W.playplace?playplaceSurfaces(W.playplace.floor,root.IslaV20Layout?.pools||[],W.playplace.roads,W.height):{};
+  s.launches=launches(W.ramps,W.height);return s;
+ }
+ function canReach(coin,id){return coin.tier!=='flight'||id==='plane'||id==='flappy'}
  const surfaceCache=new WeakMap();
- function visitCoins(data,visit){const w=data.coinWorld,height=coinHeight(w.terrain);let surfaces=null;if(data.mapId==='playplace'&&data.playground){surfaces=surfaceCache.get(w);if(!surfaces){surfaces=playplaceSurfaces(w.terrain.floor,w.terrain.pools,data.playground.roads,height);surfaceCache.set(w,surfaces);}}return coins(data.mapId,w.roads,data.buildings,height,w.bounds,visit,surfaces);}
- const api={f1NitroAcceleration,coinSurfaces,coinHeight,visitCoins,isDrifting,nukeShots,prices,catalog,extraCars,flappy,level,spec,normalize,purchase,chooseLevel,hash,random,buildingKey,coins,rewards,reward,coinRespawn:180000};
+ function visitCoins(data,visit){const w=data.coinWorld,height=coinHeight(w.terrain);let surfaces=null;if(data.mapId==='playplace'&&data.playground){surfaces=surfaceCache.get(w);if(!surfaces){surfaces=playplaceSurfaces(w.terrain.floor,w.terrain.pools,data.playground.roads,height);surfaceCache.set(w,surfaces);}}return coins(data.mapId,w.roads,data.buildings,height,w.bounds,visit,{...surfaces,launches:w.launches||[]});}
+ const api={canReach,f1NitroAcceleration,coinSurfaces,coinHeight,visitCoins,isDrifting,nukeShots,prices,catalog,extraCars,flappy,level,spec,normalize,purchase,chooseLevel,hash,random,buildingKey,coins,rewards,reward,coinRespawn:180000};
  root.IslaV22=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

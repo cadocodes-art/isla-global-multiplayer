@@ -10,9 +10,9 @@ function roadNear(c,roads){for(const road of roads)for(let i=0;i<road.samples.le
 test('all five main maps have their configured coin total and randomized safe placement, with rare roof/water tens',()=>{
  const source=require('../scripts/source-world.cjs'),built=require('../src/world-data.json');
  for(const id of ['islands','city','peaks','playplace','fern']){
-  const {W,buildings,coins}=source(id),max=id==='playplace'?100:240;
+  const {W,buildings,coins:all}=source(id,true),max=id==='playplace'?100:240,coins=all.filter(c=>c.placement!=='air');assert.equal(all.length,max*2);
   assert.equal(coins.length,max,id);
-  assert.deepEqual(JSON.parse(JSON.stringify(coins)),(id==='islands'?built:built.maps[id]).coins,id+' client/server equality');
+  assert.deepEqual(JSON.parse(JSON.stringify(all)),(id==='islands'?built:built.maps[id]).coins,id+' client/server equality');
   const rare=coins.filter(c=>c.value===10);assert.equal(rare.length,Math.round(max*.02));
   for(const [i,c]of coins.entries()){
    assert.equal(roadNear(c,[...W.roads,...(W.playplace?.roads||[])]),c.nearRoad,id+' road classification');assert([1,5,10].includes(c.value));assert(c.id>=233000);
@@ -25,18 +25,18 @@ test('all five main maps have their configured coin total and randomized safe pl
  }
 });
 test('approved custom maps get deterministic reachable coins even without roads, buildings or water',()=>{
- const m=M.fresh(),a=M.worldData(m).coins,b=M.worldData(m).coins;assert.deepEqual(a,b);assert.equal(a.length,240);assert(a.every(c=>c.value===10||c.value===1||c.value===5));assert.equal(a.filter(c=>c.value===10).length,5);assert(a.every(c=>Math.abs(c.x)<m.size/2-5&&Math.abs(c.z)<m.size/2-5));
- const empty=V.coins('empty',[],[],()=>-5,{minX:-100,maxX:100,minZ:-100,maxZ:100});assert.equal(empty.length,5);assert(empty.every(c=>c.value===10&&c.placement==='water'));
+ const m=M.fresh(),a=M.worldData(m).coins.filter(c=>c.placement!=='air'),b=M.worldData(m).coins.filter(c=>c.placement!=='air');assert.equal(M.worldData(m).coins.length,480);assert.deepEqual(a,b);assert.equal(a.length,240);assert(a.every(c=>c.value===10||c.value===1||c.value===5));assert.equal(a.filter(c=>c.value===10).length,5);assert(a.every(c=>Math.abs(c.x)<m.size/2-5&&Math.abs(c.z)<m.size/2-5));
+ const empty=V.coins('empty',[],[],()=>-5,{minX:-100,maxX:100,minZ:-100,maxZ:100});assert.equal(empty.length,10);assert(empty.filter(c=>c.placement!=='air').every(c=>c.value===10&&c.placement==='water'));
 });
 test('new layout cannot be hidden by old numerical coin IDs and never exceeds its map budget',()=>{
- const road={width:8,samples:Array.from({length:241},(_,i)=>({x:-3600+i*30,z:0,y:1}))},args=['test',[road],[],()=>1,{minX:-4000,maxX:4000,minZ:-4000,maxZ:4000}],a=V.coins(...args);assert.deepEqual(a,V.coins(...args));assert.equal(a.length,240);assert(a.filter(c=>c.nearRoad).length<20);assert.equal(new Set(a.map(c=>c.id)).size,240);assert(a.every(c=>c.id>=233000));
+ const road={width:8,samples:Array.from({length:241},(_,i)=>({x:-3600+i*30,z:0,y:1}))},args=['test',[road],[],()=>1,{minX:-4000,maxX:4000,minZ:-4000,maxZ:4000}],a=V.coins(...args);assert.deepEqual(a,V.coins(...args));assert.equal(a.length,480);assert(a.filter(c=>c.nearRoad).length<20);assert.equal(new Set(a.map(c=>c.id)).size,480);assert(a.every(c=>c.id>=233000));
 });
 test('release entry points and offline export contain no retired NCS soundtrack',()=>{
- const root=path.resolve(__dirname,'..'),html=fs.readFileSync(path.join(root,'public/index.html'),'utf8');assert.match(html,/V2\.38/);assert(!/menu-music|elektronomia/.test(html));assert(!/elektronomia/.test(fs.readFileSync(path.join(root,'scripts/build-offline.cjs'),'utf8')));const manifest=JSON.parse(fs.readFileSync(path.join(root,'isla-v16-upload.json')));assert.equal(manifest.version,'2.38');assert(!manifest.files.some(f=>/menu-music|elektronomia|Menu-Music/.test(f.name)));
+ const root=path.resolve(__dirname,'..'),html=fs.readFileSync(path.join(root,'public/index.html'),'utf8');assert.match(html,/V2\.64/);assert(!/menu-music|elektronomia/.test(html));assert(!/elektronomia/.test(fs.readFileSync(path.join(root,'scripts/build-offline.cjs'),'utf8')));const manifest=JSON.parse(fs.readFileSync(path.join(root,'isla-v16-upload.json')));assert.equal(manifest.version,'2.64');assert(!manifest.files.some(f=>/menu-music|elektronomia|Menu-Music/.test(f.name)));
 });
 
 test('V2.32 regular coin positions and values are independent of flat-road coverage, with no 40/60 quota',()=>{
- const bounds={minX:-400,maxX:400,minZ:-400,maxZ:400},road=width=>({width,samples:[{x:-400,z:0,y:1},{x:400,z:0,y:1}]}),make=roads=>V.coins('no-road-quota',roads,[],()=>1,bounds);
+ const bounds={minX:-400,maxX:400,minZ:-400,maxZ:400},road=width=>({width,samples:[{x:-400,z:0,y:1},{x:400,z:0,y:1}]}),make=roads=>V.coins('no-road-quota',roads,[],()=>1,bounds).filter(c=>!c.tier);
  const bare=make([]),narrow=make([road(8)]),covered=make([road(900)]),positions=list=>list.map(({id,x,y,z,value})=>({id,x,y,z,value}));
  assert.equal(bare.length,240);assert.deepEqual(positions(bare),positions(narrow));assert.deepEqual(positions(bare),positions(covered));
  assert(narrow.filter(c=>c.nearRoad).length<40);assert(covered.every(c=>c.nearRoad));assert(bare.every(c=>!c.nearRoad));
@@ -45,9 +45,9 @@ test('V2.32 regular coin positions and values are independent of flat-road cover
 
 test('V2.32 random regular coins sit on raised road decks and avoid building interiors and open water',()=>{
  const bounds={minX:-400,maxX:400,minZ:-400,maxZ:400},road={width:900,samples:[{x:-400,z:0,y:12},{x:400,z:0,y:12}]},building={x:0,z:0,y:12,w:80,d:80,h:20,yaw:0};
- const coins=V.coins('raised-deck',[road],[building],()=>-5,bounds),regular=coins.filter(c=>c.value!==10);
+ const coins=V.coins('raised-deck',[road],[building],()=>-5,bounds).filter(c=>!c.tier),regular=coins.filter(c=>c.value!==10);
  assert.equal(coins.length,240);assert.equal(regular.length,235);
  for(const c of regular){assert.equal(c.y,12.8);assert.equal(c.placement,'road');assert(Math.abs(c.x)>=43||Math.abs(c.z)>=43);}
  assert(coins.filter(c=>c.value===10).every(c=>c.placement==='roof'||c.placement==='water'));
- const flooded=V.coins('water-only',[],[],()=>-5,bounds);assert(flooded.every(c=>c.value===10));
+ const flooded=V.coins('water-only',[],[],()=>-5,bounds);assert(flooded.filter(c=>!c.tier).every(c=>c.value===10));
 });

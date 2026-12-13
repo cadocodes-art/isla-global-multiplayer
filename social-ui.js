@@ -3,7 +3,7 @@
  const date=t=>new Date(t).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
  function bind(root,selector,fn){root.querySelectorAll(selector).forEach(b=>b.onclick=async()=>{b.disabled=true;try{await fn(b);}catch(e){C.toast(e.message,true);}finally{b.disabled=false;}});}
  function profileLinks(root){bind(root,'[data-person]',b=>C.go({view:'profile',id:b.dataset.person}));}
- function timer(root,fn){let busy=false;const t=setInterval(async()=>{if(!root.isConnected){clearInterval(t);return;}if(document.hidden||busy)return;busy=true;try{await fn();}catch{}finally{busy=false;}},5000);window.addEventListener('pagehide',()=>clearInterval(t),{once:true});}
+ function timer(root,fn,period=5000){let busy=false;const t=setInterval(async()=>{if(!root.isConnected){clearInterval(t);return;}if(document.hidden||busy)return;busy=true;try{await fn();}catch{}finally{busy=false;}},period);window.addEventListener('pagehide',()=>clearInterval(t),{once:true});}
  function count(input,el,max){const update=()=>{el.textContent=input.value.length+' / '+max;};input.addEventListener('input',update);update();}
  function report(kind,id){return C.modal('What best describes the reason of you reporting this '+(kind==='message'?'message':'post')+'?',`<label>Reason<select id="sReason">${R.messageReasons.map(x=>`<option>${E(x)}</option>`).join('')}</select></label><label>Tell us more<textarea id="sDetail" maxlength="300" rows="3" placeholder="Required for Other."></textarea></label><p class="c-note">The owner will receive this ${kind} and your report for review.</p>`,[{label:'Send report',primary:true,read:async el=>{await C.api('social/report',{kind,id,reason:el.querySelector('#sReason').value,detail:el.querySelector('#sDetail').value});C.toast('Report sent to the game owner.');return true;}},{label:'Cancel',value:false}]);}
  async function act(id,action){await C.api('social/friend',{id,action});}
@@ -47,17 +47,52 @@
   await refresh();timer(box,async()=>{try{await refresh();}catch(e){main.querySelector('#sInboxStatus').textContent='Connection lost. Retrying…';}});
  };
  async function conversation(main,id){
-  main.classList.add('s-chat-main');main.innerHTML=`<section class="s-chat"><header class="s-chat-header"><button id="sBack" aria-label="Back to friends">←</button><div><button id="sChatProfile">Conversation</button><span id="sChatState" role="status">Connecting…</span></div><button id="sOptions">Options</button></header><div class="s-chat-scroll" id="sChatScroll" tabindex="0" aria-label="Conversation messages"><button id="sHistory" hidden>Load older messages</button><div class="s-thread" role="log" aria-live="polite" aria-relevant="additions" id="sThread"></div></div><form class="s-message-form"><label for="sMessage">Your message</label><div class="s-message-input"><textarea id="sMessage" maxlength="500" rows="2" required placeholder="Message…"></textarea><button class="c-primary" id="sSend">Send ↑</button></div><div class="s-compose-footer"><span>Friends only · No links or addresses · Profanity censored</span><span id="sMessageCount"></span></div><p class="s-error" id="sMessageError" role="alert"></p></form></section>`;
+  main.classList.add('s-chat-main');main.innerHTML=`<section class="s-chat"><header class="s-chat-header"><button id="sBack" aria-label="Back to friends">←</button><div><button id="sChatProfile">Conversation</button><span id="sChatState" role="status">Connecting…</span></div><button id="sOptions">Options</button></header><div class="s-chat-scroll" id="sChatScroll" tabindex="0" aria-label="Conversation messages"><button id="sHistory" hidden>Load older messages</button><div class="s-thread" role="log" aria-live="polite" aria-relevant="additions" id="sThread"></div><div id="sTyping" class="s-bubble theirs" role="status" aria-label="Friend is typing" hidden><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i></div></div><form class="s-message-form"><label for="sMessage">Your message</label><div class="s-message-input"><textarea id="sMessage" maxlength="500" rows="2" required placeholder="Message…"></textarea><button class="c-primary" id="sSend">Send ↑</button></div><div class="s-compose-footer"><span>Friends only · No links or addresses · Profanity censored</span><span id="sMessageCount"></span></div><p class="s-error" id="sMessageError" role="alert"></p></form></section>`;
   const thread=main.querySelector('#sThread'),scroll=main.querySelector('#sChatScroll'),input=main.querySelector('#sMessage'),send=main.querySelector('#sSend'),error=main.querySelector('#sMessageError'),state=main.querySelector('#sChatState'),history=main.querySelector('#sHistory');
   const chat=main.querySelector('.s-chat'),header=document.querySelector('.c-header');
   const fit=()=>{chat.style.height=Math.max(180,(window.visualViewport?.height||innerHeight)-header.getBoundingClientRect().height-24)+'px';};
   const resize=new ResizeObserver(fit);resize.observe(header);window.visualViewport?.addEventListener('resize',fit);fit();
   window.addEventListener('pagehide',()=>{resize.disconnect();window.visualViewport?.removeEventListener('resize',fit);},{once:true});
   let messages=new Map(),rel={status:'none'},username='',last=0,read=0,reading=false,more=false,busy=false,nonce=null,nonceText='',sending=false;
+  // Only a yes/no signal goes to this friend. The textarea stays local until send.
+  const dots=main.querySelector('#sTyping');
+  let expire=0,idle=0,lastPulse=0,active=false,sendingPulse=false,again=false;
+  function showTyping(ms=0){
+   clearTimeout(expire);
+   const on=rel.status==='friends'&&ms>0&&!document.hidden;
+   if(dots.hidden===on){
+    const follow=on&&scroll.scrollHeight-scroll.scrollTop-scroll.clientHeight<90;
+    dots.hidden=!on;
+    if(follow)scroll.scrollTop=scroll.scrollHeight;
+   }
+   if(on)expire=setTimeout(()=>showTyping(),Math.min(5200,ms));
+  }
+  async function pulse(){
+   if(sendingPulse){again=true;return}
+   sendingPulse=true;
+   try{await C.api('social/typing',{id,active})}catch{}finally{
+    sendingPulse=false;if(again){again=false;pulse()}
+   }
+  }
+  function stopTyping(){
+   clearTimeout(idle);
+   if(active){active=false;lastPulse=0;pulse()}
+  }
+  function activity(){
+   if(rel.status!=='friends'||document.hidden||!input.value.trim()||!main.isConnected)return stopTyping();
+   clearTimeout(idle);idle=setTimeout(stopTyping,3400);
+   const now=Date.now();
+   if(!active||now-lastPulse>=1650){active=true;lastPulse=now;pulse()}
+  }
+  input.addEventListener('input',activity);
+  input.addEventListener('blur',stopTyping);
+  window.addEventListener('pagehide',()=>{stopTyping();showTyping()},{once:true});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){stopTyping();showTyping()}});
+  let checkedHistory=0;
   count(input,main.querySelector('#sMessageCount'),500);
   bind(main,'#sBack',()=>C.go({view:'friends'}));bind(main,'#sChatProfile',()=>C.go({view:'profile',id}));
   bind(main,'#sOptions',async()=>{await C.modal(username,`<div id="sConnectionOptions" class="s-connections">${connectionHTML(rel.status,id)}</div><p class="c-note">Use Report beside a received message to send it to the owner for review.</p>`,[{label:'Done',value:true}],el=>{el.querySelector('[data-chat]')?.remove();bindConnections(el,async()=>{await refresh();el.querySelector('#sConnectionOptions').innerHTML=connectionHTML(rel.status,id);el.querySelector('[data-chat]')?.remove();bindConnections(el,()=>{C.go({view:'messages',id});});});});});
-  function updateAccess(){const can=rel.status==='friends';input.disabled=!can;send.disabled=!can||sending;state.textContent=can?'Friends · Updates automatically':rel.status==='blocked'?'Blocked · Previous messages only':'Previous messages only · Become friends to send';input.placeholder=can?'Message…':'New messages are unavailable for this connection.';}
+  function updateAccess(){const can=rel.status==='friends';if(!can){stopTyping();showTyping()}input.disabled=!can;send.disabled=!can||sending;state.textContent=can?'Friends · Updates automatically':rel.status==='blocked'?'Blocked · Previous messages only':'Previous messages only · Become friends to send';input.placeholder=can?'Message…':'New messages are unavailable for this connection.';}
   async function markRead(){if(reading||document.hidden||!last||read>=last||scroll.scrollHeight-scroll.scrollTop-scroll.clientHeight>90)return;reading=true;const seq=last;try{await C.api('social/read',{id,seq});read=Math.max(read,seq);}catch{}finally{reading=false;}}
   function render(forceBottom=false,prepend=false){const nearBottom=scroll.scrollHeight-scroll.scrollTop-scroll.clientHeight<90,oldHeight=scroll.scrollHeight,oldTop=scroll.scrollTop;
    const sorted=[...messages.values()].sort((a,b)=>a.seq-b.seq);const markup=sorted.map(m=>`<article class="s-bubble ${m.sender===C.account.id?'mine':'theirs'} ${m.removed?'removed':''}" data-seq="${m.seq}"><p>${E(m.text)}</p><div><time>${date(m.at)}</time>${m.sender!==C.account.id&&!m.removed?`<button data-report-message="${E(m.id)}" aria-label="Report message from ${E(username)}">Report</button>`:''}</div></article>`).join('');
@@ -65,20 +100,20 @@
    if(prepend)scroll.scrollTop=oldTop+scroll.scrollHeight-oldHeight;else if(forceBottom||nearBottom)scroll.scrollTop=scroll.scrollHeight;
    markRead();
   }
-  function merge(d){for(const m of d.messages){messages.set(m.seq,m);last=Math.max(last,m.seq);}rel=d.relationship;username=d.account.username;main.querySelector('#sChatProfile').textContent=username;updateAccess();}
+  function merge(d){for(const m of d.messages){messages.set(m.seq,m);last=Math.max(last,m.seq);}rel=d.relationship;username=d.account.username;main.querySelector('#sChatProfile').textContent=username;updateAccess();showTyping(d.typingMs);}
   async function refresh(initial=false){if(busy)return;busy=true;try{
-   if(initial){const d=await C.api('social/messages?'+new URLSearchParams({id}));merge(d);more=d.more;history.hidden=!more;}
-   else{let pending=true;for(let i=0;i<10&&pending;i++){const d=await C.api('social/messages?'+new URLSearchParams({id,after:last}));merge(d);pending=d.more;}const recent=await C.api('social/messages?'+new URLSearchParams({id}));merge(recent);}
+   if(initial){checkedHistory=Date.now();const d=await C.api('social/messages?'+new URLSearchParams({id}));merge(d);more=d.more;history.hidden=!more;}
+   else{let pending=true;for(let i=0;i<10&&pending;i++){const d=await C.api('social/messages?'+new URLSearchParams({id,after:last}));merge(d);pending=d.more;}if(Date.now()-checkedHistory>=6000){checkedHistory=Date.now();const recent=await C.api('social/messages?'+new URLSearchParams({id}));merge(recent);}}
    if(main.isConnected)render(initial);
   }finally{busy=false;}}
   history.onclick=async()=>{history.disabled=true;try{const first=Math.min(...messages.keys()),d=await C.api('social/messages?'+new URLSearchParams({id,before:first}));merge(d);more=d.more;history.hidden=!more;render(false,true);}catch(e){C.toast(e.message,true);}finally{history.disabled=false;}};
   scroll.addEventListener('scroll',()=>{markRead();},{passive:true});
-  main.querySelector('form').onsubmit=async e=>{e.preventDefault();if(sending||rel.status!=='friends')return;error.textContent='';const problem=R.messageError(input.value);if(problem){error.textContent=problem;return;}sending=true;send.disabled=true;const text=input.value;
+  main.querySelector('form').onsubmit=async e=>{e.preventDefault();if(sending||rel.status!=='friends')return;error.textContent='';const problem=R.messageError(input.value);if(problem){error.textContent=problem;return;}stopTyping();sending=true;send.disabled=true;const text=input.value;
    if(!nonce||text!==nonceText){nonce=crypto.randomUUID();nonceText=text;}
    try{const d=await C.api('social/send',{id,text,nonce});messages.set(d.message.seq,d.message);last=Math.max(last,d.message.seq);if(input.value===text)input.value='';input.dispatchEvent(new Event('input'));nonce=null;render(true);input.focus();}
    catch(err){error.textContent=err.message;}finally{sending=false;updateAccess();}
   };
-  await refresh(true);timer(main,async()=>{try{await refresh();}catch{state.textContent='Connection lost. Your draft is still here. Retrying…';}});
+  await refresh(true);timer(main,async()=>{try{await refresh();}catch{showTyping();state.textContent='Connection lost. Your draft is still here. Retrying…';}},1650);
  }
  C.mountSocialModeration=async main=>{
   if(!C.account?.owner)return;const section=document.createElement('section');section.className='s-section';main.append(section);

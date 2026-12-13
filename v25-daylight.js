@@ -5,7 +5,7 @@
  try{state.enabled=localStorage.getItem('isla-day-cycle')!=='off';}catch{}
  state.hour=W.mapId==='harbor'?17.3:W.customMap?.timeOfDay??14;
  const cyclicHour=(seconds,start=14)=>((start+seconds*24/600)%24+24)%24;
- function lighting(){if(!W.scene||!W.sun||!W.hemi||!W.renderer||indoors())return;const v=D.apply({scene:W.scene,renderer:W.renderer,sun:W.sun,hemi:W.hemi,sky:W.sky,water:W.water},state.hour);if(W.rimLight)W.rimLight.intensity=.07+.16*v.day;W.mapLamps?.setNight(v.night);W.harbor?.lamps?.forEach(p=>p.userData.lamp.material.emissiveIntensity=.15+v.night*2.4);}
+ function lighting(){if(!W.scene||!W.sun||!W.hemi||!W.renderer||indoors())return;if(!Number.isFinite(state.hour))state.hour=14;const v=D.apply({scene:W.scene,renderer:W.renderer,sun:W.sun,hemi:W.hemi,sky:W.sky,water:W.water},state.hour);if(W.rimLight)W.rimLight.intensity=.07+.16*v.day;W.mapLamps?.setNight(v.night);W.harbor?.lamps?.forEach(p=>p.userData.lamp.material.emissiveIntensity=.15+v.night*2.4);}
  function ui(){const toggle=document.getElementById('dayCycleToggle'),label=document.getElementById('dayCycleTime');if(toggle){toggle.checked=state.enabled;toggle.disabled=!allowed();}if(label)label.textContent=indoors()?'Indoor lighting':!allowed()?'Creator’s fixed time':D.clock(state.hour);}
  state.setEnabled=value=>{state.enabled=!!value;state.lastTime=null;try{localStorage.setItem('isla-day-cycle',value?'on':'off');}catch{}ui();};
  state.setHour=hour=>{state.hour=((Number(hour)%24)+24)%24;state.offset=state.hour-Date.now()/1000*24/600;lighting();ui();};

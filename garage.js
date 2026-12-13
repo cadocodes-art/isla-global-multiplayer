@@ -65,8 +65,11 @@
  function $(id){return document.getElementById(id);}
  W.changeCar=id=>{
   const result=W.garage.choose(id);if(!result.ok)return result;
+  W.rebuildCar();return result;
+ };
+ W.rebuildCar=()=>{
   const old=W.carMesh,geometries=new Set(),materials=new Set(),textures=new Set();
   if(old){W.scene.remove(old.root);old.root.traverse(o=>{if(o.geometry&&o.geometry!==W.unitBox)geometries.add(o.geometry);if(o.material){for(const m of Array.isArray(o.material)?o.material:[o.material]){materials.add(m);if(m.map)textures.add(m.map);}}});geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());}
-  W.makeCar();W.resetVehicle();return result;
+  W.makeCar();W.resetVehicle();
  };
 })();

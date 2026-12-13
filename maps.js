@@ -14,6 +14,8 @@
   const next=order[(order.indexOf(W.mapId)+1)%order.length];$('mapNext').setAttribute('aria-label','Preview '+next);
   const go=map=>{if(offline){IslaOffline.go({map,menu:1});return;}const url=new URL(location.href);url.searchParams.set('map',map);url.searchParams.set('menu','1');location.assign(url.href);};
   $('mapNext').onclick=()=>go(next);
+  const prev=$('mapPrev'),index=order.indexOf(W.mapId);
+  if(prev&&index>=0&&!W.customMap){const previous=order[(index+order.length-1)%order.length];prev.hidden=false;prev.setAttribute('aria-label','Previous map · '+previous);prev.onclick=()=>go(previous);}
   $('mapMenuBtn').onclick=()=>{if(W.net?.active)W.net.leave();go(W.mapId);};
  };
  if(W.mapId!=='city')return;

@@ -243,7 +243,7 @@ void main(){float h=texture2D(heightMap,(wp.xz-mapOrigin)/mapSize).r*320.-80.;fl
   }
   // Wheel barrels, five-spoke alloys and individual steerable suspension points.
   const wheelGeo=new T.CylinderGeometry(.36,.36,.25,24);wheelGeo.rotateZ(Math.PI/2);let wheels=[];
-  for(let z of model.beast?[1.42,-.25,-1.65]:[1.42,-1.43])for(let side of [-1,1]){let pivot=new T.Group();pivot.position.set(side*.94,.39,z);root.add(pivot);let spin=new T.Group();pivot.add(spin);let tire=new T.Mesh(wheelGeo,rubber);tire.castShadow=true;spin.add(tire);
+  for(let z of model.beast?[1.42,-.25,-1.65]:[1.42,-1.43])for(let side of [-1,1]){let pivot=new T.Group();pivot.position.set(side*.94,.39,z);pivot.userData.wheelMount=true;body.add(pivot);let spin=new T.Group();pivot.add(spin);let tire=new T.Mesh(wheelGeo,rubber);tire.castShadow=true;spin.add(tire);
    if(model.sticky){const goop=new T.MeshPhysicalMaterial({color:0x68dd19,roughness:.18,metalness:.05,clearcoat:1,emissive:0x245b05,emissiveIntensity:.25});const coat=new T.Mesh(new T.CylinderGeometry(.39,.39,.27,20),goop);coat.rotation.z=Math.PI/2;spin.add(coat);for(let k=0;k<9;k++){const blob=new T.Mesh(new T.SphereGeometry(.085,6,5),goop);blob.position.set(side*.145,Math.cos(k*7)*.34,Math.sin(k*7)*.34);blob.scale.set(.7,1.3,.8);spin.add(blob);}}
 let rim=new T.Mesh(new T.CylinderGeometry(.245,.245,.265,20),black);rim.rotation.z=Math.PI/2;spin.add(rim);for(let k=0;k<5;k++){let spoke=W.box(spin,side*.139,0,0,.028,.46,.05,silver);spoke.rotation.x=k*Math.PI*2/5;}let hub=new T.Mesh(new T.CylinderGeometry(.072,.072,.29,12),silver);hub.rotation.z=Math.PI/2;spin.add(hub);wheels.push({pivot,spin,side,z});}
   // Subtle under-car contact shadow.
@@ -263,9 +263,61 @@ void main(){float v=flameUv.y;float turbulence=noise(vec2(flameUv.x*8.+phase,v*1
    const glow=new T.Sprite(new T.SpriteMaterial({map:glowTexture,transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}));glow.position.z=-.12;glow.scale.set(.55,.55,1);jet.add(glow);
    jets.push({jet,material:flameMaterial,glow});
   }
-  const nitroLight=new T.PointLight(0xff7627,0,5,2);nitroLight.position.set(0,.55,-3.05);body.add(nitroLight);
+  const nitroLight=new T.PointLight(0xff7627,0,5,2);nitroLight.position.set(0,.55,-3.05);if(!remote)body.add(nitroLight);
   const size=model.size||1;root.scale.setScalar(size);
   if(!model.editorReference)W.scene.add(root);const car={root,body,wheels,tail,paint,contact,size,nitro:{group:nitroGroup,jets,light:nitroLight}};if(!remote)W.carMesh=car;return car;
+ };
+ // Standard and clear-coat materials share this path. Keep their albedo visible
+ // even if a mobile driver returns NaN for a light or its shadow texture.
+ W.guardGraphics=(renderer,scene)=>{
+  const library=T.ShaderLib,fragment='gl_FragColor = vec4( outgoingLight, diffuseColor.a );';
+  for(const key of ['standard','physical','phong','lambert']){
+   const shader=library[key];
+   if(!shader?.fragmentShader.includes(fragment)||shader.fragmentShader.includes('islaBaseLight'))continue;
+   shader.fragmentShader=shader.fragmentShader.replace(fragment,`
+    vec3 islaBaseLight = diffuseColor.rgb * vec3(0.086,0.098,0.133);
+    if (!all(greaterThanEqual(outgoingLight,vec3(-0.01))) || !all(lessThanEqual(outgoingLight,vec3(64000.0)))) {
+      outgoingLight = diffuseColor.rgb * vec3(0.68,0.73,0.79);
+    }
+    gl_FragColor = vec4(max(outgoingLight, islaBaseLight), diffuseColor.a );`);
+  }
+  const canvas=renderer.domElement,render=renderer.render.bind(renderer);
+  let lost=false,seen=-1,restore=false,fallback=false;
+  const stats=renderer.islaHealth={restored:0,unlit:false};
+  function bind(name,handler){if(typeof IslaOffline!=='undefined')IslaOffline.listen(canvas,name,handler);else canvas.addEventListener(name,handler);}
+  bind('webglcontextlost',e=>{e.preventDefault();lost=true});
+  bind('webglcontextrestored',()=>{lost=false;restore=true;seen=-1;stats.restored++});
+  function refresh(restored=false){
+   const changed=new Set();
+   scene.traverse(o=>{
+    if(o.shadow?.map){if(!restored)o.shadow.map.dispose();o.shadow.map=null;o.shadow.needsUpdate=true}
+    if(!o.material)return;
+    for(const m of Array.isArray(o.material)?o.material:[o.material]){
+     if(!m||changed.has(m))continue;changed.add(m);
+     for(const k of ['map','alphaMap','emissiveMap','normalMap','roughnessMap','metalnessMap'])if(m[k]?.isTexture)m[k].needsUpdate=true;
+     m.needsUpdate=true;
+    }
+   });
+   renderer.shadowMap.needsUpdate=true;
+  }
+  function simple(){
+   // Only for a failed GPU program. Keep textures, paint, opacity and vertex colors.
+   for(const k of ['standard','physical','phong','lambert']){
+    const sh=library[k];sh.vertexShader=library.basic.vertexShader;sh.fragmentShader=library.basic.fragmentShader;
+   }
+   renderer.shadowMap.enabled=false;fallback=true;stats.unlit=true;refresh();
+  }
+  renderer.render=(s,c,...args)=>{
+   if(lost)return;
+   if(restore){refresh(true);restore=false}
+   render(s,c,...args);
+   if(fallback||s!==scene)return;
+   const programs=renderer.info.programs||[];
+   if(seen===programs.length)return;seen=programs.length;
+   if(programs.some(p=>p.diagnostics?.runnable===false&&/standard|physical|phong|lambert/i.test(p.name||''))){
+    simple();render(s,c,...args);
+   }
+  };
  };
  return W;
 })();

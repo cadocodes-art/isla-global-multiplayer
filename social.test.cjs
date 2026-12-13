@@ -30,9 +30,23 @@ test('friend consent, crossed requests, authentication, and sender authority',as
  assert.equal((await api('social/inbox',undefined,alice)).data.friends[0].id,bob.id);
  assert.equal((await api('social/post',{text:'Forged'},alice,{Origin:'https://attacker.invalid'})).status,403);
 });
+test('V2.64 activity is authenticated, directional, limited to accepted friends and expires without a save',async()=>{
+ const status=()=>api('social/messages?id='+alice.id,undefined,bob),body={active:true,id:bob.id};
+ assert.equal((await api('social/typing',body)).status,401);
+ assert.equal((await api('social/typing',body,carol)).status,403);
+ assert.equal((await api('social/typing',{id:bob.id,active:'text'},alice)).status,400);
+ assert.equal((await api('social/typing',body,alice)).status,200);
+ const d=(await status()).data;
+ assert(d.typingMs>0&&d.typingMs<=5200);assert.deepEqual(d.messages,[]);
+ assert.equal((await api('social/messages?id='+bob.id,undefined,alice)).data.typingMs,0);
+ assert.equal((await api('social/messages?id='+alice.id,undefined,owner)).status,403);
+ await api('social/typing',{...body,active:false},alice);assert.equal((await status()).data.typingMs,0);
+ await api('social/typing',body,alice);await new Promise(r=>setTimeout(r,5300));assert.equal((await status()).data.typingMs,0);
+ await api('social/typing',body,alice);
+});
 test('messages persist, retry safely, censor profanity, and are private even from owner',async()=>{
  const nonce=randomUUID(),r=await send(alice,bob,'That was a damn good jump!',nonce);assert.equal(r.status,200,JSON.stringify(r.data));assert.match(r.data.message.text,/\*\*\*\*/);
- const duplicate=await api('social/send',{id:bob.id,text:'Same retry',nonce},alice);assert.equal(duplicate.data.message.id,r.data.message.id);
+ assert.equal((await api('social/messages?id='+alice.id,undefined,bob)).data.typingMs,0);const duplicate=await api('social/send',{id:bob.id,text:'Same retry',nonce},alice);assert.equal(duplicate.data.message.id,r.data.message.id);
  assert.equal((await api('social/send',{id:bob.id,text:'Too fast',nonce:randomUUID()},alice)).status,429);
  assert.equal((await api('social/messages?id='+bob.id,undefined,carol)).status,403);
  assert.equal((await api('social/messages?id='+bob.id,undefined,owner)).status,403);

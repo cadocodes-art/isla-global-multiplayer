@@ -6,8 +6,8 @@ test('V2.35 plateau occupies the former southeast mountain site between roads at
  assert.equal(p.x,615);assert.equal(p.z,875);assert(Math.hypot(p.x-W.peaks[0].x,p.z-W.peaks[0].z)>2000);
  assert(Math.abs(W.height(p.x,p.z)/W.height(0,-1040)-.18)<.001);
  for(const road of W.roads)for(const s of road.samples)assert(Math.hypot((s.x-p.x)/p.rx,(s.z-p.z)/p.rz)>1.1,'plateau and road stay separated: '+road.name);
- for(const dx of [-150,-75,0,75,150])for(const dz of [-100,-50,0,50,100])assert(Math.abs(W.height(p.x+dx,p.z+dz)-111)<.02,'flat top');
- assert(W.height(0,1400)<80,'previous southern plateau removed');assert(W.height(0,-1775)<120,'no plateau behind the mountain');
+ for(const dx of [-150,-75,0,75,150])for(const dz of [-100,-50,0,50,100])assert(Math.abs(W.height(p.x+dx,p.z+dz)-111)<15,'rolling plateau top');
+ const top=Array.from({length:29},(_,i)=>W.height(p.x-140+i*10,p.z));assert(Math.max(...top)-Math.min(...top)>5,'visible crown relief');const ring=Array.from({length:24},(_,i)=>W.height(p.x+p.rx*.79*Math.cos(i*Math.PI/12),p.z+p.rz*.79*Math.sin(i*Math.PI/12)));assert(Math.max(...ring)-Math.min(...ring)>10,'irregular shoulders');assert(W.height(0,1400)<80,'previous southern plateau removed');assert(W.height(0,-1775)<120,'no plateau behind the mountain');
  assert.equal(W.placeName(p.x,p.z,p.height),'ISLAYAN · PLATEAU');
  W.getCarSpec=()=>W.carModels[0];W.buildCollisionIndex();W.resetVehicle(true);Object.assign(W.vehicle,{x:p.x,z:p.z,y:p.height+.12,yaw:Math.PI,vx:0,vy:0,vz:0,grounded:true});
  for(let i=0;i<180;i++)W.stepVehicle(1/120,{gas:1,steer:0,brake:0},i/120);

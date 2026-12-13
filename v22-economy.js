@@ -55,7 +55,7 @@ export async function v22Route(h,{path,method,body,a,need}){
  const {run,data}=context(h,a,body.run,path==='v22/map'||path==='v22/collect');
  if(path==='v22/map')return {coins:data.coins||[],claimed:h.rows('SELECT coin,at FROM v22_coins WHERE account=? AND map=? AND at>?',a.id,run.map,now-V.coinRespawn),respawn:V.coinRespawn};
  if(path==='v22/collect'){
-  h.limit('coin:'+a.id,12,1000);const coin=data.coins?.find(c=>c.id===body.coin),g=fresh();if(!coin||!position(body.position)||Math.hypot(body.position.x-coin.x,body.position.z-coin.z)>7||Math.abs(body.position.y-coin.y)>6)fail('Drive closer to that coin.');
+  h.limit('coin:'+a.id,12,1000);const coin=data.coins?.find(c=>c.id===body.coin),g=fresh();if(!coin||!position(body.position)||Math.hypot(body.position.x-coin.x,body.position.z-coin.z)>7||Math.abs(body.position.y-coin.y)>6)fail('Drive closer to that coin.');if(!V.canReach(coin,g.selected))fail('Use Flapper Car or Plane Car to collect a flight Iscoin.');
   return h.ctx.storage.transactionSync(()=>{const previous=h.one('SELECT at FROM v22_coins WHERE account=? AND map=? AND coin=?',a.id,run.map,coin.id);if(previous&&now-previous.at<V.coinRespawn)return {garage:fresh(),collected:false,readyAt:previous.at+V.coinRespawn};const current=fresh();current.iscoins=Math.min(1e12,current.iscoins+coin.value);save(current);h.db.exec('INSERT OR REPLACE INTO v22_coins VALUES(?,?,?,?)',a.id,run.map,coin.id,now);return {garage:current,collected:true,value:coin.value,readyAt:now+V.coinRespawn};});
  }
  if(path==='v22/reward'){

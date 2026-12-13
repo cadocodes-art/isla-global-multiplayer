@@ -65,6 +65,18 @@ export async function socialRoute(h,{path,method,url,body,a,need,admin,censor}){
   return {posts:posts.slice(0,10).map(postView),more:posts.length>10,relationship:relationship(h,a?.id,u.id)};
  }
  need();
+ // Ephemeral per-conversation activity only. No draft text or typing history is stored.
+ const typing=h.typingPulses??=new Map();
+ function clearActivity(a,b){typing.delete(a+':'+b);typing.delete(b+':'+a)}
+ if(path==='social/typing'&&method==='POST'){
+  const u=other(body.id);
+  if(typeof body.active!=='boolean')fail('Choose a typing state.');
+  if(relationship(h,a.id,u.id).status!=='friends')fail('Only friends can share typing status.',403);
+  const key=a.id+':'+u.id;
+  for(const [k,until]of typing)if(until<=now)typing.delete(k);
+  if(body.active)typing.set(key,now+5200);else typing.delete(key);
+  return {ok:true};
+ }
  const notificationFilter=`n.account=? AND EXISTS(SELECT 1 FROM accounts WHERE id=n.actor) AND NOT EXISTS(SELECT 1 FROM blocks WHERE (account=n.account AND target=n.actor) OR (account=n.actor AND target=n.account)) AND ((n.kind IN ('milestone','map') AND EXISTS(SELECT 1 FROM maps WHERE id=n.target AND published IS NOT NULL AND deleted=0 AND hidden=0)) OR (n.kind='message' AND EXISTS(SELECT 1 FROM messages WHERE id=n.target AND removed=0)) OR (n.kind='post' AND EXISTS(SELECT 1 FROM profile_posts WHERE id=n.target AND removed=0)) OR (n.kind='follower' AND EXISTS(SELECT 1 FROM follows f WHERE f.account=n.actor AND f.creator=n.account AND (f.at=n.marker OR (n.marker=0 AND n.at>=f.at)))) OR (n.kind='friend' AND EXISTS(SELECT 1 FROM friendships f WHERE f.requester=n.actor AND f.status='pending' AND (f.first=n.account OR f.second=n.account) AND (f.at=n.marker OR (n.marker=0 AND n.at>=f.at)))))`;
  if(path==='social/notifications'&&method==='GET'){
   const after=integer(url.searchParams.get('after')),before=integer(url.searchParams.get('before')),updates=url.searchParams.has('after');
@@ -92,13 +104,13 @@ export async function socialRoute(h,{path,method,url,body,a,need,admin,censor}){
    if(!f||f.status!=='pending'||(body.action==='cancel')!==(f.requester===a.id))fail('This request cannot be changed.',403);
    h.db.exec('DELETE FROM friendships WHERE pair=?',key);
   }else if(body.action==='unfriend'){
-   if(f?.status!=='accepted')fail('You are not friends.');h.db.exec('DELETE FROM friendships WHERE pair=?',key);
+   if(f?.status!=='accepted')fail('You are not friends.');clearActivity(a.id,u.id);h.db.exec('DELETE FROM friendships WHERE pair=?',key);
   }else fail('Choose a friend action.');
   return relationship(h,a.id,u.id);
  }
  if(path==='social/block'&&method==='POST'){
   const u=other(body.id);if(typeof body.block!=='boolean')fail('Choose block or unblock.');
-  if(body.block){h.db.exec('INSERT OR IGNORE INTO blocks VALUES(?,?,?)',a.id,u.id,now);h.db.exec('DELETE FROM friendships WHERE pair=?',pair(a.id,u.id));h.db.exec('DELETE FROM follows WHERE (account=? AND creator=?) OR (account=? AND creator=?)',a.id,u.id,u.id,a.id);}else h.db.exec('DELETE FROM blocks WHERE account=? AND target=?',a.id,u.id);
+  if(body.block){clearActivity(a.id,u.id);h.db.exec('INSERT OR IGNORE INTO blocks VALUES(?,?,?)',a.id,u.id,now);h.db.exec('DELETE FROM friendships WHERE pair=?',pair(a.id,u.id));h.db.exec('DELETE FROM follows WHERE (account=? AND creator=?) OR (account=? AND creator=?)',a.id,u.id,u.id,a.id);}else h.db.exec('DELETE FROM blocks WHERE account=? AND target=?',a.id,u.id);
   return relationship(h,a.id,u.id);
  }
  if(path==='social/friends'&&method==='GET'){
@@ -127,7 +139,8 @@ export async function socialRoute(h,{path,method,url,body,a,need,admin,censor}){
   if(rel.status!=='friends'&&!h.one('SELECT 1 FROM messages WHERE pair=?',key))fail('Accept a friend request to start a conversation.',403);
   const after=integer(url.searchParams.get('after')),before=integer(url.searchParams.get('before'));
   const rows=after?h.rows('SELECT * FROM messages WHERE pair=? AND seq>? ORDER BY seq LIMIT 51',key,after):h.rows('SELECT * FROM messages WHERE pair=? AND seq<? ORDER BY seq DESC LIMIT 51',key,before||Number.MAX_SAFE_INTEGER);
-  return {account:u,relationship:rel,messages:(after?rows.slice(0,50):rows.slice(0,50).reverse()).map(messageView),more:rows.length>50};
+  const typingMs=rel.status==='friends'?Math.max(0,(typing.get(u.id+':'+a.id)||0)-now):0;
+  return {account:u,relationship:rel,typingMs,messages:(after?rows.slice(0,50):rows.slice(0,50).reverse()).map(messageView),more:rows.length>50};
  }
  if(path==='social/read'&&method==='POST'){
   const u=other(body.id),key=pair(a.id,u.id),seq=integer(body.seq),m=h.one('SELECT seq FROM messages WHERE pair=? AND seq=?',key,seq);if(!m)fail('Message not found.',404);
@@ -135,6 +148,7 @@ export async function socialRoute(h,{path,method,url,body,a,need,admin,censor}){
  }
  if(path==='social/send'&&method==='POST'){
   const u=other(body.id),key=pair(a.id,u.id);if(relationship(h,a.id,u.id).status!=='friends')fail('You must be accepted friends to send messages.',403);
+  typing.delete(a.id+':'+u.id);
   if(typeof body.nonce!=='string'||!/^[a-zA-Z0-9-]{16,80}$/.test(body.nonce))fail('Refresh the conversation and try again.');
   const old=h.one('SELECT * FROM messages WHERE sender=? AND nonce=?',a.id,body.nonce);if(old){if(old.recipient!==u.id)fail('This message was already used.',409);return {message:messageView(old)};}
   const problem=R.messageError(body.text);if(problem)fail(problem);const text=content(body.text,500);

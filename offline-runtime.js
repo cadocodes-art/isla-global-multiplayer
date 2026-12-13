@@ -29,7 +29,7 @@
  R.ResizeObserver=class{constructor(fn){this.observer=new ResizeObserver(fn);R.onCleanup(()=>this.observer.disconnect());}observe(node){this.observer.observe(node);}};
  R.scene=scene=>(scenes.push(scene),scene);
  R.audio=ctx=>(R.onCleanup(()=>ctx.close().catch(()=>{})),ctx);
- R.renderer=renderer=>{renderers.push(renderer);R.listen(renderer.domElement,'webglcontextlost',event=>{event.preventDefault();R.fail(Error('The browser ran out of graphics resources. Close other game tabs, then try again.'));});return renderer;};
+ R.renderer=renderer=>{renderers.push(renderer);R.listen(renderer.domElement,'webglcontextlost',event=>{event.preventDefault();R.later(()=>{if(renderer.getContext().isContextLost())R.fail(Error('Graphics could not be restored. Close other game tabs and try again.'));},12000);});return renderer;};
  R.cleanup=()=>{generation++;frames.forEach(cancelAnimationFrame);timers.forEach(clearTimeout);intervals.forEach(clearInterval);frames.clear();timers.clear();intervals.clear();cleanups.splice(0).forEach(fn=>{try{fn();}catch{}});
   const disposed=new Set(),dispose=value=>{if(value?.dispose&&!disposed.has(value)){disposed.add(value);value.dispose();}};
   for(const scene of scenes){scene.traverse(object=>{dispose(object.geometry);for(const material of [].concat(object.material||[])){for(const value of Object.values(material))if(value?.isTexture)dispose(value);for(const uniform of Object.values(material.uniforms||{}))if(uniform?.value?.isTexture)dispose(uniform.value);dispose(material);}dispose(object.shadow?.map);});scene.clear();}

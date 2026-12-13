@@ -8,17 +8,17 @@ test('V2.36 Play Place has no concession buildings, while attractions and other 
  assert.equal(W.playplace.pads.length,9);assert.equal(W.playplace.waterpark.tubes.length,3);assert(W.playplace.roads.some(r=>r.name==='Skybridge'));
  assert.equal(world.buildings.length,69);assert.equal(world.maps.peaks.buildings.length,131);assert(world.maps.fern.buildings.length>0);
 });
-test('V2.36 has 100 fresh personal slots, eight or more sky bridge coins, water park coins above the water, and matching guest/server positions',()=>{
+test('V2.36 has 200 fresh personal slots, eight or more sky bridge coins, water park coins above the water, and matching guest/server positions',()=>{
  const {W,bounds,surfaces}=create('playplace');let previous;
  for(let i=0;i<12;i++){
   const seed='v236-visit-'+i,a=V.visitCoins(data,seed),local=V.coins('playplace',W.roads,[],W.height,bounds,seed,surfaces);
-  assert.equal(a.length,100);assert.deepEqual(a,JSON.parse(JSON.stringify(local)));assert.deepEqual(a,V.visitCoins(data,seed));
-  assert(a.filter(c=>c.placement==='skybridge').length>=8);assert.equal(a.filter(c=>c.value===10).length,2);assert(a.filter(c=>c.x>238&&c.z> -317&&c.z< -93).length>=12);
+  assert.equal(a.length,200);assert.deepEqual(a,JSON.parse(JSON.stringify(local)));assert.deepEqual(a,V.visitCoins(data,seed));
+  assert(a.filter(c=>c.placement==='skybridge').length>=8);assert.equal(a.filter(c=>c.value===10).length,12);assert(a.filter(c=>c.x>238&&c.z> -317&&c.z< -93).length>=12);
   if(previous){assert.notDeepEqual(a,previous);assert.deepEqual(a.map(c=>c.id),previous.map(c=>c.id));}previous=a;
   for(const c of a){assert(c.y>=W.height(c.x,c.z)+.79);if(c.placement==='water')assert.equal(c.y,12.8);if(['road','skybridge'].includes(c.placement)&&c.y>13){const h=W.makerRoadHeight(c.x,c.z,c.y-1.1,c.y-.5);assert(Math.abs(h-(c.y-.8))<.15,'coin floats above its real deck: '+JSON.stringify(c));}}
-  for(let j=0;j<a.length;j++)for(let k=j+1;k<a.length;k++)assert(Math.hypot(a[j].x-a[k].x,a[j].z-a[k].z)>=32-1e-8);
+  for(let j=0;j<a.length;j++)for(let k=j+1;k<a.length;k++)assert(Math.hypot(a[j].x-a[k].x,a[j].z-a[k].z)>=(a[k].tier==='ramp'?15:32)-1e-8);
  }
- for(const map of ['islands','city','peaks','fern'])assert.equal(V.visitCoins(map==='islands'?world:world.maps[map],'v236').length,240);
+ for(const map of ['islands','city','peaks','fern'])assert.equal(V.visitCoins(map==='islands'?world:world.maps[map],'v236').length,480);
 });
 function tracker(){const W={driveHeight:()=>12},ctx=vm.createContext({Isla:W});vm.runInContext(fs.readFileSync(path.join(__dirname,'../public/aura.js'),'utf8'),ctx);return {W,a:W.createAuraTracker()};}
 function flight(a,trampoline,bonus=0){const c={x:0,z:0,y:12,vx:20,vz:0,grounded:true,waterMode:'dry',ramp:null};a.update(c,1/120);for(let i=1;i<=120;i++){Object.assign(c,{x:i/6,y:12+8*Math.sin(i/120*Math.PI),grounded:false,playBounceRewardPending:trampoline&&i===1});a.update(c,1/120);if(a.flight)a.flight.trickBonus=bonus;}c.grounded=true;c.y=12;a.update(c,1/120);return a.notice.points;}

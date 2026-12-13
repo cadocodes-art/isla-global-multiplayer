@@ -13,7 +13,9 @@ test('one taller northern peak rises above the original valley town',()=>{
  assert(W.height(p.x,p.z)>W.height(p.x+100,p.z)+20);assert(W.height(p.x,p.z)>W.height(p.x,p.z+100)+20);
  for(const [x,z] of [[1000,-325],[-650,820],[-1030,-325]])assert(W.height(x,z)<80,'former summit is now low snowfield');
  assert(Math.abs(W.height(615,875)/height-.18)<.001,'former southeast summit is the lower plateau');
- assert.deepEqual(buildings,manifest.maps.peaks.buildings);assert.deepEqual(trees,manifest.maps.peaks.trees);
+ // Match the five-decimal coordinates emitted by build-world.cjs.
+ const serialized=rows=>JSON.parse(JSON.stringify(rows,(_,n)=>typeof n==='number'?Math.round(n*100000)/100000:n));
+ assert.deepEqual(serialized(buildings),manifest.maps.peaks.buildings);assert.deepEqual(serialized(trees),manifest.maps.peaks.trees);
 });
 test('irregular near-circular coastline has ocean all around and only a narrow sand edge',()=>{
  const radii=[];for(let i=0;i<120;i++){const a=i*Math.PI/60,r=W.peaksCoastRadius(a);radii.push(r);const h=d=>W.mapRawHeight(Math.cos(a)*(r-d),Math.sin(a)*(r-d));assert(h(-30)<-10);assert(h(3)>0&&h(3)<1);assert(h(100)>30);}
@@ -45,4 +47,18 @@ test('snow-covered pines are lit, collidable and can be knocked down and restore
  assert.equal(trees.length,2400);const tree=W.trees[100],part=tree.parts[1],THREE=require('../public/three.min.js'),color=new THREE.Color(),before=new THREE.Matrix4(),after=new THREE.Matrix4();
  for(const p of tree.parts){p.mesh.getColorAt(p.index,color);assert.deepEqual([color.r,color.g,color.b],[1,1,1]);}
  part.mesh.getMatrixAt(part.index,before);W.fellTree(tree,1,0);part.mesh.getMatrixAt(part.index,after);assert(tree.collapsed);assert(!before.equals(after));W.restoreTrees();part.mesh.getMatrixAt(part.index,after);assert(!tree.collapsed);assert(before.equals(after));
+});
+
+test('the summit stays sunlit and non-finite time resets to daylight',()=>{
+ const T=require('../public/three.min.js'),vm=require('node:vm');
+ const ctx={THREE:T,Isla:W};ctx.window=ctx;vm.runInNewContext(fs.readFileSync(require.resolve('../public/daylight.js'),'utf8'),ctx);
+ const sun=new T.DirectionalLight(),hemi=new T.HemisphereLight(),args={scene:{},renderer:{},sun,hemi};
+ sun.target.position.set(0,W.height(0,-1040),-1040);
+ for(const clock of [NaN,Infinity,14,18,0]){
+  const v=ctx.IslaDaylight.apply(args,clock);
+  assert.equal(v.hour,Number.isFinite(clock)?clock:14);
+  assert(sun.position.y>sun.target.position.y);
+  assert(sun.position.clone().sub(sun.target.position).normalize().distanceTo(v.direction)<1e-7);
+  assert(Number.isFinite(hemi.intensity)&&hemi.intensity>0);
+ }
 });

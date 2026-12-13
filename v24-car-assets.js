@@ -39,7 +39,7 @@
  function suppressBody(car){
   // Leave the factory's live exhaust group and light in place. The wheels,
   // contact shadow and complete air-trick rig remain the original objects.
-  for(const child of car.body.children)if(child!==car.nitro.group&&child!==car.nitro.light)child.visible=false;
+  for(const child of car.body.children)if(!child.userData.wheelMount&&child!==car.nitro.group&&child!==car.nitro.light)child.visible=false;
  }
  function lavaTexture(){
   const size=128,data=new Uint8Array(size*size*4),sites=[];let seed=24061;
