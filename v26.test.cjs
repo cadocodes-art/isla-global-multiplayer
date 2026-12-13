@@ -39,7 +39,7 @@ const edit=require('../public/maker-selection.js');
 const props=(id,x,props={})=>({id,type:'cube',x,y:0,z:0,scale:1,rotation:0,align:true,...props});
 const axes={scale:[1,1,1],angles:[0,0,0]};
 const close=(v,w)=>assert(Math.abs(v-w)<1e-6,v+' should equal '+w);
-test('V2.61 scales and turns a selection about its shared center without editing the originals',()=>{
+test('V2.62 scales and turns a selection about its shared center without editing the originals',()=>{
  const m=M.fresh(),items=[props('a',-4),props('b',4,{sy:1.5})],h=M.field(m);
  const adjusted=edit.adjust(items,h,m.size,{scale:[2,2,.6],angles:[0,90,0]});
  close(adjusted[0].x,0);close(adjusted[0].z,8);close(adjusted[1].z,-8);
@@ -48,7 +48,7 @@ test('V2.61 scales and turns a selection about its shared center without editing
  const saved=M.validate({...m,objects:[...m.objects,...adjusted]});
  close(saved.objects[1].rotation,Math.PI/2);close(saved.objects[2].sy,3);
 });
-test('V2.61 automatic tilt follows edits to a hill, manual tilt takes priority and reset restores it',()=>{
+test('V2.62 automatic tilt follows edits to a hill, manual tilt takes priority and reset restores it',()=>{
  const m=M.fresh();m.terrain.push({x:0,z:0,height:20,radius:40});const h=M.field(m);
  const [auto]=edit.adjust([props('hill',17)],h,m.size,axes);
  assert(auto.roll<-.1);
@@ -57,29 +57,29 @@ test('V2.61 automatic tilt follows edits to a hill, manual tilt takes priority a
  close(saved.pitch,25*Math.PI/180);close(saved.roll,12*Math.PI/180);assert(!saved.align);
  const [restored]=edit.adjust([manual],h,m.size,{...axes,reset:true});close(restored.roll,auto.roll);
 });
-test('V2.61 X and Z turns move elevated group members without changing their relative distance',()=>{
+test('V2.62 X and Z turns move elevated group members without changing their relative distance',()=>{
  const h=()=>4,items=[props('a',0),props('b',0,{y:12})];
  for(const angles of [[90,0,0],[0,0,90]]){
  const [a,b]=edit.adjust(items,h,1024,{...axes,angles});close(a.y,6);close(b.y,6);close(Math.hypot(a.x-b.x,a.z-b.z),12);assert(!a.align&&!b.align)
  }
 });
-test('V2.61 bounds reject the whole selection before anything can be saved',()=>{
+test('V2.62 bounds reject the whole selection before anything can be saved',()=>{
  const h=()=>4;
  assert.throws(()=>edit.adjust([props('a',-450),props('b',450)],h,1024,{...axes,scale:[2,1,1]}),/inside the map/);
  assert.throws(()=>edit.adjust([props('a',-4,{sx:3}),props('b',4)],h,1024,{...axes,scale:[2,1,1]}),/dimension/);
 });
-test('V2.61 online and offline use one inspector and keep the new selection toolbox',()=>{
+test('V2.62 online and offline use one inspector and keep the new selection toolbox',()=>{
  const off=JSON.parse(fs.readFileSync(path.join(root,'offline/v24-source.json'),'utf8'));
  for(const js of [fs.readFileSync(path.join(root,'public/map-editor.js'),'utf8'),off.modules['map-editor.js']]){
  assert.match(js,/edToolbox/);assert.match(js,/actionButton\('Multi','Multi-select',true,nav==='box'\)/);assert.doesNotMatch(js,/edBox|Box select|multi\|\|e.shiftKey/);assert.match(js,/edUniform/);assert.match(js,/S\.adjust\(/);
  assert.doesNotMatch(js,/Move step|data-nudge|edSlope|data-group-nudge|Rotate group|Scale group/);
  }
  for(const html of [fs.readFileSync(path.join(root,'public/index.html'),'utf8'),off.template]){
- assert.match(html,/V2\.61/);assert.doesNotMatch(html,/MAKE IT YOURS|first island run to maximum aura/);assert.match(html,/DRIVE WITHOUT LIMITS/);
+ assert.match(html,/V2\.62/);assert.doesNotMatch(html,/MAKE IT YOURS|first island run to maximum aura/);assert.match(html,/DRIVE WITHOUT LIMITS/);
  }
 });
 
-test('V2.61 both editions keep swipe panning, reverse only horizontal orbit and allow underside views while taps, drags, pinch and cancellation remain distinct',()=>{
+test('V2.62 both editions keep swipe panning, reverse only horizontal orbit and allow underside views while taps, drags, pinch and cancellation remain distinct',()=>{
  const vm=require('node:vm'),off=JSON.parse(fs.readFileSync(path.join(root,'offline/v24-source.json'),'utf8'));
  for(const js of [fs.readFileSync(path.join(root,'public/map-editor.js'),'utf8'),off.modules['map-editor.js']]){
   let placed=0;
@@ -107,4 +107,34 @@ test('V2.61 both editions keep swipe panning, reverse only horizontal orbit and 
   close(ctx.radius,55);assert(ctx.target.x<0);
   canvas.onpointerup(ev(140,20,2));canvas.onpointerup(ev(20,20));assert.equal(placed,2);
  }
+});
+
+function refFixture(){
+ const T=require(path.join(root,'public/three.min.js'));
+ require(path.join(root,'public/reference-car.js'));
+ const k=globalThis.IslaReferenceKit(T),rig=new T.Group(),up=new T.Vector3(0,1,0);
+ function box(w,h,d,y=0){const m=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshBasicMaterial());m.position.y=y+h/2;return m}
+ function part(m){m.updateMatrixWorld(true);return {id:'preview',group:m,bounds:new T.Box3().setFromObject(m)}}
+ return {T,k,rig,up,box,part};
+}
+test('reference dimensions use full scale, visible parts and exclude the shadow',()=>{
+ const {T,k,box}=refFixture(),root=new T.Group(),contact=box(10,1,10),hidden=box(30,30,30);
+ hidden.visible=false;root.add(box(2,1,5,.23),hidden,contact);root.scale.setScalar(.4);
+ const {dim,bounds}=k.measure({root,contact});
+ assert.ok(dim.distanceTo(new T.Vector3(.8,.4,2))<1e-5);assert.equal(bounds.min.y,0);
+});
+test('reference distinguishes open tunnels, solid interiors and raised platforms',()=>{
+ const {T,k,rig,up,box,part}=refFixture(),tunnel=new T.Group();
+ const a=box(.4,4,12),b=a.clone();a.position.x=-1.5;b.position.x=1.5;tunnel.add(a,b,box(3.4,.3,12,2.3));
+ const car=k.measure({root:box(2,1.5,5)}),p=new T.Vector3();
+ k.pose(rig,p,up,0);assert.equal(k.blocked(rig,car,[part(tunnel)]),null);
+ k.pose(rig,p,up,Math.PI/2);assert.ok(k.blocked(rig,car,[part(tunnel)]));
+ const platform=part(box(15,7,15));
+ assert.ok(k.blocked(rig,car,[platform]));k.pose(rig,p.set(0,7,0),up,0);
+ assert.equal(k.blocked(rig,car,[platform],'preview'),null);
+});
+test('reference follows the terrain angle when yaw changes',()=>{
+ const {k,T,rig,up}=refFixture(),n=k.normalAt((x,z)=>.3*x-.4*z,0,0);
+ assert.ok(n.distanceTo(new T.Vector3(-.3,1,.4).normalize())<1e-5);
+ for(const angle of [0,.5,2,4]){k.pose(rig,new T.Vector3(),n,angle);assert.ok(up.clone().applyQuaternion(rig.quaternion).distanceTo(n)<1e-5)}
 });

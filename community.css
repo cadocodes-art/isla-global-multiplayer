@@ -43,3 +43,74 @@ body.test-driving #header .top-right{visibility:visible;flex-shrink:0}body.test-
 
 /* Total recorded visits on the map detail/stats page, including narrow screens. */
 .c-map-plays{display:inline-flex;align-items:center;padding:11px 15px;border:1px solid var(--c-line);border-radius:6px;color:var(--c-ink);font-size:12px;white-space:nowrap}
+
+#community #edReference{display:flex;align-items:center;justify-content:center;gap:7px;font-weight:600;padding:6px 10px!important;white-space:nowrap;min-width:40px}
+#community #edReference.live{background:#173b3c;color:#97f0ee;border-color:#173b3c}
+#community #edReference[aria-expanded=true]{box-shadow:0 0 0 2px #56bcb7}
+#refPanel{position:absolute;z-index:7;top:65px;right:12px;width:254px;max-height:calc(100% - 74px);overflow:auto;background:#102d38f7;color:#f3f7ef;border:1px solid #ffffff2b;box-shadow:0 5px 20px #142d3b33;padding:12px;border-radius:12px;font:500 12px system-ui;overscroll-behavior:contain;scrollbar-width:thin}
+#refPanel[hidden],.ref-open .editor-clock,.picking-test #refPanel,.pasting-objects #refPanel{display:none}
+.ref-picking canvas{cursor:crosshair}
+.refTop,.refActions,.refSize{display:flex;align-items:center;justify-content:space-between;gap:4px}
+.refTop strong{font-size:14px}
+#refStatus{font-size:11px;font-weight:700;color:#a0f2ee;margin-left:auto}
+#refPanel.ref-blocked #refStatus{color:#ff9983}
+#refPanel button{color:#eff6f3;font:600 12px system-ui;min-height:35px!important;border:0;background:#ffffff15;padding:6px!important;flex:1}
+#refPanel button:enabled:hover{background:#ffffff30}
+#refPanel button[aria-pressed=true]{background:#d9f5a7;color:#133635}
+#refPanel #refClose{font:20px/1 system-ui;min-width:28px;min-height:28px!important;flex:none;padding:0!important;background:transparent}
+#refPanel #refModel{width:100%;height:36px;min-height:32px;padding:3px 7px;color:#132e34;background:#edf5ec;border:0;border-radius:6px;font:600 13px system-ui;margin:6px 0}
+.refSize{margin:6px 0;color:#b4cbd0;letter-spacing:.02em}
+.refSize div{flex:1;padding-left:6px;border-left:1px solid #52717a;font-size:10px}
+.refSize div:first-child{border:none;padding-left:0}
+.refSize b{display:block;color:white;font-size:13px;font-variant-numeric:tabular-nums}
+#community .refRanges label{display:grid;align-items:center;grid-template-columns:48px minmax(0,1fr) 34px;color:#daecec;gap:6px;font:600 11px system-ui}
+#community .refRanges input{width:100%;min-width:0;min-height:30px;height:32px;accent-color:#a1ebdf;margin:0;touch-action:none}
+.refRanges output{text-align:right;font-variant-numeric:tabular-nums}
+.refActions{margin-top:6px}
+@media(max-width:950px){#edReference span{display:none}}
+@media(max-width:700px),(any-pointer:coarse){
+#community .editor-top{grid-template-columns:42px minmax(26px,1fr) repeat(5,42px)}
+#refPanel{right:6px;top:60px;max-height:calc(100% - 66px)}
+#edReference span{display:none}
+}
+@media(max-width:620px) and (orientation:portrait){
+#refPanel{top:103px;max-height:calc(100% - 110px);width:min(230px,calc(100% - 12px))}
+.ref-open #edToolbox:has(#edFold[aria-expanded=true]){z-index:8}
+}
+@media(max-height:610px) and (orientation:landscape){
+#refPanel{right:5px;top:4px;max-height:calc(100% - 8px);width:232px;padding:4px 8px;display:grid;grid-template-columns:1fr;gap:1px}
+#refPanel[hidden],.picking-test #refPanel,.pasting-objects #refPanel,.ref-open .editor-nav{display:none!important}
+#refPanel #refModel{height:26px;min-height:26px;margin:0;font-size:12px}
+#refPanel .refTop strong{font-size:12px}
+#refPanel .refActions,#refPanel .refSize{margin:0}
+#refPanel .refSize div{font-size:9px}
+#refPanel .refSize b{font-size:11px}
+#refPanel button{min-height:30px!important;padding:3px!important;font-size:11px}
+#refPanel #refClose{min-height:23px!important;font-size:19px}
+#community .refRanges input{height:25px;min-height:25px}
+}
+
+#edViewport.ref-open .editor-clock,#edViewport.ref-open .editor-hint{display:none!important}
+#community #edReference{position:relative}
+#community #edReference b:not([hidden]){display:grid;place-items:center;font:700 15px/1 system-ui}
+#community #edReference.live.ref-warning{background:#56261f;color:#ffb7a7;border-color:#753f36}
+#refPanel #refClose{min-width:32px;background:#ffffff15;border-radius:6px}
+@media(max-width:950px),(any-pointer:coarse){
+#community #edReference b:not([hidden]){position:absolute;right:1px;top:1px;font-size:12px}
+}
+
+@media(max-width:620px) and (orientation:portrait){
+ #refPanel{top:auto;bottom:5px;right:6px;width:calc(100% - 12px);max-height:calc(100% - 56px);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 8px;padding:6px 8px}
+ #refPanel[hidden],.picking-test #refPanel,.pasting-objects #refPanel{display:none!important}
+ #refPanel .refTop{grid-column:2;grid-row:1}
+ #refPanel .refTop strong{display:none}
+ #refPanel #refModel{grid-column:1;grid-row:1;margin:0;min-width:0;height:32px}
+ #refPanel .refSize,#refPanel .refActions,#refPanel .refRanges{grid-column:1/-1;margin:0}
+ #refPanel .refRanges{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+ #community #refPanel .refRanges label{grid-template-columns:auto minmax(0,1fr) 27px;gap:3px;font-size:10px}
+ #community #refPanel .refRanges input{height:29px;min-height:29px}
+ #refPanel .refSize div{display:flex;gap:5px;align-items:baseline;font-size:10px}
+ #refPanel .refSize b{font-size:11px}
+ #refPanel .refActions button{font-size:12px;min-height:34px!important;padding:3px!important}
+}
+@media(max-width:370px) and (orientation:portrait){#refPanel .refSize div{display:block}}

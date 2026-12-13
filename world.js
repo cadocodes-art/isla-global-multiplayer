@@ -265,7 +265,7 @@ void main(){float v=flameUv.y;float turbulence=noise(vec2(flameUv.x*8.+phase,v*1
   }
   const nitroLight=new T.PointLight(0xff7627,0,5,2);nitroLight.position.set(0,.55,-3.05);body.add(nitroLight);
   const size=model.size||1;root.scale.setScalar(size);
-  W.scene.add(root);const car={root,body,wheels,tail,paint,contact,size,nitro:{group:nitroGroup,jets,light:nitroLight}};if(!remote)W.carMesh=car;return car;
+  if(!model.editorReference)W.scene.add(root);const car={root,body,wheels,tail,paint,contact,size,nitro:{group:nitroGroup,jets,light:nitroLight}};if(!remote)W.carMesh=car;return car;
  };
  return W;
 })();
