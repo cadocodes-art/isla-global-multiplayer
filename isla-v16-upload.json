@@ -114,7 +114,7 @@
     {
       "name": "map-editor.js",
       "destination": "public/map-editor.js",
-      "sha256": "ccd9eb4f759d7ff1b2b7d0a4c970b2565b55ddbc16c2e315b58252a50d375ef7"
+      "sha256": "dd7096370850c0bb07541454c9234b453e9438929f5e4f63291cf1e1bd0b2f7c"
     },
     {
       "name": "community-ui.js",
@@ -489,7 +489,7 @@
     {
       "name": "README.txt",
       "destination": "README.txt",
-      "sha256": "0b1f68f658f2aae9573f2b7fe2200bf18cdf3b3175e3ea6162e13d5c05b829ff"
+      "sha256": "ec9ccd0948d8bb3b1ab7db1a7d8a29935e61d570a5a7b03f4eebdb38540ae05b"
     },
     {
       "name": "v22-shared.js",
@@ -814,7 +814,7 @@
     {
       "name": "v24-offline-source.json",
       "destination": "offline/v24-source.json",
-      "sha256": "4a3e8ab755b73bbfad8fb6e85b6112c0de0916460ce1a17a876931edc14afc49"
+      "sha256": "1c0f6e9f89554829ab2f0e66a1f91070976a84d030cf7e89b946948c1d9427ca"
     },
     {
       "name": "V2.4-Notes.md",
@@ -1179,7 +1179,7 @@
     {
       "name": "v26.test.cjs",
       "destination": "test/v26.test.cjs",
-      "sha256": "e76b8d62aa1ca4465310327d510409e047ce795b6f454b849eec8ce98809e254"
+      "sha256": "1d5e1a610c73698fc8d087352136486a95671f2a8c203fca0dfa23cf67d0f4b1"
     },
     {
       "name": "reference-car.js",

@@ -10,11 +10,11 @@ Online update
 
 V2.66 Map Maker
 
-Open Edit and tap an object. Use the selection box at the top left to switch on Tap Select and tap more objects, or drag a rectangle with Box Select. Tap Select toggles individual objects and groups. Open or close the selection box by tapping its heading.
+Open Edit and tap an object. Use the selection box at the top left to switch on Tab Multiselect and tap more objects, or drag a rectangle with Box Multiselect. Tab Multiselect toggles individual objects and groups. Open or close the selection box by tapping its heading.
 
 Use Merge to group two or more selected items in your map. Tap a member to select a whole group. Move, rotate, scale or duplicate it together. Merge groups again to nest them. Unmerge separates one layer. Edit Group lets you work on a part or subgroup. Done takes you back up one layer.
 
-Open Merges and tap + to merge and save your selection or to save a copy of an existing group. Enter a name of up to 30 characters. You can keep 40 private creations across your maps. When signed in online, your library follows your account. Guest and offline libraries stay in this browser. Look for the temporary session label if the viewer blocks storage.
+The + button stays gray until you select at least two parts. A merge counts all of its parts. Open Merges and tap + to merge and save your selection or to save a copy of an existing group. Enter a name of up to 30 characters. You can keep 40 private creations across your maps. When signed in online, your library follows your account. Guest and offline libraries stay in this browser. Look for the temporary session label if the viewer blocks storage.
 
 Place a saved merge on any map and confirm its position. Use the three dots to rename, update or delete a saved merge. To update one, select a single merge in Edit first. Changes to the library leave existing copies alone.
 

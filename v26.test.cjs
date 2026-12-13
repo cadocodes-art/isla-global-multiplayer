@@ -71,7 +71,7 @@ test('V2.63 bounds reject the whole selection before anything can be saved',()=>
 test('V2.63 online and offline use one inspector and keep the new selection toolbox',()=>{
  const off=JSON.parse(fs.readFileSync(path.join(root,'offline/v24-source.json'),'utf8'));
  for(const js of [fs.readFileSync(path.join(root,'public/map-editor.js'),'utf8'),off.modules['map-editor.js']]){
- assert.match(js,/edToolbox/);assert.match(js,/Box Select/);assert.match(js,/Tap Select/);assert.doesNotMatch(js,/edBox|multi\|\|e.shiftKey/);assert.match(js,/edUniform/);assert.match(js,/S\.adjust\(/);
+ assert.match(js,/edToolbox/);assert.match(js,/Box Multiselect/);assert.match(js,/Tab Multiselect/);assert.doesNotMatch(js,/edBox|multi\|\|e.shiftKey/);assert.match(js,/edUniform/);assert.match(js,/S\.adjust\(/);
  assert.doesNotMatch(js,/Move step|data-nudge|edSlope|data-group-nudge|Rotate group|Scale group/);
  }
  for(const html of [fs.readFileSync(path.join(root,'public/index.html'),'utf8'),off.template]){
