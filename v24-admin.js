@@ -29,7 +29,7 @@ function deleteAccountContent(h,id){
  for(const table of ['sessions','recovery_keys','v25_online','v224_vault_claims'])h.db.exec('DELETE FROM '+table+' WHERE account=?',id);
  h.db.exec('DELETE FROM codes WHERE email IN (SELECT email FROM accounts WHERE id=? AND email IS NOT NULL)',id);
  h.db.exec('DELETE FROM v24_presence WHERE id=?','account:'+id);
- h.db.exec('DELETE FROM maps WHERE owner=?',id);
+ h.db.exec('DELETE FROM maker_covers WHERE map IN (SELECT id FROM maps WHERE owner=?)',id);h.db.exec('DELETE FROM maps WHERE owner=?',id);
  h.db.exec('DELETE FROM maker_documents WHERE ref IN (SELECT document FROM maker_merges WHERE owner=?)',id);h.db.exec('DELETE FROM maker_merges WHERE owner=?',id);h.db.exec('DELETE FROM accounts WHERE id=?',id);
  // Device creation counts, guest-import markers, grants, operation IDs and audit history stay durable.
 }

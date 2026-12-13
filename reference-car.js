@@ -196,7 +196,7 @@ globalThis.installIslaReference=function installReference({viewport,header,world
   button.classList.toggle('ref-warning',!!collision&&shown);
   const active=shown&&placing&&!locked;
   viewport.classList.toggle('ref-picking',active);
-  $('Show').textContent=shown?'Hide':'Show';
+  $('Show').textContent=shown?'Hide car':'Show car';
   $('Lock').textContent=locked?'Unlock':'Lock';$('Lock').setAttribute('aria-pressed',String(locked));
   $('Pick').textContent=active?'Cancel':'Place';$('Pick').setAttribute('aria-pressed',String(active));
   $('Arrows').disabled=!shown||locked;

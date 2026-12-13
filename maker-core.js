@@ -179,13 +179,17 @@
   const h=(x,z)=>sample(x,z);h.material=(x,z)=>sample(x,z,1);h.fluid=(x,z)=>sample(x,z,2);h.lava=(x,z)=>sample(x,z,2)==='lava';return h;
  }
  function stamp(map,brush,x,z,level){
-  x=Math.round(x);z=Math.round(z);const radius=brush.radius,strength=brush.strength,s={x,z,radius,soft:brush.soft},k=brush.mode;
+  const cell=brush.mode==='paint'&&brush.radius===.5,round=cell?Math.floor:Math.round;
+  x=round(x);z=round(z);const radius=brush.radius,strength=brush.strength,s={x,z,radius,soft:brush.soft},k=brush.mode;
   if(Math.abs(x)>map.size/2||Math.abs(z)>map.size/2)return;
-  if(k==='paint'&&radius===.5){if(Object.keys(map.paint).length<12000)map.paint[x+','+z]=brush.texture;return}
-  if(map.terrain.length>=3000)throw Error('Terrain edit limit reached.');
+  if(k==='paint'&&radius===.5){const id=x+','+z;
+   if(map.paint[id]===brush.texture)return false;
+   if(!Object.hasOwn(map.paint,id)&&Object.keys(map.paint).length>=12000)throw Error('12,000 painted squares. Repaint existing cells or use a larger brush.');
+   map.paint[id]=brush.texture;return true}
+  if(k==='paint'&&map.terrain.length>=3000)throw Error('Terrain edit limit reached.');
   if(k==='paint'){
    s.material=brush.texture;s.height=0;
-   for(const key in map.paint){const [a,b]=key.split(',').map(Number);if(Math.hypot(x-a,z-b)<radius)delete map.paint[key]}
+   for(const key in map.paint){const [a,b]=key.split(',').map(Number);if(Math.hypot(x-a-.5,z-b-.5)<radius)delete map.paint[key]}
   }else{
    const h=field(map),a=h(x,z),d=radius*.6;
    if(k==='water'||k==='lava'){s.fluid=k;s.height=-Math.max(strength,3)}
@@ -193,9 +197,12 @@
    else if(k==='flatten')s.height=level;
    else if(k==='smooth'){s.height=(h(x-d,z)+h(x+d,z)+h(x,z-d)+h(x,z+d)+a)/5;s.soft=1}
    else s.height=a+(k==='raise'?strength:-strength);
-   s.height=clamp(s.height,-80,600)
+   s.height=clamp(s.height,-80,600);
+   // Uniform height edits cannot change an untouched, flat brush footprint.
+   if(!s.fluid&&a===s.height&&!map.terrain.some(v=>!v.material&&v.height!==a&&Math.hypot(v.x-x,v.z-z)<radius+v.radius))return false;
+   if(map.terrain.length>=3000)throw Error('Terrain edit limit reached.')
   }
-  map.terrain.push(s)
+  map.terrain.push(s);return true
  }
  function trafficSupport(map,o,rs=roads(map),h=field(map)){
    let best=null,dist=Infinity;

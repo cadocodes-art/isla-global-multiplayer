@@ -75,7 +75,7 @@ test('V2.63 online and offline use one inspector and keep the new selection tool
  assert.doesNotMatch(js,/Move step|data-nudge|edSlope|data-group-nudge|Rotate group|Scale group/);
  }
  for(const html of [fs.readFileSync(path.join(root,'public/index.html'),'utf8'),off.template]){
- assert.match(html,/V2\.67/);assert.doesNotMatch(html,/MAKE IT YOURS|first island run to maximum aura/);assert.match(html,/DRIVE WITHOUT LIMITS/);
+ assert.match(html,/V2\.7/);assert.doesNotMatch(html,/MAKE IT YOURS|first island run to maximum aura/);assert.match(html,/DRIVE WITHOUT LIMITS/);
  }
 });
 

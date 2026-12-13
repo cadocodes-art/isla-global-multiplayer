@@ -57,7 +57,7 @@
   return {origin,at:{x,z,y:height(x,z)}}
  }
  function duplicatePoint(origin,aim,snap,height){
-  const f=snap?1:4,round=(a,b)=>a+Math.round((b-a)*f)/f;
+  const f=typeof snap==="number"?1/snap:snap?1:4,round=(a,b)=>a+Math.round((b-a)*f)/f;
   const x=round(origin.x,aim.x),z=round(origin.z,aim.z);
   const y=height(x,z);
   return {x,z,y:aim.y>=0&&y<0&&height(aim.x,aim.z)<0?aim.y:y}

@@ -129,3 +129,143 @@ body.test-driving #header .top-right{visibility:visible;flex-shrink:0}body.test-
 @media(max-width:610px){body.test-driving #header{gap:4px;left:5px;right:5px}body.test-driving #header #retryTestBtn,body.test-driving #header #backToEditorBtn{padding:7px 5px}}
 @media(max-height:610px) and (orientation:landscape){#refPanel .refActions button{font-size:10px!important}}
 #refPanel .refActions button[aria-pressed=true]:enabled{background:#daf7ac;color:#153a3c}
+
+/* V2.7 · Preserve camera and canvas. Scope new rules to the workshop. */
+#community .editor-shell [hidden],#community .editor-shell .palette-controls [hidden],#community #edTools .mg-tile[hidden],#community #edActions [hidden]{display:none!important}
+#community .editor-shell #edSaved{display:flex!important;align-items:center;gap:9px;flex-shrink:0;max-width:none;font-size:12px;font-weight:600;color:#35625b}
+#community #edSaved #edBudget{display:block!important;color:#355a57;min-height:31px!important;background:#e4ebe3;border:0;border-radius:8px;white-space:nowrap;font-size:11px!important}
+#community .editor-top button:disabled{opacity:.45}
+#community .editor-shell #edSaved.error{color:#962c18}
+#community .editor-shell #edRetry{background:#96341c;color:white;padding:3px 8px!important;min-height:26px!important}
+#community .editor-shell .editor-clock{width:auto;grid-template-columns:auto;gap:0;border-radius:13px;padding:0;max-height:calc(100% - 52px)}
+#community #edClock{display:block;width:100%;background:transparent;border:0;font-weight:700;color:#e1f7bc;padding:6px 12px!important;min-height:35px!important;font-size:12px!important}
+#community #clockPanel{padding:0 10px 10px;width:188px}
+#community #clockPanel span{display:flex;justify-content:center;font-size:11px;line-height:1.2}
+#community .editor-shell #edStep{white-space:nowrap}
+#community .editor-shell .editor-tabs button.active[data-mode=delete]{background:#9a3623;color:white}
+#community.erasing #edViewport{box-shadow:inset 0 0 0 2px #bb412c}
+#community .editor-shell .palette-controls #edPlaceFixed{height:19px;min-width:19px!important;width:19px!important;accent-color:#146454}
+#community .editor-shell #edTools .palette-controls #lockLabel{display:inline;font-size:12px}
+#community .editor-shell #edTools .palette-controls label{white-space:nowrap;gap:5px}
+#community .editor-shell #edTools .palette-controls{gap:9px}
+#community .palette-controls #edSearch{order:-4!important}
+#community .palette-controls #edGroup{order:-3!important}
+#community #edTools #roadOptions{order:2}
+#community .palette-controls select{max-width:145px}
+#community #edTools .mg-find{width:130px;display:flex;flex-direction:column;gap:4px;justify-content:center}
+#community .mg-find input{width:100%;min-width:0;border:1px solid #b6c8be;border-radius:7px;padding:7px}
+#community #edTools .mg-library.grid27{flex-wrap:wrap;justify-content:flex-start}
+#community #edToolbox #edActions button{white-space:normal!important;line-height:1.18}
+#community .editor-shell .terrain27{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding-top:4px}
+.terrain27 .brushTabs,.terrain27 .brushOptions,.terrain27 .textures27,.start27{display:flex;align-items:center;gap:6px;overflow:auto;scrollbar-width:thin;overscroll-behavior:contain}
+#community .terrain27 button{padding:6px 14px!important;font-size:13px!important;border-radius:9px;min-height:37px;white-space:nowrap;flex:none}
+#community .terrain27 .brushTabs button.on{background:#153e3c;color:#dcfab7;border-color:#153e3c}
+#community .terrain27 .textures27{gap:4px}
+#community .terrain27 .textures27 button{display:flex;align-items:center;gap:6px;text-transform:capitalize;padding:4px 9px!important}
+#community .terrain27 .textures27 button:before{content:'';width:14px;height:14px;display:block;border-radius:50%;background:var(--swatch);border:1px solid #768f8d}
+#community .terrain27 .textures27 [aria-pressed=true]{background:#d2efc2;border-color:#2f6658}
+#community .terrain27 .brushOptions{gap:13px;padding:2px 0;font-size:13px}
+#community .brushOptions label,#community .start27 label{display:flex;flex-direction:column;flex:0 1 230px;min-width:90px;gap:0}
+#community .brushOptions label span{font-size:12px;display:flex;justify-content:space-between;white-space:nowrap;gap:2px}
+#community .brushOptions output,#community .start27 output{font-weight:700;color:#236a5a}
+#community .brushOptions input,#community .start27 input{accent-color:#186052;min-width:0;width:100%;height:32px;min-height:32px;margin:0;touch-action:none}
+#community .brushOptions:has(.textures27) label{flex:0 0 min(160px,32vw)}
+#community .editor-shell .start27{gap:15px}
+#community:has(.editor-shell)~#cToast{bottom:auto!important;top:65px;max-width:50vw;pointer-events:none;left:50%;transform:translateX(-50%);font-size:12px;padding:6px 12px;line-height:1.25}
+#community #edToolbox #edActions{max-height:100%;overscroll-behavior:contain}
+#community .c-slot-actions{flex-wrap:wrap;align-items:center}
+#community .c-slot-actions [data-play]{order:-2}
+#community .c-slot-actions [data-share]{order:-1}
+#community .slot-view{margin:10px 0;display:flex;align-items:center;gap:12px}
+#community .slot-view button{min-height:36px}
+#community .slot-view small{font-size:12px}
+#community .c-slot-grid.compact27 .c-empty-slot{min-height:58px;height:auto;aspect-ratio:auto}
+#community .c-slot-grid.compact27 .c-empty-slot b{font-size:17px}
+#community .c-slot-grid.compact27 .c-empty-slot>span:last-child{display:none}
+#community #cChangeTemplate{margin:6px 0 12px}
+#community .c-size-grid button b{white-space:normal;font-size:clamp(17px,2.3vw,32px)}
+@media(max-width:1040px),(pointer:coarse),(max-height:540px){
+ #community .editor-shell .editor-top{display:grid;grid-template-columns:40px minmax(60px,1fr) auto repeat(5,44px);gap:4px;padding:0 6px}
+ #community .editor-top #edHome{display:block;font-size:17px!important}
+ #community .editor-top #edHome span,#community .editor-top #edReference span{display:none}
+ #community .editor-shell #edSaved{flex-direction:column;font-size:10px;gap:0;justify-content:center;line-height:1.25}
+ #community .editor-shell #edSaved #edBudget{background:none;min-height:19px!important;font-size:10px!important;padding:1px 3px!important}
+ #community .editor-shell #edSaved.error #edBudget{display:none!important}
+ #community .editor-shell .editor-top h2{max-width:100%;font-size:14px!important}
+ #community .editor-shell .editor-top>div{min-width:0}
+ #community .editor-shell .editor-top>button{min-width:0!important;padding:3px!important;font-size:10px!important}
+ #community .editor-shell .editor-top #edSave{overflow-wrap:anywhere}
+ #community .editor-shell .editor-tabs button{padding:3px 10px!important}
+ #community .editor-shell .palette-controls select{max-width:111px}
+ #community .editor-shell .editor-tabs #edTray{background:#dfeadd;color:#143f38}
+ #community #edViewport #edClock{min-height:32px!important}
+ #community #edViewport #edCoords{display:none}
+}
+@media(max-height:540px),(max-width:620px){
+ #community .editor-shell .terrain27{gap:2px;padding:0}
+ #community .terrain27 button{min-height:34px!important;font-size:11px!important;padding:4px 10px!important}
+ #community .terrain27 .brushOptions{gap:9px;padding:0}
+ #community .brushOptions label span{font-size:10px}
+ #community .brushOptions input{min-height:26px!important;height:26px!important}
+ #community #edTools .mg-summary small{display:none}
+ #community .editor-shell #edTools .palette-controls #lockLabel{font-size:10px}
+ #community:has(.editor-shell)~#cToast{top:52px;max-width:min(74vw,420px);font-size:11px}
+ #community #edToolbox:has(#edActions:not([hidden])){overflow-y:auto}
+}
+@media(max-width:620px){
+ #community .editor-shell .editor-top{grid-template-columns:38px minmax(61px,1fr) repeat(5,minmax(35px,43px));padding:0 4px;gap:3px}
+ #community .editor-shell .editor-top>div{display:none}
+ #community .editor-shell .editor-top #edSaved{margin:0}
+ #community .editor-shell #edTools .palette-controls{gap:6px}
+ #community .editor-shell #edTools .palette-controls #edSearch{max-width:32vw}
+ #community .editor-shell .editor-tabs button{font-size:10px!important;padding:3px 6px!important}
+ #community .editor-shell #edTray{min-width:32px!important}
+ #community .editor-shell #edTools .palette-controls label{order:0}
+ #community .editor-shell #edTools .palette-controls select{max-width:91px}
+ #community .editor-shell #edTools .brushOptions{max-width:100%;overflow-x:auto}
+ #community .brushOptions label span{flex-wrap:wrap}
+ #community .brushOptions label{min-width:86px}
+ #community .editor-shell .with-tools .editor-nav{max-width:calc(100% - 146px);width:auto}
+}
+@media(max-width:360px){
+ #community .editor-shell .editor-tabs button{font-size:10px!important;padding:2px 4px!important}
+ #community .editor-shell .editor-tabs{gap:1px;padding:1px 3px}
+ #community .editor-shell .editor-top{grid-template-columns:35px minmax(60px,1fr) repeat(5,37px)}
+ #community .editor-shell #edSaved{font-size:9px}
+}
+@media(max-width:760px),(max-height:540px){
+ body.test-driving:not(.split-mode) #header #garageBtn,body.test-driving:not(.split-mode) #header #roomBtn.offline-local-control{display:none!important}
+ #pause .testActions27{display:flex;gap:6px;width:100%}
+ #pause .testActions27 button{flex:1;border-radius:9px;padding:9px;background:#e1efd8;color:#133532}
+}
+@media(min-width:761px) and (min-height:541px){#pause .testActions27{display:none}}
+
+#community #edConnectTip{position:absolute;right:8px;top:61px;max-width:calc(100% - 160px);border-radius:6px;padding:5px 8px;pointer-events:none;background:#102d38df;color:#f4f6ed;font:500 11px system-ui}
+#community #edSaved #edBudget.nearLimit{color:#933b07;background:#ffedb5}
+#community .editor-shell #edTray{touch-action:none;cursor:ns-resize}
+#community .editor-shell .palette-controls #edPlaceFixed{margin:0}
+#community .editor-shell #edReference.live{color:#174941!important;background:#ddf5d6!important}
+#community .editor-shell .editor-nav button{border-radius:7px}
+#community #edViewport .editor-nav button:not(.active){color:#143b3c}
+#community .editor-shell #edClock output{color:#dcfcab}
+#community #edToolbox #edActions #edTap[aria-pressed=true],#community #edToolbox #edActions #edMulti[aria-pressed=true]{background:#c9f0c1;color:#153a3c}
+@media(max-width:620px) and (orientation:portrait),(max-height:540px) and (orientation:landscape){
+ #community .editor-shell.trayTall{grid-template-rows:var(--bar) minmax(0,1fr) 48dvh}
+ #community .editor-shell .editor-top #edUndo,#community .editor-shell .editor-top #edRedo{font-size:9px!important}
+}
+@media(max-width:620px){
+ #community .editor-shell .palette-controls #edSearch{width:29vw!important;min-width:84px!important}
+ #community .editor-shell #edTools .palette-controls{gap:5px}
+ #community .editor-shell #edConnectTip{top:104px}
+ #community #edViewport.ref-open .editor-nav{display:flex!important}
+ #community .editor-shell .editor-top button{white-space:nowrap}
+ #community .editor-shell .editor-top #edSave{white-space:normal}
+ #community #edViewport.ref-open #refPanel{max-height:calc(100% - 115px)}
+}
+@media(max-height:540px) and (min-width:740px){
+ #community #edViewport.ref-open .editor-nav{display:flex!important;right:244px;max-width:calc(100% - 396px)}
+}
+@media(max-width:470px){
+ #community .c-slot-actions button{padding:6px 5px!important;min-height:34px!important;font-size:11px!important}
+ #community .c-slot-grid:not(.compact27) .c-empty-slot{aspect-ratio:1.2;align-self:start}
+}

@@ -6,11 +6,44 @@
  let database;C.db=()=>database||(database=new Promise((resolve,reject)=>{const req=indexedDB.open('isla-map-maker-v16',1);req.onupgradeneeded=()=>req.result.createObjectStore('maps',{keyPath:'id'});req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(Error('Map storage is unavailable. Allow this site to save data.'));}));
  C.local=async(action,value)=>{const db=await C.db();return new Promise((resolve,reject)=>{const t=db.transaction('maps',action==='getAll'||action==='get'?'readonly':'readwrite'),s=t.objectStore('maps'),r=action==='getAll'?s.getAll():s[action](value);t.oncomplete=()=>resolve(r.result);t.onerror=()=>reject(Error('Could not save this map. Check your device storage.'));});};
  C.drafts=async()=>{if(C.account)return (await C.api('drafts?brief=1')).maps;const maps=await C.local('getAll');for(const m of maps)if(m.deleted&&Date.now()-m.deleted>5*86400000)await C.local('delete',m.id);return maps.filter(m=>!m.deleted||Date.now()-m.deleted<=5*86400000);};
- C.draft=async id=>id?.startsWith('admin:')?(await C.api('admin/v24/map/edit?id='+encodeURIComponent(id.slice(6)))).map:C.account?(await C.api('drafts/item?id='+encodeURIComponent(id))).map:(await C.drafts()).find(m=>m.id===id);
- C.saveDraft=async m=>{const document=IslaMaker.validate(m.document);if(m.adminId){if(!C.account?.owner)throw Error('Owner access required.');if(!await C.confirm('Publish your owner edits to '+m.name+' now? The creator keeps their credit and separate draft. A backup is kept for seven days.'))throw Error('Publishing canceled. Your edits are still here.');return (await C.api('admin/v24/map/save',{...m,document})).map;}if(C.account){const out=await C.api('drafts/save',{...m,document,id:m.id?.startsWith('local-')?undefined:m.id});return out.map;}const record={...m,document,id:m.id||'local-'+crypto.randomUUID(),updated:Date.now(),deleted:0,kind:m.kind||'original'};await C.local('put',record);return record;};
+ // Owner playtests use a private per-tab snapshot. Only the explicit publish action writes a live map.
+ const ownerKey=id=>'isla-owner-test:'+C.account?.id+':'+id;
+ C.testSnapshot=record=>{if(!C.account?.owner||!record.adminId)throw Error('Owner access required.');const snapshot={...record,document:IslaMaker.validate(record.document),unpublished:true};sessionStorage.setItem(ownerKey(record.id),JSON.stringify(snapshot));return snapshot};
+ C.clearTest=id=>sessionStorage.removeItem(ownerKey(id));
+ C.draft=async id=>{
+  if(id?.startsWith('admin:')){
+    if(!C.account?.owner)throw Error('Owner access required.');
+    const temp=sessionStorage.getItem(ownerKey(id));
+    if(temp&&(C.query.has('draft')||C.query.has('resume')))return JSON.parse(temp);
+    return (await C.api('admin/v24/map/edit?id='+encodeURIComponent(id.slice(6)))).map;
+  }
+  return C.account?(await C.api('drafts/item?id='+encodeURIComponent(id))).map:(await C.drafts()).find(m=>m.id===id);
+ };
+// Serialize the version check with the write, including across tabs.
+C.putDraft=async (record,prior)=>{
+ const verify=(old,rows)=>{
+   if(prior.id&&(!old||old.deleted||old.updated!==prior.updated))
+    throw Object.assign(Error('This draft changed elsewhere. Save a copy to keep both versions.'),{conflict:true});
+   if(record.kind==='original'&&rows.some(m=>!m.deleted&&m.kind!=='copy'&&m.id!==record.id&&m.slot===record.slot))
+    throw Object.assign(Error('This slot is in use. Save a copy in another slot.'),{conflict:true});
+   record.updated=Math.max(Date.now(),(old?.updated||0)+1);
+ };
+ const runtime=window.IslaOffline;
+ if(runtime?.temporaryMaps){verify(runtime.maps.get(record.id),[...runtime.maps.values()]);runtime.maps.set(record.id,runtime.clone(record));return record}
+ const db=await C.db();
+ return new Promise((resolve,reject)=>{
+   const tx=db.transaction('maps','readwrite'),maps=tx.objectStore('maps');
+   let failure;
+   tx.oncomplete=()=>resolve(record);
+   tx.onabort=()=>reject(failure||Error('Could not save this map. Check device storage.'));
+   const check=prior.id?maps.get(record.id):maps.getAll();
+   check.onsuccess=()=>{try{verify(prior.id?check.result:null,prior.id?[]:check.result);maps.put(record)}catch(err){failure=err;tx.abort()}};
+ });
+};
+ C.saveDraft=async m=>{const document=IslaMaker.validate(m.document);if(m.adminId){if(!C.account?.owner)throw Error('Owner access required.');if(!await C.confirm('Publish your owner edits to '+m.name+' now? The creator keeps their credit and separate draft. A backup is kept for seven days.'))throw Error('Publishing canceled. Your edits are still here.');return (await C.api('admin/v24/map/save',{...m,document})).map;}if(C.account){const out=await C.api('drafts/save',{...m,document,id:m.id?.startsWith('local-')?undefined:m.id});return out.map;}if(!m.id)await C.drafts();const record={...m,document,id:m.id||'local-'+crypto.randomUUID(),updated:Date.now(),deleted:0,kind:m.kind||'original'};return C.putDraft(record,m);};
  C.removeDraft=async id=>{if(C.account)return C.api('drafts/delete',{id});const m=await C.draft(id);if(!m)throw Error('Map not found.');m.deleted=Date.now();await C.local('put',m);};
  C.restoreDraft=async id=>{if(C.account)return C.api('drafts/restore',{id});const maps=await C.drafts(),m=maps.find(v=>v.id===id);if(!m)throw Error('This map has expired.');if(m.kind!=='copy'){const occupied=maps.filter(v=>!v.deleted&&v.kind!=='copy').map(v=>v.slot);if(occupied.includes(m.slot)){m.slot=Array.from({length:50},(_,i)=>i).find(i=>!occupied.includes(i));if(m.slot===undefined)throw Error('Free a slot before restoring this map.');}}m.deleted=0;await C.local('put',m);};
- C.renameDraft=async(m,name,description)=>{if(C.account)return C.api('drafts/rename',{id:m.id,name,description});return C.local('put',{...m,name,description,updated:Date.now()});};
+ C.renameDraft=async(m,name,description)=>{if(C.account)return C.api('drafts/rename',{id:m.id,name,description});return C.putDraft({...m,name,description},m);};
  C.copy=async id=>{if(C.account)return C.api('maps/copy',{id});const {map,document}=await C.api('maps/document?id='+encodeURIComponent(id)),maps=await C.drafts();if(maps.filter(m=>m.kind==='copy'&&!m.deleted).length>=50)throw Error('Your Level copies section is full.');const m=await C.saveDraft({name:map.name,description:map.description,preview:map.preview,document,kind:'copy',slot:-1,source:map.source||{id,name:map.creator.username}});return {id:m.id};};
  C.init=async()=>{if(C.ready)return;C.ready=true;if(C.online){try{const d=await C.api('me');C.account=d.account;C.cloudGarage=d.garage;C.authMode=d.authMode;}catch(e){C.connectionError=e.message;}}};
  C.applyGarage=g=>{if(!g)return;g=globalThis.IslaV22?IslaV22.normalize(clone(g)):g;for(const k of ['balance','earned','bestChain','owned','starterPending','selected','colors','iscoins','upgrades','levels','trailColor','showIscoins','manualNukes'])if(g[k]!==undefined)Isla.garage[k]=clone(g[k]);if(Isla.aura){Isla.aura.total=g.earned;Isla.aura.bestChain=g.bestChain||0;}C.cloudGarage=clone(g);const pick=Isla.laser?.matchCar;if(pick&&Isla.garage.owned?.includes(pick.id)){Isla.garage.selected=pick.id;Isla.garage.levels??={};Isla.garage.levels[pick.id]=pick.level;}globalThis.IslaV22?.normalize(Isla.garage);};
