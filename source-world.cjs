@@ -9,12 +9,12 @@ module.exports = function createWorld(mapId = 'islands', includeTrees = false) {
   const paint = new Proxy({measureText:s=>({width:String(s).length*20}),createRadialGradient:()=>({addColorStop(){}})}, { get: (o, k) => o[k] ?? (() => {}), set: (o, k, v) => (o[k] = v, true) });
   const context = vm.createContext({ THREE, console, document: { createElement: () => ({ getContext: () => paint }) } });
   context.window = context;context.IslaMapId=mapId;
-  const raw=mapId==='inferno'?JSON.parse(fs.readFileSync(path.join(__dirname,'../playtest-release.json'),'utf8')):null;
-  const rawFiles=new Map((raw?.files||[]).map(f=>[f.name,Buffer.from(f.data,'base64').toString('utf8')]));
+
+
   for (const file of ['v22-shared.js','v20-rules.js', 'world.js', 'islands.js', 'ramps.js', 'physics.js', 'garage.js', 'traffic.js', 'maps.js', 'peaks.js', 'player-rules.js', 'utility-cars.js', 'maker-core.js', 'v24-shared.js', 'playplace-models.js', 'maker-assets.js', 'maker-driving.js', 'playplace-bodies.js', 'playplace-balls.js', 'playplace-shared.js', 'playplace.js', 'playplace-v193.js', 'playplace-v20-shared.js', 'playplace-v20.js', 'waterpark-v201.js', 'fern-valley.js','ironhaven.js','v22-people-buildings.js']) {
-    vm.runInContext(mapId==='inferno'&&file==='maps.js'?rawFiles.get(file):fs.readFileSync(path.join(__dirname, '../public', file), 'utf8'), context, { filename: file });
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '../public', file), 'utf8'), context, { filename: file });
   }
-  if(mapId==='inferno'){if(!rawFiles.has('mount-inferno.js'))throw Error('Missing Mount Inferno test source');vm.runInContext(rawFiles.get('mount-inferno.js'),context,{filename:'mount-inferno.js'});}
+  if(mapId==='inferno')vm.runInContext(fs.readFileSync(path.join(__dirname,'../public/mount-inferno.js'),'utf8'),context,{filename:'mount-inferno.js'});
   const W = context.Isla;
   W.initTerrain();
   // The road texture consumes these seeded samples before browser building placement.

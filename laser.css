@@ -25,3 +25,12 @@
 .laser-panel .laser-room-note{padding:14px 16px;background:#233344;border-radius:12px;color:#e0f5c5}
 .laser-panel .laser-player button,.laser-panel .laser-player select{min-height:44px}
 .laser-result-screen[hidden]{display:none!important}
+
+.community-menu-buttons.has-games{grid-template-columns:repeat(2,minmax(0,1fr))!important;display:grid!important;gap:6px!important}
+#games26{color:#cef595}.mode-cards{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:20px 0 6px}
+.match26 .mode-cards button{display:flex;flex-direction:column;text-align:left;gap:24px;justify-content:flex-end;min-height:150px;background:radial-gradient(circle at 75% 15%,#63895266,transparent 60%),#1b352f;color:#d7ffaf;border:1px solid #74987680;padding:18px;border-radius:16px}
+.match26 .mode-cards button+button{background:radial-gradient(circle at 75% 15%,#425d9066,transparent 60%),#192b41;color:#88d7ff}
+.match26 .mode-cards b{font:800 clamp(20px,4vw,32px)/1 system-ui}.mode-cards span{font-size:13px;color:white}
+.match26 #matchHost{margin:10px 0;width:100%}.match26 #matchError{color:#ffa59c}.tag-roster{max-height:32vh;overflow:auto}
+.laser-mode #laserScoreboard b{overflow-wrap:anywhere}.laser-mode #garageMenuBtn{display:none!important}
+@media(max-height:490px){.mode-cards{margin:4px}.match26 .mode-cards button{min-height:86px;gap:12px}.intro-card .has-games{grid-template-columns:repeat(4,minmax(0,1fr))!important}.has-games button{padding:4px!important}}

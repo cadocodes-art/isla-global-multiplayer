@@ -1,6 +1,6 @@
 /* V2.5: deterministic Arena geometry and laser rules, used by browser and server. */
 (()=>{'use strict';
- const floor=12,scale=Math.sqrt(.3),verticalScale=.45,halfX=400*scale,halfZ=380*scale,roof=floor+36*verticalScale,teams=['red','blue'],revision=2531,gunHeight=1.8,vehicleScale=2,muzzleLength=.92;
+ const floor=12,scale=Math.sqrt(.3),verticalScale=.45,halfX=400*scale,halfZ=380*scale,roof=floor+36*verticalScale,teams=['red','blue'],revision=2600,gunHeight=1.8,vehicleScale=1,muzzleLength=.92;
  function layout(){
   const blocks=[],shell=[],routes=[],passages=[],zones=[];
   const box=(name,x,z,w,d,h=16,y=floor,team='neutral',yaw=0)=>{const b={id:blocks.length,name,x,y,z,w,d,h,yaw,team,noAutoFacade:true,preciseHeight:true,indestructible:true};blocks.push(b);return b;};

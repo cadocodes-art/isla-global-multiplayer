@@ -1,13 +1,14 @@
 {
   "name": "isla-drive-cloudflare",
-  "version": "2.57.0",
+  "version": "2.6.0",
   "private": true,
-  "description": "ISLA V2.57 with protected Mount Inferno V2.6 raw playtest",
+  "description": "ISLA V2.6 public release",
   "engines": {
     "node": ">=22.0.0"
   },
   "scripts": {
     "build": "node prepare-cloudflare.cjs && node scripts/build-world.cjs && node scripts/build-playtest.cjs",
+    "test:v26":"npm run build && node --test test/v26.test.cjs test/maker.test.cjs test/laser-integration.test.cjs test/laser-client.test.cjs test/inferno.test.cjs",
     "dev": "npm run build && node dev.cjs",
     "deploy": "npm run build && wrangler deploy",
     "check:worker": "wrangler deploy --dry-run --outdir build",

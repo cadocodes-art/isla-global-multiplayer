@@ -3,8 +3,8 @@
  const color={grass:'#6c8b55',sand:'#c7b58b',snow:'#dfe8ec',ocean:'#c7b58b',roads:'#6c8b55'};
  function mat(c,roughness=.85){return new T.MeshStandardMaterial({color:new T.Color(c).convertSRGBToLinear(),roughness});}
  function box(g,w,h,d,x,y,z,m){const mesh=new T.Mesh(new T.BoxGeometry(w,h,d),m);mesh.position.set(x,y,z);mesh.castShadow=mesh.receiveShadow=true;g.add(mesh);return mesh;}
- function object(o,height,editor=false){const g=new T.Group(),spec=M.types[o.type];g.userData.objectId=o.id;g.position.set(o.x,height(o.x,o.z)+o.y,o.z);g.rotation.set(o.pitch||0,o.rotation,o.roll||0,'YXZ');g.scale.setScalar(o.scale);const tint=o.customColor||o.color&&o.color!=='#c5bfae'?o.color:M.defaultColor(o.type,o.surface),wall=mat(tint),wood=mat('#806749'),leaf=mat(tint),glass=mat('#42616c',.3),roof=mat('#675e54');g.userData.wall=wall;
-  if(spec.group==='Buildings'){const h=spec.h,w=spec.w,d=spec.d;box(g,w,h,d,0,h/2,0,wall).userData.v237Wall=true;g.userData.v237Windows=[];box(g,w+1,.35,d+1,0,h,0,roof);box(g,w+1,.5,d+1,0,0,0,mat('#989a91'));for(let level=2;level<h-1;level+=3.4)for(const side of [-1,1])for(let x=-w/2+2;x<w/2-1;x+=3.4){if(o.type==='restaurant'&&side===1&&level===2)continue;const pane=box(g,1.5,1.6,.12,x,level,side*(d/2+.08),glass);if(side===1&&level===2){pane.userData.v237Pane=true;g.userData.v237Windows.push({x,y:level,w:1.5,h:1.6});}}box(g,1.6,2.5,.2,0,1.25,d/2+.1,wood);if(o.type.startsWith('home')){const r=new T.Mesh(new T.CylinderGeometry(0,1,1,4),roof);r.rotation.y=Math.PI/4;r.scale.set(w*.78,3,d*.78);r.position.y=h+1.4;g.add(r);}}
+ function object(o,height,editor=false){const g=new T.Group(),spec=M.types[o.type];g.userData.objectId=o.id;g.position.set(o.x,height(o.x,o.z)+(o.y||0),o.z);g.rotation.set(o.pitch||0,o.rotation,o.roll||0,'YXZ');g.scale.set(o.scale*(o.sx||1),o.scale*(o.sy||1),o.scale*(o.sz||1));const tint=o.customColor||o.color&&o.color!=='#c5bfae'?o.color:M.defaultColor(o.type,o.surface),wall=mat(tint),wood=mat('#806749'),leaf=mat(tint),glass=mat('#42616c',.3),roof=mat('#675e54');g.userData.wall=wall;
+  if(spec.group==='Basics')basic(g,o,wall);else if(spec.group==='Buildings'){const h=spec.h,w=spec.w,d=spec.d;box(g,w,h,d,0,h/2,0,wall).userData.v237Wall=true;g.userData.v237Windows=[];box(g,w+1,.35,d+1,0,h,0,roof);box(g,w+1,.5,d+1,0,0,0,mat('#989a91'));for(let level=2;level<h-1;level+=3.4)for(const side of [-1,1])for(let x=-w/2+2;x<w/2-1;x+=3.4){if(o.type==='restaurant'&&side===1&&level===2)continue;const pane=box(g,1.5,1.6,.12,x,level,side*(d/2+.08),glass);if(side===1&&level===2){pane.userData.v237Pane=true;g.userData.v237Windows.push({x,y:level,w:1.5,h:1.6});}}box(g,1.6,2.5,.2,0,1.25,d/2+.1,wood);if(o.type.startsWith('home')){const r=new T.Mesh(new T.CylinderGeometry(0,1,1,4),roof);r.rotation.y=Math.PI/4;r.scale.set(w*.78,3,d*.78);r.position.y=h+1.4;g.add(r);}}
   else if(o.type==='cactus'){const stem=(x,y,z,r,h)=>{const m=new T.Mesh(new T.CylinderGeometry(r*.88,r,h,8),wall);m.position.set(x,y,z);g.add(m);const top=new T.Mesh(new T.SphereGeometry(r*.88,8,6),wall);top.position.set(x,y+h/2,z);g.add(top);};stem(0,2.8,0,.43,5.6);stem(-1.25,3.25,0,.28,1.9);stem(1.25,2.4,0,.3,1.5);for(const [x,y]of [[-.65,2.3],[.65,1.65]]){const arm=new T.Mesh(new T.CylinderGeometry(.28,.3,1.3,8),wall);arm.rotation.z=Math.PI/2;arm.position.set(x,y,0);g.add(arm);}}
   else if(o.type==='fence'){for(const x of [-2.85,0,2.85])box(g,.3,2.2,.3,x,1.1,0,wall);for(const y of [.65,1.55])box(g,6,.18,.18,0,y,0,wall);}
   else if(o.type==='lamp'){g.userData.dynamic=true;const metal=mat(tint,.4),bulb=new T.MeshStandardMaterial({color:0xffedba,emissive:0xffda89,emissiveIntensity:.12});box(g,.35,7.7,.35,0,3.85,0,metal);box(g,1,.18,1,0,.09,0,metal);box(g,.25,.25,2.1,0,7.65,1,metal);box(g,.9,.18,1.4,0,7.55,1.8,metal);const head=box(g,.72,.08,1.2,0,7.43,1.8,bulb);g.userData.lamp={head,material:bulb};}
@@ -36,10 +36,10 @@
  const shoreColor=new T.Color(color.sand),islandColor=new T.Color(color.grass);
  function groundColor(map,elevation,result=new T.Color()){return map.template==='ocean'?result.copy(shoreColor).lerp(islandColor,M.clamp((elevation-2)/6,0,1)):result.set(color[map.template]);}
  function terrain(map,height){const p=[],c=[],col=new T.Color();const min=-map.size/2,max=map.size/2;
-  function quad(x,z,size,depth){const affected=map.terrain.filter(s=>s.x+s.radius>x&&s.x-s.radius<x+size&&s.z+s.radius>z&&s.z-s.radius<z+size),target=affected.length?Math.max(.25,Math.min(map.size/1024,...affected.map(s=>s.radius/16))):map.size/64;if(size>target&&depth<14){const h=size/2;quad(x,z,h,depth+1);quad(x+h,z,h,depth+1);quad(x,z+h,h,depth+1);quad(x+h,z+h,h,depth+1);return;}const points=[[x,z],[x,z+size],[x+size,z],[x+size,z+size]],heights=points.map(([a,b])=>height(a,b));for(const i of [0,1,2,2,1,3]){const [a,b]=points[i];p.push(a,heights[i],b);groundColor(map,heights[i],col).convertSRGBToLinear();const n=.91+.08*Math.sin(a*.13)*Math.cos(b*.12);c.push(col.r*n,col.g*n,col.b*n);}}
+  function quad(x,z,size,depth,scope=map.terrain){const affected=scope.filter(s=>s.x+s.radius>x&&s.x-s.radius<x+size&&s.z+s.radius>z&&s.z-s.radius<z+size),target=affected.length?Math.max(map.terrain.length>500?1:.5,Math.min(4,...affected.map(s=>s.radius/10))):map.size/64;if(size>target&&depth<14){const h=size/2;quad(x,z,h,depth+1,affected);quad(x+h,z,h,depth+1,affected);quad(x,z+h,h,depth+1,affected);quad(x+h,z+h,h,depth+1,affected);return;}const points=[[x,z],[x,z+size],[x+size,z],[x+size,z+size]],heights=points.map(([a,b])=>height(a,b));for(const i of [0,1,2,2,1,3]){const [a,b]=points[i];p.push(a,heights[i],b);const matName=height.material?.(a,b);(matName?col.set(M.textures[matName]):groundColor(map,heights[i],col)).convertSRGBToLinear();const n=.91+.08*Math.sin(a*.13)*Math.cos(b*.12);c.push(col.r*n,col.g*n,col.b*n);}}
   quad(min,min,map.size,0);const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(p,3));geo.setAttribute('color',new T.Float32BufferAttribute(c,3));geo.computeVertexNormals();const mesh=new T.Mesh(geo,new T.MeshStandardMaterial({vertexColors:true,roughness:1,side:T.DoubleSide}));mesh.receiveShadow=true;mesh.userData.ground=true;return mesh;
  }
- function paint(map,height){const group=new T.Group(),p=[],c=[];for(const [key,surface]of Object.entries(map.paint)){const [x,z]=key.split(',').map(Number),col=new T.Color(color[surface]).convertSRGBToLinear();for(const [a,b]of [[0,0],[0,1],[1,0],[1,0],[0,1],[1,1]]){p.push(x+a,height(x+a,z+b)+.035,z+b);c.push(col.r,col.g,col.b);}}if(p.length){const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(p,3));geo.setAttribute('color',new T.Float32BufferAttribute(c,3));geo.computeVertexNormals();group.add(new T.Mesh(geo,new T.MeshStandardMaterial({vertexColors:true,roughness:1,side:T.DoubleSide})));}return group;}
+ function paint(map,height){const group=new T.Group(),p=[],c=[];for(const [key,surface]of Object.entries(map.paint)){const [x,z]=key.split(',').map(Number),col=new T.Color(M.textures[surface]||color[surface]).convertSRGBToLinear();for(const [a,b]of [[0,0],[0,1],[1,0],[1,0],[0,1],[1,1]]){p.push(x+a,height(x+a,z+b)+.035,z+b);c.push(col.r,col.g,col.b);}}if(p.length){const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(p,3));geo.setAttribute('color',new T.Float32BufferAttribute(c,3));geo.computeVertexNormals();group.add(new T.Mesh(geo,new T.MeshStandardMaterial({vertexColors:true,roughness:1,side:T.DoubleSide})));}return group;}
  function dispose(root){root.traverse(o=>{o.geometry?.dispose();if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material?.map?.dispose();o.material?.dispose();});}
  function horizon(map){const material=mat(color[map.template]);if(map.template==='roads'){const canvas=document.createElement('canvas');canvas.width=canvas.height=256;const c=canvas.getContext('2d');c.fillStyle=color.grass;c.fillRect(0,0,256,256);c.fillStyle='#555e64';c.fillRect(0,115,256,26);c.fillRect(115,0,26,256);c.strokeStyle='#e9e2bf';c.lineWidth=1;c.setLineDash([5,7]);c.beginPath();c.moveTo(0,128);c.lineTo(256,128);c.moveTo(128,0);c.lineTo(128,256);c.stroke();const texture=new T.CanvasTexture(canvas);texture.wrapS=texture.wrapT=T.RepeatWrapping;texture.repeat.set(250,250);texture.encoding=T.sRGBEncoding;material.map=texture;material.color.set(0xffffff);}// Horizon scenery must never cover the editable terrain, especially lowered ground.
   const half=map.size/2,outer=10000,y=(map.template==='ocean'?-18:4)-.15,positions=[],uv=[];
@@ -48,5 +48,37 @@
   }
   const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geometry.computeVertexNormals();return new T.Mesh(geometry,material);}
  function collider(o,height){const bounds=M.objectBounds(o,height),spec=M.types[o.type];return {kind:o.type,x:(bounds.min.x+bounds.max.x)/2,z:(bounds.min.z+bounds.max.z)/2,y:bounds.min.y,w:bounds.max.x-bounds.min.x,d:bounds.max.z-bounds.min.z,h:bounds.max.y-bounds.min.y,yaw:0,obb:{origin:M.point(o,{x:0,y:0,z:0},height),axes:[M.rotate(o,{x:1,y:0,z:0}),M.rotate(o,{x:0,y:1,z:0}),M.rotate(o,{x:0,y:0,z:1})],w:spec.w*o.scale,h:spec.h*o.scale,d:spec.d*o.scale}};}
- window.IslaMakerAssets={collider,object,terrain,paint,roadMesh,dispose,color,groundColor,horizon};
+ 
+ function basic(g,o,m){
+  const put=(geo,y,material=m)=>{let b=new T.Mesh(geo,material);b.position.y=y;b.castShadow=b.receiveShadow=true;g.add(b);return b};
+  switch(o.type){
+   case 'cube':put(new T.BoxGeometry(5,5,5),2.5);break;
+   case 'wall':put(new T.BoxGeometry(12,6,.65),3);break;
+   case 'pole':put(new T.CylinderGeometry(.5,.5,9,16),4.5);break;
+   case 'sphere':put(new T.SphereGeometry(2.5,20,14),2.5);break;
+   case 'ring':put(new T.TorusGeometry(7,1,12,48),8);break;
+   case 'flatPoly':put(new T.CylinderGeometry(3.5,3.5,.35,o.sides||6),.175);break;
+   case 'polygon':{let b=put(new T.SphereGeometry(3.5,o.sides||6,o.rows||5),3.5);b.material.flatShading=true;break}
+   case 'cup':{let pts=[[0,0],[5.6,0],[6,.4],[6,5.85],[5.85,6],[5.35,6],[5.2,5.85],[5.2,1],[4.9,.75],[0,.75]];put(new T.LatheGeometry(pts.map(([x,y])=>new T.Vector2(x,y)),36),0);break}
+   case 'text':{let canvas=document.createElement('canvas');canvas.width=1024;canvas.height=320;
+    const ctx=canvas.getContext('2d');ctx.fillStyle='#ffffff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 104px sans-serif';
+    const msg=o.text||'Text',rows=msg.match(/.{1,25}/gu)||['Text'];rows.forEach((line,i)=>ctx.fillText(line,512,160+(i-(rows.length-1)/2)*103,1012));
+    let tex=new T.CanvasTexture(canvas);put(new T.PlaneGeometry(10,3),1.5,new T.MeshBasicMaterial({map:tex,color:m.color,side:T.DoubleSide,transparent:true,alphaTest:.25}));break}
+  }
+ }
+ function hotSurface(map,h){
+  const p=[],seen=new Set();
+  for(const s of map.terrain)if(s.fluid==='lava'){
+    const d=map.size>=4096?2:1;
+    for(let x=Math.floor((s.x-s.radius)/d)*d;x<s.x+s.radius;x+=d)for(let z=Math.floor((s.z-s.radius)/d)*d;z<s.z+s.radius;z+=d){
+     let k=x*10000+z;if(seen.has(k)||!h.lava(x+d*.5,z+d*.5))continue;seen.add(k);
+     p.push(x,.065,z,x,.065,z+d,x+d,.065,z,x+d,.065,z,x,.065,z+d,x+d,.065,z+d)
+    }
+  }
+  if(!p.length)return new T.Group();
+  const geom=new T.BufferGeometry();geom.setAttribute('position',new T.Float32BufferAttribute(p,3));
+  return new T.Mesh(geom,new T.ShaderMaterial({uniforms:{uTime:{value:0}},vertexShader:`varying vec2 coord;void main(){coord=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`varying vec2 coord;uniform float uTime;void main(){vec2 p=coord*.95;float t=uTime*.85;float v=sin(p.x+t+sin(p.y*1.8))+cos(p.y*.82+t+sin(p.x*.78))+sin(p.x*2.3+p.y+t)*.42;float f=smoothstep(.03,.75,abs(v));gl_FragColor=vec4(mix(vec3(1.,.8,.16),mix(vec3(1.,.25,.014),vec3(.42,.045,.022),smoothstep(.5,2.2,abs(v))),f),1.);}`}))
+ }
+
+window.IslaMakerAssets={hotSurface,collider,object,terrain,paint,roadMesh,dispose,color,groundColor,horizon};
 })();

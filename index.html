@@ -1,11 +1,114 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#13262a"><title>ISLA / Drive without limits</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="community.css"><link rel="stylesheet" href="social.css">
-<link rel="stylesheet" href="v22.css"><link rel="stylesheet" href="v224-vault.css"><link rel="stylesheet" href="v23-leaderboard.css"><link rel="stylesheet" href="laser.css"></head>
+<link rel="stylesheet" href="v22.css"><link rel="stylesheet" href="v224-vault.css"><link rel="stylesheet" href="v23-leaderboard.css"><link rel="stylesheet" href="laser.css"><style>.intro-card [hidden],.intro-card #introTitle,.intro-card #introDescription{display:none!important}.intro-card{height:auto!important;min-height:0!important;justify-content:end}.intro-card #startBtn{margin-top:8px}</style><style>.intro-card #startBtn,.intro-card #friendsBtn{width:100%!important;max-width:414px!important}.intro-card .community-menu-buttons{width:100%;max-width:414px}.intro-card .intro-specs{max-width:440px;flex-wrap:wrap}</style><style id="device26">
+/* Shared device layouts. Device choice and input preference are independent. */
+body[data-device]{--l26:max(22px,env(safe-area-inset-left));--r26:max(22px,env(safe-area-inset-right));--b26:max(20px,env(safe-area-inset-bottom));--t26:max(18px,env(safe-area-inset-top));--dial:clamp(135px,18vw,205px);--map:clamp(115px,23vh,210px);--stick:clamp(112px,23vh,145px);--action:78px;--pad26:14px}
+body[data-device] #pause{align-items:safe center;overflow:auto;padding:12px;box-sizing:border-box}
+body[data-device] #pause .menu-card{max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain;box-sizing:border-box;scrollbar-width:thin}
+body[data-device] #pause .settings label{gap:6px}
+body[data-device] #pause .settings select{max-width:61%;text-overflow:ellipsis}
+body[data-device] #deviceLayout{border:1px solid #9ccba78c;border-radius:7px;padding:7px;font-weight:700}
+body[data-device] #pauseHint:empty{display:none}
+body[data-device=ipad]{--l26:max(20px,env(safe-area-inset-left));--r26:max(20px,env(safe-area-inset-right));--t26:max(16px,env(safe-area-inset-top));--b26:max(26px,env(safe-area-inset-bottom));--dial:clamp(145px,19vw,175px);--map:clamp(106px,19vmin,168px);--stick:clamp(135px,23vmin,192px);--action:clamp(76px,12vmin,100px);--pad26:13px}
+body[data-device=phone]{--t26:max(7px,env(safe-area-inset-top));--l26:max(12px,env(safe-area-inset-left));--r26:max(12px,env(safe-area-inset-right));--b26:max(10px,env(safe-area-inset-bottom));--dial:clamp(100px,15vw,138px);--map:clamp(70px,22vmin,108px);--stick:clamp(104px,32vmin,140px);--action:clamp(61px,17vmin,78px);--pad26:7px}
+body[data-device] #hud>.speed-panel{right:var(--r26);width:var(--dial)}
+body[data-device] #hud>.bottom-left{left:var(--l26)}
+body[data-device] #hud>.bottom-left .map-shell{width:var(--map);height:var(--map)}
+body[data-device].touch-mode #touchControls{left:var(--l26);right:var(--r26);bottom:var(--b26)}
+body[data-device].touch-mode #driveStick{width:var(--stick);height:var(--stick)}
+body[data-device].touch-mode #stickKnob{width:36%;height:36%}
+body[data-device].touch-mode #touchControls #touchNitro{width:var(--action);height:var(--action)}
+body[data-device].touch-mode #touchControls #touchHB{width:calc(var(--action) * .85);height:calc(var(--action) * .85)}
+body[data-device] #hud>#auraPanel{left:var(--l26);padding:var(--pad26)}
+body[data-device=computer]:not(.touch-mode) #hud>.bottom-left{bottom:clamp(24px,10vh,98px)}
+body[data-device=computer] #hud>.speed-panel{bottom:clamp(36px,11vh,96px);top:auto}
+body[data-device=computer].touch-mode #hud>.speed-panel{bottom:calc(var(--b26) + var(--action) + 35px)}
+body[data-device=computer].touch-mode #hud>.bottom-left{bottom:calc(var(--b26) + var(--stick) + 38px)}
+body[data-device=ipad] #hud>.bottom-left{bottom:calc(var(--stick) + var(--b26) + 40px);top:auto}
+body[data-device=ipad] #hud>.speed-panel{bottom:calc(var(--action) + var(--b26) + 50px);top:auto}
+body[data-device=ipad] #hud>.speed-panel #speed{font-size:68px}
+body[data-device=ipad] #hud>#auraPanel{width:172px;top:calc(60px + var(--t26))}
+body[data-device=ipad] #header{inset:var(--t26) var(--r26) auto var(--l26)}
+body[data-device=ipad] #header .top-right button,body[data-device=ipad] .editor-tabs button,body[data-device=ipad] .editor-nav button{min-height:42px}
+body[data-device=ipad] #pause .menu-card{width:min(540px,93vw);padding:24px}
+body[data-device=ipad] #pause .settings label{min-height:48px}
+body[data-device=ipad] .menu-actions button{min-height:44px}
+body[data-device=ipad] .v22-ability{right:calc(var(--r26) + var(--dial) + 12px);bottom:calc(var(--action) + var(--b26) + 36px)}
+body[data-device=ipad] #touchControls .touch-shortcuts button{height:52px;min-width:52px}
+body[data-device=phone] #header{inset:var(--t26) var(--r26) auto var(--l26);align-items:center}
+body[data-device=phone] #header .top-right{gap:5px}
+body[data-device=phone] #header .top-right button{font-size:10px;min-height:36px;padding:6px 10px}
+body[data-device=phone] #header #pauseBtn{height:38px;width:38px;margin-left:2px;padding:0}
+body[data-device=phone] #header .wordmark{font-size:18px}
+body[data-device=phone] #header .wordmark span,body[data-device=phone] #header #place,body[data-device=phone] #header .live-dot,body[data-device=phone] #hud .stat-row,body[data-device=phone] #hud .map-caption,body[data-device=phone] #hud>.controls,body[data-device=phone] .stick-title{display:none}
+body[data-device=phone] #hud>.bottom-left{top:calc(var(--t26) + 47px);bottom:auto}
+body[data-device=phone] #hud>#auraPanel{top:calc(var(--t26) + 47px);left:calc(var(--l26) + var(--map) + 8px);width:124px}
+body[data-device=phone] #auraScore{font-size:20px}
+body[data-device=phone] #auraPanel #auraBest,body[data-device=phone] #auraPanel #auraChain,body[data-device=phone] #auraPanel .aura-chain-track{display:none}
+body[data-device=phone] #hud>.speed-panel{top:calc(var(--t26) + 43px);bottom:auto}
+body[data-device=phone] #speed{font-size:clamp(34px,11.5vmin,52px);line-height:1}
+body[data-device=phone] .speed-line{margin:2px 0}.speed-panel #speedUnit{white-space:nowrap}
+body[data-device=phone] #hud>.speed-panel .speed-sub{display:none}
+body[data-device=phone] .nitro-label{font-size:8px;margin-top:7px}
+body[data-device=phone] #touchControls .touch-actions{gap:7px;padding-bottom:0}
+body[data-device=phone] #touchControls .touch-shortcuts{display:flex;gap:5px;bottom:0}
+body[data-device=phone] .v22-ability{bottom:calc(var(--b26) + var(--action) + 9px);right:var(--r26)}
+body[data-device=phone] #toast,body[data-device=phone] #auraNotice{top:calc(var(--t26) + 45px);max-width:38vw}
+body[data-device=phone] #pause .menu-card{width:min(710px,96vw);padding:14px 20px}
+body[data-device=phone] #pause .settings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 16px;padding:6px 0}
+body[data-device=phone] #pause .settings label{min-height:34px;font-size:12px}
+body[data-device=phone] #pause .settings select{font-size:12px;padding:5px;min-width:0}
+body[data-device=phone] #pause .help,body[data-device=phone] #pauseHint{display:none}
+body[data-device=phone] #pause #resumeBtn{min-height:40px;padding:10px 16px}
+body[data-device=phone] #pause .menu-actions{display:flex;flex-wrap:wrap;gap:6px}
+body[data-device=phone] #pause .menu-actions button{padding:9px 12px;flex:auto}
+body[data-device=phone] .editor-shell .editor-hint{display:none}
+body[data-device=phone] .editor-shell .editor-tabs button{min-height:31px;padding:6px 10px}
+body[data-device=phone] .intro-card .intro-specs{display:none}
+body[data-device=phone] .laser-scoreboard{max-width:34vw}
+body[data-device=phone].laser-mode #hud>#auraPanel{display:none}
+@media(max-height:560px) and (orientation:landscape){
+ body[data-device=ipad]{--map:86px;--dial:132px;--stick:124px;--action:76px}
+ body[data-device=computer]{--map:92px;--stick:105px;--dial:140px;--action:63px}
+ body[data-device]:not([data-device=phone]) #hud>.bottom-left{top:calc(var(--t26) + 50px);bottom:auto}
+ body[data-device]:not([data-device=phone]) #hud>#auraPanel{left:calc(var(--l26) + var(--map) + 8px);top:calc(var(--t26) + 50px);width:126px;padding:8px}
+ body[data-device=ipad] #hud>.speed-panel,body[data-device=computer].touch-mode #hud>.speed-panel{top:61px;bottom:auto}
+ body[data-device] #hud>.speed-panel #speed{font-size:44px}
+ body[data-device] #hud>.speed-panel .speed-sub{display:none}
+}
+@media(max-width:580px){
+ body[data-device]{--r26:max(9px,env(safe-area-inset-right));--l26:max(9px,env(safe-area-inset-left));--map:92px;--dial:118px;--stick:122px;--action:68px}
+ body[data-device=phone] #pause .settings{grid-template-columns:1fr}
+ body[data-device] #header .top-right{gap:4px}
+ body[data-device] #header .top-right button{padding:6px;font-size:9px}
+ body[data-device] #hud>.bottom-left{top:calc(var(--t26) + 150px);bottom:auto}
+ body[data-device] #hud>#auraPanel{top:calc(var(--t26) + 54px);left:var(--l26);width:132px;padding:7px}
+ body[data-device] #hud>.speed-panel{top:calc(var(--t26) + 56px);bottom:auto}
+ body[data-device] #hud>.speed-panel #speed{font-size:42px}
+ body[data-device] #touchControls .touch-shortcuts{bottom:calc(var(--stick) + 9px);left:50%;display:flex;gap:5px}
+}
+</style><style>body[data-device].touch-mode #touchControls>.stick-wrap{transform:translate(16px,-12px)}
+body[data-device=phone].touch-mode #touchControls>.stick-wrap{transform:translate(12px,-7px)}
+body[data-device=ipad].touch-mode #touchControls>.stick-wrap{transform:translate(38px,-9px)}
+body[data-device].laser-mode #islaNotifications{top:auto!important;right:var(--r26)!important;bottom:44%!important}
+body[data-device=phone].playing #islaNotifications{top:auto!important;right:calc(var(--r26) + var(--dial) + 5px)!important;bottom:calc(var(--b26) + var(--action) + 24px)!important}
+body[data-device=phone].touch-mode.laser-mode #touchControls .touch-shortcuts{left:32%}
+body[data-device=phone].touch-mode.laser-mode .laser-controls{right:calc(var(--r26) + var(--action) * 2 + 16px);bottom:var(--b26)}
+@media(max-width:780px){body[data-device=phone] #hud>#auraPanel{width:100px}body[data-device=phone].laser-mode #islaNotifications{display:none}}
+body[data-device=phone].laser-mode #toast{top:15px}
+body[data-device=phone].laser-mode .laser-scoreboard{top:6px}
+body[data-device=ipad].touch-mode .touch-shortcuts{display:flex}
+body[data-device] .match26 .mode-cards button{min-width:0}
+body[data-device] .match26 .mode-cards button b{font-size:clamp(18px,3.4vw,32px)}
+body[data-device] #deviceLayout{max-width:66%!important}
+body[data-device] #pause select{min-width:0}
+body[data-device=phone] #pause .settings label{margin:0;padding:3px 0}
+</style></head>
 <body>
 <canvas id="world" aria-label="3D tropical island driving game"></canvas>
 <div id="loading"><div class="brand">ISLA<span>DRIVE WITHOUT LIMITS</span></div><div class="loading-track"><i></i></div><p id="loadText">Shaping the coastline…</p></div>
 <header id="header"><div class="wordmark">ISLA<span>FREE ROAM</span></div><div class="top-right"><span class="live-dot"></span><span id="place">BAHÍA COAST</span><button id="roomBtn" aria-label="Global room">GLOBAL ROOM</button><button id="chatBtn" title="Quick chat · T · Global room" aria-label="Quick chat" aria-expanded="false" aria-controls="quickChat" disabled>CHAT · T</button><button id="garageBtn" title="Garage · G" aria-label="Open garage">GARAGE</button><button id="pauseBtn" aria-label="Pause and settings" title="Pause · Esc">Ⅱ</button></div></header>
-<main id="intro" class="overlay hidden"><span class="menu-version" aria-label="Version 2.57">V2.57</span><label class="menu-units" for="unitSystem"><span>UNITS</span><select id="unitSystem" aria-label="Measurement system"><option value="metric">Metric · km/h, m</option><option value="us">US customary · mph, ft</option></select></label><section class="intro-card"><div class="eyebrow"><span></span> YOUR WORLD. YOUR RULES.</div><h1 id="introTitle">Paradise.<br><em>With consequences.</em></h1><p class="intro-text" id="introDescription">Two islands. Your next obsession.<br>Find your road. Or make your own.</p><button class="primary" id="startBtn">TAKE THE WHEEL <span>↗</span></button><button class="friends-entry" id="friendsBtn">GLOBAL ROOM <span>ONE SHARED WORLD ↗</span></button><div class="intro-specs" id="introSpecs"><span>2 islands · 400 m bridge</span><i></i><span>Open terrain</span><i></i><span>Persistent destruction</span></div></section><div class="map-picker"><div class="map-picker-label"><span id="mapNumber">01 / 05</span><strong id="mapName">Santa Luz + Santa Ruiz</strong><small>CHOOSE YOUR PLAYGROUND</small></div><button id="mapNext" type="button" aria-label="Preview Costa Metro city"><span aria-hidden="true">→</span></button></div><div class="intro-footer">FREE ROAM / FIND YOUR NEXT STUNT / NO CHECKPOINTS<span>HEADPHONES RECOMMENDED</span></div></main>
+<main id="intro" class="overlay hidden"><span class="menu-version" aria-label="Version 2.6">V2.6</span><label class="menu-units" for="unitSystem"><span>UNITS</span><select id="unitSystem" aria-label="Measurement system"><option value="metric">Metric · km/h, m</option><option value="us">US customary · mph, ft</option></select></label><section class="intro-card"><div hidden><h1 id="introTitle"></h1><p id="introDescription"></p></div><button class="primary" id="startBtn">DRIVE <span>↗</span></button><button class="friends-entry" id="friendsBtn">GLOBAL ROOM <span>↗</span></button><div class="intro-specs" id="introSpecs"><span>2 islands · 400 m bridge</span><i></i><span>Open terrain</span><i></i><span>Persistent destruction</span></div></section><div class="map-picker"><div class="map-picker-label"><span id="mapNumber">01 / 05</span><strong id="mapName">Santa Luz + Santa Ruiz</strong><small>SELECT MAP</small></div><button id="mapNext" type="button" aria-label="Preview Costa Metro city"><span aria-hidden="true">→</span></button></div></main>
 <div id="hud" class="hidden">
   <section id="auraPanel" aria-label="Aura score"><div class="aura-heading">AVAILABLE AURA <span>💀</span></div><strong id="auraScore">0</strong><div id="auraChain">FIND YOUR NEXT STUNT</div><div class="aura-chain-track"><i id="auraChainBar"></i></div><div id="auraBest">BEST CHAIN 0</div><div id="auraWallet">0 LIFETIME AURA</div></section>
   <div id="auraNotice" class="hidden" role="status"><div class="aura-award-row"><strong id="auraEarned"></strong><b id="auraMultiplier"></b></div><div id="auraStunt"></div><div id="auraDetails"></div><p id="auraMessage"></p></div>
@@ -19,16 +122,16 @@
     <div class="touch-shortcuts"><button id="touchCamera" aria-label="Change camera"><span>CAM</span></button><button id="touchRecover" aria-label="Recover car"><span>↺</span></button></div><div class="touch-actions"><button id="touchNitro" data-key="ShiftLeft" aria-label="Hold for nitro boost" aria-pressed="false"><span>NITRO</span><small>HOLD</small></button><button id="touchHB" data-key="Space" aria-label="Hold handbrake" aria-pressed="false"><span>HB</span><small>SLIDE</small></button></div>
   </div>
 </div>
-<div id="pause" class="overlay hidden"><section class="menu-card"><div class="eyebrow">TAKE A BREATHER</div><h2>Take five.</h2><p id="pauseHint">The world can wait.</p><button class="primary" id="resumeBtn">BACK TO DRIVING <span>↗</span></button><div class="settings"><label>Graphics<select id="quality"><option value="high">High</option><option value="balanced" selected>Balanced</option><option value="low">Performance</option></select></label><label>Engine &amp; ambience<input type="range" id="volume" min="0" max="100" value="55" aria-label="Sound volume"></label><label>Time of day<select id="daylight"><option value="day" selected>Tropical afternoon</option><option value="golden">Golden hour</option></select></label><label>Driving controls<select id="touchMode"><option value="auto">Automatic</option><option value="on">Touch controls</option><option value="off">Keyboard</option></select></label><label>Camera<select id="cameraSelect"><option value="0">Chase</option><option value="1">Hood</option><option value="2">Wide chase</option></select></label></div><div class="menu-actions"><button id="garageMenuBtn">Garage</button><button id="recoverBtn">Recover car</button><button id="rebuildBtn">Rebuild map</button><button id="mapMenuBtn">Change map</button><button id="fullscreenBtn">Fullscreen</button></div><p class="help">WASD or arrow keys to drive · S brakes, then reverses<br>On mobile: drag the joystick up for gas, down to brake/reverse, and sideways to steer. Release to coast. Hold NITRO or HB with your other thumb.<br>E toggles Ultra rockets · Brake cancels the burst<br>Space for the handbrake · C changes camera · R returns to a road<br>Hold Shift to boost for up to 5–7 seconds. Release to stop.<br>Wait for a full nitro bar before boosting again. Empty to full: 8 seconds.<br>Buildings resist low-speed bumps. Repeated hard impacts weaken them.<br>Look for orange ramps on the map. The islands have 15; the city has two elevated stunt routes.<br>Enter water above <span id="skimSpeed">140 km/h</span> to skim for 6–7 seconds.<br>Earn aura from jumps, water skims, drifts, launches, buildings and Playplace activities. Chain stunts within 5 seconds for up to x5 points.<br>Jump → water skim → coast earns a comeback bonus. Crashes and sinking end the chain.<br>F uses a car ability.<br>G opens the garage. Collect Iscoins to unlock three upgrade levels.<br>T opens quick chat in the global room. Choose from 30 messages.<br>Aura and owned cars save in this browser. Destruction lasts for this session.</p></section></div>
-<div id="garage" class="overlay hidden"><section class="garage-panel"><div class="garage-header"><div><div class="eyebrow">EARN IT. DRIVE IT.</div><h2>The garage.</h2></div><div class="garage-wallet"><span>AVAILABLE AURA</span><strong id="garageBalance">0</strong></div></div><p class="garage-intro">From your first island run to maximum aura. Changing cars returns you to a road.</p><section class="garage-paint" aria-label="Car paint"><div><span class="eyebrow">MAKE IT YOURS · FREE PAINT</span><h3 id="paintCarName"></h3></div><div class="paint-controls"><label for="paintColor">COLOR<input id="paintColor" type="color" value="#9a3227" aria-label="Choose any paint color"></label><label for="paintHex">HEX COLOR<input id="paintHex" type="text" maxlength="7" value="#9A3227" spellcheck="false" aria-label="Paint hex color"></label><button id="paintApply">APPLY COLOR</button><button id="paintReset">ORIGINAL COLOR</button></div><p id="paintStatus" role="status">Choose any color. Your paint is saved for each car.</p></section><div id="garageCars"></div><div class="garage-footer"><p id="garageSave"></p><button id="garageClose" class="primary">BACK TO DRIVING ↗</button></div></section></div>
+<div id="pause" class="overlay hidden"><section class="menu-card"><p id="pauseHint">Paused</p><button class="primary" id="resumeBtn">BACK TO DRIVING <span>↗</span></button><div class="settings"><label>Screen layout<select id="deviceLayout"><option value="auto">Auto</option><option value="phone">Horizontal phone</option><option value="ipad">iPad</option><option value="computer">Computer</option></select></label><label>Graphics<select id="quality"><option value="high">High</option><option value="balanced" selected>Balanced</option><option value="low">Performance</option></select></label><label>Engine &amp; ambience<input type="range" id="volume" min="0" max="100" value="55" aria-label="Sound volume"></label><label>Time of day<select id="daylight"><option value="day" selected>Tropical afternoon</option><option value="golden">Golden hour</option></select></label><label>Driving controls<select id="touchMode"><option value="auto">Automatic</option><option value="on">Touch controls</option><option value="off">Keyboard</option></select></label><label>Camera<select id="cameraSelect"><option value="0">Chase</option><option value="1">Hood</option><option value="2">Wide chase</option></select></label></div><div class="menu-actions"><button id="garageMenuBtn">Garage</button><button id="recoverBtn">Recover car</button><button id="rebuildBtn">Rebuild map</button><button id="mapMenuBtn">Change map</button><button id="fullscreenBtn">Fullscreen</button></div><p class="help">WASD or arrow keys to drive · S brakes, then reverses<br>On mobile: drag the joystick up for gas, down to brake/reverse, and sideways to steer. Release to coast. Hold NITRO or HB with your other thumb.<br>E toggles Ultra rockets · Brake cancels the burst<br>Space for the handbrake · C changes camera · R returns to a road<br>Hold Shift to boost for up to 5–7 seconds. Release to stop.<br>Wait for a full nitro bar before boosting again. Empty to full: 8 seconds.<br>Buildings resist low-speed bumps. Repeated hard impacts weaken them.<br>Look for orange ramps on the map. The islands have 15; the city has two elevated stunt routes.<br>Enter water above <span id="skimSpeed">140 km/h</span> to skim for 6–7 seconds.<br>Earn aura from jumps, water skims, drifts, launches, buildings and Playplace activities. Chain stunts within 5 seconds for up to x5 points.<br>Jump → water skim → coast earns a comeback bonus. Crashes and sinking end the chain.<br>F uses a car ability.<br>G opens the garage. Collect Iscoins to unlock three upgrade levels.<br>T opens quick chat in the global room. Choose from 30 messages.<br>Aura and owned cars save in this browser. Destruction lasts for this session.</p></section></div>
+<div id="garage" class="overlay hidden"><section class="garage-panel"><div class="garage-header"><div></div><div class="garage-wallet"><span>AVAILABLE AURA</span><strong id="garageBalance">0</strong></div></div><p class="garage-intro">From your first island run to maximum aura. Changing cars returns you to a road.</p><section class="garage-paint" aria-label="Car paint"><div><span class="eyebrow">MAKE IT YOURS · FREE PAINT</span><h3 id="paintCarName"></h3></div><div class="paint-controls"><label for="paintColor">COLOR<input id="paintColor" type="color" value="#9a3227" aria-label="Choose any paint color"></label><label for="paintHex">HEX COLOR<input id="paintHex" type="text" maxlength="7" value="#9A3227" spellcheck="false" aria-label="Paint hex color"></label><button id="paintApply">APPLY COLOR</button><button id="paintReset">ORIGINAL COLOR</button></div><p id="paintStatus" role="status">Choose any color. Your paint is saved for each car.</p></section><div id="garageCars"></div><div class="garage-footer"><p id="garageSave"></p><button id="garageClose" class="primary">BACK TO DRIVING ↗</button></div></section></div>
 <div id="carBubbles" aria-live="polite" aria-relevant="additions text"></div>
 <section id="quickChat" class="chat-panel hidden" role="dialog" aria-labelledby="chatTitle" aria-describedby="chatParkHint">
- <div class="chat-heading"><div><div class="eyebrow">SAY IT FROM YOUR RIDE</div><h2 id="chatTitle">Quick chat.</h2></div><button id="chatClose" aria-label="Close quick chat" title="Close · T or Esc">×</button></div>
+ <div class="chat-heading"><div><h2 id="chatTitle">Quick chat.</h2></div><button id="chatClose" aria-label="Close quick chat" title="Close · T or Esc">×</button></div>
  <p id="chatParkHint">Your car is parked while you choose.</p><div id="chatTabs" class="chat-tabs" aria-label="Message categories"></div><div id="chatOptions" class="chat-options"></div><p id="chatHint" role="status"></p>
 </section>
 <div id="rooms" class="overlay hidden"><section class="room-panel" aria-labelledby="globalTitle">
  <div class="eyebrow" id="roomMapName">LUZ + RUIZ · ONE SHARED WORLD</div>
- <h2 id="globalTitle">Your map.<br><em>All of us.</em></h2><p class="room-intro" id="roomIntro">One global playground. Jump in and find the other drivers.</p>
+ <h2 id="globalTitle">Global room</h2><p class="room-intro" id="roomIntro">Drive with other players on this map.</p>
  <div id="roomEntry"><label for="driverName">NAME YOUR CAR</label><input id="driverName" minlength="3" maxlength="20" placeholder="Coast_Runner.01" autocomplete="off" spellcheck="false" autocapitalize="off" aria-describedby="nameRules roomStatus"><p class="room-footnote" id="nameRules">3–20 characters. Letters A–Z, numbers, underscores, and periods only. No profanity.</p><button class="primary" id="roomJoin">JOIN GLOBAL ROOM <span>↗</span></button></div>
  <div id="roomLobby" class="hidden"><div class="room-code-row"><div><span>EVERYONE PLAYS HERE</span><strong id="roomCode">GLOBAL</strong></div><button id="roomCopy">COPY GAME LINK ↗</button></div><div class="room-leaderboard-heading"><span id="roomCount">0 / 32 DRIVERS</span><span>SESSION AURA 💀</span></div><div id="roomPlayers"></div><p class="room-footnote">Names and custom paint are visible to everyone. You can bump into other players’ cars. Traffic and destruction are shared.</p><p class="room-footnote" id="roomHostHint">The islands refresh after the room has been empty for ten minutes.</p><div class="room-connection"><span>CONNECTION <b id="roomLatency">—</b></span><button id="roomLeave">LEAVE GLOBAL ROOM</button></div></div>
  <p id="roomStatus" role="status" aria-live="polite"></p><button id="roomClose" class="room-back">BACK TO DRIVING ↗</button>
@@ -42,9 +145,9 @@
 <script src="playplace-v20.js"></script>
 <script src="waterpark-v201.js"></script>
 <script src="playplace-state.js"></script><script src="playplace-sync.js"></script>
-<script src="fern-valley.js"></script><script src="ironhaven.js"></script><script src="arena.js"></script>
+<script src="fern-valley.js"></script><script src="ironhaven.js"></script>
 <script src="custom-map.js"></script><script src="launcher-props.js"></script>
 <script src="cars-v20.js"></script>
 <script src="v22-garage.js"></script><script src="v22-economy-client.js"></script><script src="v22-gameplay.js"></script><script src="v22-car-assets.js"></script><script src="v22-people-buildings.js"></script>
-<script src="vault-music.js"></script><script src="v224-vault.js"></script><script src="v24-car-assets.js"></script><script src="v25-car-assets.js"></script><script src="v24-client.js"></script><script src="v24-owner-ui.js"></script><script src="v25-cars.js"></script><script src="v25-daylight.js"></script><script src="v25-ui.js"></script><script src="laser-client.js"></script><script src="player-map.js"></script><script src="playtest-ui.js"></script><script src="game.js"></script>
+<script src="vault-music.js"></script><script src="v224-vault.js"></script><script src="v24-car-assets.js"></script><script src="v25-car-assets.js"></script><script src="v24-client.js"></script><script src="v24-owner-ui.js"></script><script src="v25-cars.js"></script><script src="v25-daylight.js"></script><script src="v25-ui.js"></script><script src="laser-client.js"></script><script src="player-map.js"></script><script src="playtest-ui.js"></script><script src="mount-inferno.js"></script><script src="game.js"></script>
 </body></html>

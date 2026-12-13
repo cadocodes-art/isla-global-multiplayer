@@ -156,4 +156,29 @@
   if(boosting){c.nitroTime=Math.max(0,c.nitroTime-dt);c.nitroCharge=clamp(c.nitroCharge-dt/c.nitroDuration,0,1);if(c.nitroTime<1e-9)c.nitroTime=0;if(c.nitroCharge<1e-9)c.nitroCharge=0;}
   else{c.nitroCharge=Math.min(1,c.nitroCharge+dt/(spec?.nitroRecharge||W.nitro.rechargeDuration));if(c.nitroCharge>1-1e-9)c.nitroCharge=1;}
  };
+ W.installLava=function(){
+  if(!W.lavaAt)return;
+  const step=W.stepVehicle,safe=new WeakMap();
+  W.stepVehicle=(dt,input,time)=>{
+   const c=W.vehicle,prev={x:c.x,y:c.y,z:c.z},s=W.getCarSpec?.()||{},before=c.lastSafe;
+   step(dt,input,time);
+   if(W.mapId==='inferno')W.enforceMapBoundary(c);
+   const size=s.size||1,dist=Math.hypot(c.x-prev.x,c.z-prev.z),n=dist>100?1:Math.max(1,Math.ceil(dist/.55)),si=Math.sin(c.yaw)*size,co=Math.cos(c.yaw)*size;
+   let hot=false;
+   for(let k=dist>100?n:0;k<=n&&!hot;k++){
+    const u=k/n,x=prev.x+(c.x-prev.x)*u,z=prev.z+(c.z-prev.z)*u,y=prev.y+(c.y-prev.y)*u;
+    for(const [f,r] of [[0,0],[1.9,.85],[1.9,-.85],[-1.9,.85],[-1.9,-.85],[1,0],[-1,0]]){
+     const p=W.lavaAt(x+f*si+r*co,z+f*co-r*si);if(p&&y<=p.y+.35){hot=true;break}
+    }
+   }
+   if(hot){
+    c.lastSafe=safe.get(c)||before||W.spawn;
+    if(s.inferno&&c.infernoHeat>.001&&c.waterMode!=='sinking'){c.surface='LAVA SKIM';return}
+    c.waterMode='dry';c.nitroTime=0;W.resetVehicle();W.onRecover?.('Lava · Recovered on land');return
+   }
+   if(c.grounded&&c.waterMode==='dry'&&!W.lavaAt(c.x,c.z,35)&&W.height(c.x,c.z)>.5&&Math.abs(c.y-W.height(c.x,c.z))<.6){const v=W.slope(c.x,c.z);if(Math.hypot(v.x,v.z)<.28)safe.set(c,{x:c.x,z:c.z,yaw:c.yaw})}
+   if(W.mapId==='inferno'&&['OFF ROAD','BEACH'].includes(c.surface))c.surface=W.placeName(c.x,c.z,c.y)==='RIPTIDE VALLEY'?'DRY RIVERBED':'VOLCANIC ASH'
+  }
+ }
+
 })();
