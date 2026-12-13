@@ -47,5 +47,20 @@
   M.align({objects:list},h);
   return list;
 }
- const api={adjust,chosen,center,copy,paste,append,transform,projectedIds,clipboard,validateClipboard};root.IslaMakerSelection=api;if(typeof module!=='undefined')module.exports=api;
+
+ // Duplicate on a grid anchored at the source, even if the group's center
+ // falls between grid lines. The same target drives the ghost and the commit.
+ function duplicateStart(objects,size,height){
+  const origin=center(objects,height),half=size/2;
+  const step=[[1,0],[-1,0],[0,1],[0,-1]].find(([dx,dz])=>objects.every(o=>Math.abs(o.x+dx)<=half&&Math.abs(o.z+dz)<=half))||[1,0];
+  const x=origin.x+step[0],z=origin.z+step[1];
+  return {origin,at:{x,z,y:height(x,z)}}
+ }
+ function duplicatePoint(origin,aim,snap,height){
+  const f=snap?1:4,round=(a,b)=>a+Math.round((b-a)*f)/f;
+  const x=round(origin.x,aim.x),z=round(origin.z,aim.z);
+  const y=height(x,z);
+  return {x,z,y:aim.y>=0&&y<0&&height(aim.x,aim.z)<0?aim.y:y}
+ }
+ const api={duplicateStart,duplicatePoint,adjust,chosen,center,copy,paste,append,transform,projectedIds,clipboard,validateClipboard};root.IslaMakerSelection=api;if(typeof module!=='undefined')module.exports=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

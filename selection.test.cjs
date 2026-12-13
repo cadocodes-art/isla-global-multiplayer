@@ -8,3 +8,26 @@ test('group scaling adjusts spacing and supports the exact object scale limits',
 test('box selection uses visible projected bounds and ignores objects behind the camera',()=>{const camera=new T.PerspectiveCamera(60,1,.1,100);camera.position.set(0,0,10);camera.lookAt(0,0,0);camera.updateMatrixWorld();const groups=new Map();for(const [id,x,z]of [['middle',0,0],['left',-4,0],['behind',0,20]]){const mesh=new T.Mesh(new T.BoxGeometry(1,1,1));mesh.position.set(x,0,z);groups.set(id,mesh);}assert.deepEqual(S.projectedIds(groups,camera,{left:40,right:60,top:40,bottom:60},100,100),['middle']);});
 test('blocked storage keeps a usable clipboard in the current editor and corrupt data is ignored',()=>{const map=M.fresh();map.objects.push(object('a','pine',0,0));const clipboard=S.clipboard({getItem(){throw Error('Blocked');},setItem(){throw Error('Blocked');}},'x');assert.equal(clipboard.write(S.copy(map,['a'])),false);assert.equal(clipboard.read().objects[0].id,'a');assert.equal(S.clipboard({getItem:()=>'{invalid'},'x').read(),null);});
 test('touch box gestures, paste positioning and cancellation never accidentally place build objects',()=>{const editor=fs.readFileSync(require.resolve('../public/map-editor.js'),'utf8'),snippet=editor.slice(editor.indexOf('  const pointers=new Map()'),editor.indexOf("  canvas.addEventListener('wheel'")),ctx={Map,Math,M,op:null,beginOp:()=>false,endOp:()=>false,canvas:{setPointerCapture(){}},radius:100,theta:0,map:{size:1024},target:{x:0,z:0},drag:null,testActive:false,pendingPaste:null,pasteGhost:null,selectionMode:'object',U:{length:n=>String(n),grid:()=>''},nav:'box',mode:'edit',C:{panEditorView(){},toast(message){throw Error(message);}},refreshGrid(){},hit:()=>({point:{x:20,y:4,z:20}}),placed:0,boxes:0,positioned:0,hideBox(){},showBox(){},finishBox(){ctx.boxes++;},positionPaste(){ctx.positioned++;},place(){ctx.placed++;},select(){},$:()=>({})};vm.runInNewContext(snippet,ctx);const e=(id,x,y=30)=>({pointerId:id,clientX:x,clientY:y,button:0});ctx.canvas.onpointerdown(e(1,20));ctx.canvas.onpointermove(e(1,100));ctx.canvas.onpointerup(e(1,100));assert.equal(ctx.boxes,1);ctx.canvas.onpointerdown(e(2,20));ctx.canvas.onpointerdown(e(3,80));ctx.canvas.onpointermove(e(3,120));ctx.canvas.onpointerup(e(2,20));ctx.canvas.onpointerup(e(3,120));assert.equal(ctx.boxes,1);ctx.nav='select';ctx.pendingPaste={at:{x:0,y:4,z:0}};ctx.canvas.onpointerdown(e(4,50));ctx.canvas.onpointerup(e(4,50));assert.equal(ctx.positioned,1);assert.equal(ctx.placed,0);ctx.canvas.onpointerdown(e(5,50));ctx.canvas.onpointercancel(e(5,50));ctx.canvas.onpointerup(e(5,50));assert.equal(ctx.positioned,1);});
+
+test('V2.67 duplicates shift on one axis and stay aligned through repeated merges and placements',()=>{
+ let map=M.fresh(),n=0;
+ map.objects.push(object('a','cube',-10.375,3.8,{mg:'1',y:3}),object('b','cube',2.25,7.75,{mg:'1',y:15}));
+ let ids=['a','b'];
+ for(let i=1;i<=4;i++){
+   const clip=S.copy(map,ids),h=M.field(map),{origin,at}=S.duplicateStart(clip.objects,map.size,h);
+   near(at.x-origin.x,1);near(at.z-origin.z,0);
+   const placed=S.paste(map,clip,S.duplicatePoint(origin,at,true,h),()=>'n'+(++n));
+   near(placed[0].x,-10.375+i);near(placed[0].z,3.8);
+   near(placed[1].x,2.25+i);near(placed[1].z,7.75);near(placed[1].y,15);
+   assert.notEqual(placed[0].mg,clip.objects[0].mg);
+   map=S.append(map,placed);ids=placed.map(o=>o.id);
+ }
+});
+test('V2.67 preview and placement use relative steps and sample terrain at the final point',()=>{
+ const h=(x,z)=>12+x/10+z/4,origin={x:.375,z:1.125},aim={x:5.62,z:-2.55,y:7};
+ const m=S.duplicatePoint(origin,aim,true,h),q=S.duplicatePoint(origin,aim,false,h);
+ near(m.x-origin.x,5);near(m.z-origin.z,-4);near(m.y,h(m.x,m.z));
+ near(q.x-origin.x,5.25);near(q.z-origin.z,-3.75);
+ const edge=S.duplicateStart([object('e','cube',511.75,-4)],1024,h);
+ near(edge.at.x,510.75);near(edge.at.z,-4);
+});

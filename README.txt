@@ -1,14 +1,16 @@
-ISLA V2.66
+ISLA V2.67
 
 Online update
 
-1. Extract ISLA-V2.66-Update.zip. Open the folder inside.
+1. Extract ISLA-V2.67-Update.zip. Open the folder inside.
 2. Open the isla-global-multiplayer repository on GitHub. Select the branch used by Cloudflare. Look for package.json and wrangler.jsonc in the file list.
 3. Choose Add file, then Upload files. Drag all the files inside the extracted folder into GitHub together. Include isla-v16-upload.json. Upload the individual files in a single commit. Keep the ZIP and its folder off GitHub.
 4. Keep the existing wrangler.jsonc, secrets, bindings and Worker. The current npm run build and npx wrangler deploy commands still apply. No database reset is needed.
-5. After the build finishes, reload and look for V2.66 on the main menu. If a device still shows an older version, refresh the page. Clearing site data can remove local saves.
+5. After the build finishes, reload and look for V2.67 on the main menu. If a device still shows an older version, refresh the page. Clearing site data can remove local saves.
 
-V2.66 Map Maker
+V2.67 Map Maker
+
+Duplicate starts the preview one meter along the X axis. Near the edge, it steps inward when possible. With 1 m on, tap or drag in whole-meter steps from the original selection. Switch it off for quarter-meter adjustments. The offset stays relative to the original even for a group centered between grid lines. Tap Place to confirm, or Cancel to discard the preview. Paste and saved merge placement keep their usual controls.
 
 Open Edit and tap an object. Use the selection box at the top left to switch on Tap Multiselect and tap more objects, or drag a rectangle with Box Multiselect. Tap Multiselect toggles individual objects and groups. Open or close the selection box by tapping its heading.
 
@@ -34,7 +36,7 @@ Tap the minus sign to fold the menu into the top bar. Tap the car with the plus 
 
 Cyan means clear. Red means the model overlaps an object. This is a visual fit check, so test drive to check actual handling and clearance. The reference is separate from the map, its object budget, saved previews and play mode.
 
-V2.66 controls
+V2.67 controls
 
 Open Reference car and switch on Arrows from any editor tab. The green arrows raise or lower the reference. Red and blue move it sideways at the same height. Turn grid rounding off for finer movements. Place still sets it down on a surface. Hide and Lock also hide the arrows.
  
@@ -53,6 +55,6 @@ New items follow the terrain. Editing pitch or roll overrides automatic tilt. Se
 
 Offline use
 
-Open ISLA-V2.66-Offline.html directly in a browser. For a mobile HTML viewer, import the HTML or paste the entire contents of ISLA-V2.66-Offline-PASTE-SMALL-No-Music.txt. In a restricted viewer, progress may last only until the preview is closed or refreshed.
+Open ISLA-V2.67-Offline.html directly in a browser. For a mobile HTML viewer, import the HTML or paste the entire contents of ISLA-V2.67-Offline-PASTE-SMALL-No-Music.txt. In a restricted viewer, progress may last only until the preview is closed or refreshed.
 Offline includes local split screen and Map Maker. Online rooms, accounts and community features require the hosted version.
 The complete source ZIP is a backup. Keep the site's existing wrangler.jsonc separately.
