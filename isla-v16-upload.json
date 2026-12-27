@@ -249,7 +249,7 @@
     {
       "name": "worker.js",
       "destination": "src/worker.js",
-      "sha256": "6d23bbbfd6bca6186b07a03f9b536509d4fd57ca611eef79f01c131e42e1af17"
+      "sha256": "76407e51c8319e85459f1275d95db3babde75137d664884ace82d0e767570a5a"
     },
     {
       "name": "playground.js",
@@ -259,12 +259,12 @@
     {
       "name": "community.js",
       "destination": "src/community.js",
-      "sha256": "58826252d0ec513757303d2f78eae29ba1589a7019c44948422dd5bee7ba6299"
+      "sha256": "f3a3430c5a00a683b464cbaa1e6b126b6c1fcfeeae4c56e9449e2292a1006e6f"
     },
     {
       "name": "social.js",
       "destination": "src/social.js",
-      "sha256": "f52752b14de268c51414479452045ca31ddc1d096d508d9f07697ad482eece2c"
+      "sha256": "901f5a8df943652ec12cdf7dcfac0a5baf7a6e6736c72559963c5777c9734060"
     },
     {
       "name": "traffic (1).js",
@@ -529,7 +529,7 @@
     {
       "name": "v22-economy.js",
       "destination": "src/v22-economy.js",
-      "sha256": "f3353f921abbffefe863ebd74001c48d8c37614ae8e1481001ea1b7a38533518"
+      "sha256": "95466501ed1a37b05352793d354f6cf3dc5bfd3f83ce00e869065ab062ecc28d"
     },
     {
       "name": "refresh-manifest.cjs",
@@ -949,7 +949,7 @@
     {
       "name": "laser-room.js",
       "destination": "src/laser-room.js",
-      "sha256": "393a98bee66e281a5063d867a1d55e58bf94df8569cd7f88d130ecc7b87b6268"
+      "sha256": "6e4699bde115d8ada91770c3544dc9f4a522aceaf2f5108235a42cb26a20bf53"
     },
     {
       "name": "v25-account-check.cjs",
@@ -1089,7 +1089,7 @@
     {
       "name": "playtest-release.json",
       "destination": "playtest-release.json",
-      "sha256": "1cb61d63512bda11b6711b87faaf1243f87207c9de6a689945f3ef02350229d6"
+      "sha256": "1f754b78c975565a3d1de4826cf8bec535e3891cf9776d661330370a604bb0a4"
     },
     {
       "name": "playtest-meta.json",
@@ -1185,6 +1185,21 @@
       "name": "reference-car.js",
       "destination": "public/reference-car.js",
       "sha256": "73794e6c6656cfd05916559afa185ba6f3db22c6cf78f5f203b3bbddb67dccdd"
+    },
+    {
+      "name": "v28-server.js",
+      "destination": "src/v28-server.js",
+      "sha256": "3a121da5c786226998c390f2f1c6e4d7ede775d6f3746b57da09f9819069480e"
+    },
+    {
+      "name": "v28-maker.js",
+      "destination": "src/v28-maker.js",
+      "sha256": "e34d1c0649795a6ec149d1ebfb705962db13a7b7c8ac69bc23648c3fd4d82786"
+    },
+    {
+      "name": "v28-models.js",
+      "destination": "src/v28-models.js",
+      "sha256": "75ba543e53f0f630eed6047919c33e12f742c37a4dbe866ec6e069e4bfabf408"
     }
   ]
 }

@@ -1,3 +1,4 @@
+import {is28,lifetime28} from './v28-server.js';
 import '../public/v22-shared.js';
 import world from './world-data.js';
 const V=globalThis.IslaV22,fail=(m,s=400)=>{throw Object.assign(Error(m),{status:s});};
@@ -19,10 +20,10 @@ export function installV22(h){
   h.db.exec('INSERT INTO v22_grants VALUES(?,?,?,?,?)',id,a.id,5000000,10000,Date.now());
  });
 }
-function context(h,a,runId,withCoins=false){const run=h.one('SELECT * FROM rewards WHERE id=? AND account=?',runId,a.id);if(!run||Date.now()-run.at>8*3600000)fail('Start driving again to refresh this session.',409);let data;if((maps.has(run.map)||(run.map==='inferno'&&world.maps.inferno)))data=run.map==='islands'?world:world.maps[run.map];else{const map=h.publicMap(run.map);if(!map.approved||map.revision!==run.revision)fail('This map revision is not approved for rewards.',403);data=globalThis.IslaMaker.worldData(h.readDocument(map.published),withCoins?run.id:'');}if(withCoins&&(maps.has(run.map)||(run.map==='inferno'&&world.maps.inferno))){h.v233Layouts??=new Map();let coins=h.v233Layouts.get(run.id);if(!coins){coins=V.visitCoins(data,run.id);if(h.v233Layouts.size>=24)h.v233Layouts.delete(h.v233Layouts.keys().next().value);h.v233Layouts.set(run.id,coins);}data={...data,coins};}return {run,data};}
+function context(h,a,runId,withCoins=false){const run=h.one('SELECT * FROM rewards WHERE id=? AND account=?',runId,a.id);if(!run||Date.now()-run.at>8*3600000)fail('Start driving again to refresh this session.',409);let data;if((maps.has(run.map)||(run.map==='inferno'&&world.maps.inferno)))data=run.map==='islands'?world:world.maps[run.map];else{const map=h.publicMap(run.map);if(!map.approved||map.revision!==run.revision)fail('This map revision is not approved for rewards.',403);data=(is28(h)?globalThis.IslaMaker28:globalThis.IslaMaker).worldData(h.readDocument(map.published),withCoins&&!is28(h)?run.id:'');}if(withCoins&&(maps.has(run.map)||(run.map==='inferno'&&world.maps.inferno))){h.v233Layouts??=new Map();let coins=h.v233Layouts.get(run.id);if(!coins){coins=V.visitCoins(data,run.id);if(h.v233Layouts.size>=24)h.v233Layouts.delete(h.v233Layouts.keys().next().value);h.v233Layouts.set(run.id,coins);}data={...data,coins};}return {run,data};}
 function position(p){return p&&['x','y','z'].every(k=>Number.isFinite(p[k])&&Math.abs(p[k])<20000);}
 export function rewardProfile(garage,own){const g=V.normalize(garage);return {showIscoins:g.showIscoins,iscoins:g.showIscoins||own?g.iscoins:null};}
-export async function v22Route(h,{path,method,body,a,need}){
+export async function v22Route(h,{path,method,body,a,need}){const V=is28(h)?globalThis.IslaV28Models:globalThis.IslaV22;
  if(!path.startsWith('v22/')&&path!=='v224/vault')return null;need();if(method!=='POST')fail('Use a POST request.',405);const now=Date.now();
  const fresh=()=>V.normalize(JSON.parse(h.one('SELECT garage FROM accounts WHERE id=?',a.id).garage));
  const save=g=>h.db.exec('UPDATE accounts SET garage=? WHERE id=?',JSON.stringify(g),a.id);
@@ -53,10 +54,11 @@ export async function v22Route(h,{path,method,body,a,need}){
  if(path==='v22/upgrade'||path==='v22/level')return h.ctx.storage.transactionSync(()=>{const g=fresh();try{if(path.endsWith('/upgrade'))V.purchase(g,body.car,body.level);else V.chooseLevel(g,body.car,body.level);}catch(e){fail(e.message);}save(g);return {garage:g};});
  if(path==='v22/settings'){const g=fresh();if(body.trailColor!==undefined){if(!/^#[0-9a-f]{6}$/i.test(body.trailColor))fail('Choose a six-digit trail color.');g.trailColor=body.trailColor.toLowerCase();}if(typeof body.showIscoins==='boolean')g.showIscoins=body.showIscoins;if(typeof body.manualNukes==='boolean')g.manualNukes=body.manualNukes;save(g);return {garage:g};}
  const {run,data}=context(h,a,body.run,path==='v22/map'||path==='v22/collect');
- if(path==='v22/map')return {coins:data.coins||[],claimed:h.rows('SELECT coin,at FROM v22_coins WHERE account=? AND map=? AND at>?',a.id,run.map,now-V.coinRespawn),respawn:V.coinRespawn};
+ if(path==='v22/map')return {coins:is28(h)&&!maps.has(run.map)&&run.map!=='inferno'?[]:data.coins||[],claimed:h.rows('SELECT coin,at FROM v22_coins WHERE account=? AND map=? AND at>?',a.id,run.map,now-V.coinRespawn),respawn:V.coinRespawn};
  if(path==='v22/collect'){
+  if(is28(h)&&!maps.has(run.map)&&run.map!=='inferno')fail('Community maps do not award Iscoins.',403);
   h.limit('coin:'+a.id,12,1000);const coin=data.coins?.find(c=>c.id===body.coin),g=fresh();if(!coin||!position(body.position)||Math.hypot(body.position.x-coin.x,body.position.z-coin.z)>7||Math.abs(body.position.y-coin.y)>6)fail('Drive closer to that coin.');if(!V.canReach(coin,g.selected))fail('Use Flapper Car or Plane Car to collect a flight Iscoin.');
-  return h.ctx.storage.transactionSync(()=>{const previous=h.one('SELECT at FROM v22_coins WHERE account=? AND map=? AND coin=?',a.id,run.map,coin.id);if(previous&&now-previous.at<V.coinRespawn)return {garage:fresh(),collected:false,readyAt:previous.at+V.coinRespawn};const current=fresh();current.iscoins=Math.min(1e12,current.iscoins+coin.value);save(current);h.db.exec('INSERT OR REPLACE INTO v22_coins VALUES(?,?,?,?)',a.id,run.map,coin.id,now);return {garage:current,collected:true,value:coin.value,readyAt:now+V.coinRespawn};});
+  return h.ctx.storage.transactionSync(()=>{const previous=h.one('SELECT at FROM v22_coins WHERE account=? AND map=? AND coin=?',a.id,run.map,coin.id);if(previous&&now-previous.at<V.coinRespawn)return {garage:fresh(),collected:false,readyAt:previous.at+V.coinRespawn};const current=fresh();const lifetime=is28(h)?lifetime28(h,a):0;current.iscoins=Math.min(1e12,current.iscoins+coin.value);save(current);if(is28(h))h.db.exec("INSERT OR REPLACE INTO v28_lifetime_coins VALUES(?,?)",a.id,lifetime+coin.value);h.db.exec('INSERT OR REPLACE INTO v22_coins VALUES(?,?,?,?)',a.id,run.map,coin.id,now);return {garage:current,collected:true,value:coin.value,readyAt:now+V.coinRespawn};});
  }
  if(path==='v22/reward'){
   const {kind,event}=body;if(!V.rewards[kind]||kind==='repeat'||typeof event!=='string'||!/^[A-Za-z0-9:_-]{8,100}$/.test(event))fail('Invalid activity.');
