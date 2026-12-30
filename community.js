@@ -1,6 +1,6 @@
 import releaseManifest from './playtest-meta.json';
 import {canRelease,sameBuild} from './playtest-router.js';
-import {route28,init28,is28,lifetime28,map28,stars28,credit28} from './v28-server.js';
+import {route28,init28,is28,exploration28,lifetime28,map28,stars28,credit28} from './v28-server.js';
 import './v28-models.js';
 import {installPlaytest,isPlaytester,playtestAccountRoute,seedPlaytestAccount} from './playtest-accounts.js';
 import {installV25,v25Route,deviceKey,guestGarage,notifySocial,notifyFollowers,notificationEventTime} from './v25-community.js';
@@ -261,7 +261,7 @@ CREATE INDEX IF NOT EXISTS maps_owner ON maps(owner,deleted);CREATE INDEX IF NOT
   const v22=await v22Route(this,{path,method,url,body,a,need});if(v22!==null)return json(v22);
   const social=await socialRoute(this,{path,method,url,body,a,need,admin,censor});if(social!==null)return json(social);
   const ptResult=playtestAccountRoute(this,{path,method,body,a,admin});if(ptResult)return json(ptResult);
-  if(path==='me'&&method==='GET')return json({account:this.profile(a,a),garage:a?JSON.parse(a.garage):null,authMode:'password-recovery'});
+  if(path==='me'&&method==='GET')return json({account:a&&is28(this)?{...this.profile(a,a),exploration:exploration28(this,a.id)}:this.profile(a,a),garage:a?JSON.parse(a.garage):null,authMode:'password-recovery'});
   if(path==='auth/signup'&&method==='POST'){
    this.limit('signup:'+ip,5,3600000);const username=clean(body.username,20),nameError=globalThis.IslaRules.validateName(username);if(nameError)fail(nameError);validatePassword(body.password);
    if(this.one('SELECT id FROM accounts WHERE username_key=?',username.toLowerCase()))fail('That username is already in use. Choose another or sign in.',409);
@@ -299,7 +299,7 @@ CREATE INDEX IF NOT EXISTS maps_owner ON maps(owner,deleted);CREATE INDEX IF NOT
   }
   if(path==='auth/logout'&&method==='POST'){const token=request.headers.get('Cookie')?.match(/(?:^|;\s*)__Host-isla_session=([^;]+)/)?.[1];if(token){const key=await digest(token);this.db.exec('DELETE FROM sessions WHERE token=?',key);this.db.exec('DELETE FROM isla_owner_access WHERE session=?',key);}return json({ok:true},200,{'Set-Cookie':`${COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`});}
   if(path==='leaderboard'){need();if(method!=='GET')fail('Use a GET request.',405);return json(leaderboard(this,a,url));}
-  if(path==='profile'&&method==='GET'){const user=this.one('SELECT * FROM accounts WHERE id=? AND verified=1',url.searchParams.get('id'));if(!user)fail('Account not found.',404);return json({account:{...this.profile(user,a),...(is28(this)?{showRanks:false,ranks:null}:profileRanks(this,user,a))}});}
+  if(path==='profile'&&method==='GET'){const user=this.one('SELECT * FROM accounts WHERE id=? AND verified=1',url.searchParams.get('id'));if(!user)fail('Account not found.',404);return json({account:{...this.profile(user,a),...(is28(this)?{showRanks:false,ranks:null,exploration:exploration28(this,user.id)}:profileRanks(this,user,a))}});}
   if(path==='profile'&&method==='POST'){need();if(body.showRanks!==undefined&&typeof body.showRanks!=='boolean')fail('Choose whether to show profile ranks.');if(!['summer','cosmic','snowy'].includes(body.mood)||typeof body.showAura!=='boolean')fail('Choose a valid profile mood.');this.db.exec('UPDATE accounts SET mood=?,show_aura=? WHERE id=?',body.mood,body.showAura?1:0,a.id);if(typeof body.showRanks==='boolean')this.db.exec('INSERT OR REPLACE INTO v23_profile_ranks VALUES(?,?)',a.id,body.showRanks?1:0);if(typeof body.showIscoins==='boolean'){const g=(is28(this)?globalThis.IslaV28Models:IslaV22).normalize(JSON.parse(a.garage));g.showIscoins=body.showIscoins;this.db.exec('UPDATE accounts SET garage=? WHERE id=?',JSON.stringify(g),a.id);}return json({ok:true});}
   if(path==='follow'&&method==='POST'){need();if(body.id===a.id||!this.one('SELECT id FROM accounts WHERE id=? AND verified=1',body.id))fail('Choose another creator.');if(body.follow){const exists=this.one('SELECT 1 FROM follows WHERE account=? AND creator=?',a.id,body.id);if(!exists){const at=notificationEventTime(this,body.id,'follower',a.id,now);this.db.exec('INSERT INTO follows VALUES(?,?,?)',a.id,body.id,at);notifySocial(this,body.id,'follower',a.id,a.id,at);}}else this.db.exec('DELETE FROM follows WHERE account=? AND creator=?',a.id,body.id);return json({ok:true});}
   if(path==='drafts'&&method==='GET'){need();await this.purge();return json({maps:this.rows('SELECT id,slot,kind,name,description,preview,deleted,approved,revision,updated,source,source_name,published IS NOT NULL AS hasPublished FROM maps WHERE owner=? ORDER BY updated DESC',a.id).map(row=>this.draftInfo(url.searchParams.has('brief')?{...row,published:row.hasPublished}:this.owned(row.id,a,true),url.searchParams.has('brief')))});}

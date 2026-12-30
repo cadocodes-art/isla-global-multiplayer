@@ -259,7 +259,7 @@
     {
       "name": "community.js",
       "destination": "src/community.js",
-      "sha256": "ce4731cd4be8709402bde9f6ba0e672e4a3bba872aa625b1166feeffd5824aa2"
+      "sha256": "b7efb342174ede01ae62444fb21a20d73ee4fa1446c4812095d719abb1287bc6"
     },
     {
       "name": "social.js",
@@ -1089,7 +1089,7 @@
     {
       "name": "playtest-release.json",
       "destination": "playtest-release.json",
-      "sha256": "e7e796b4f20e260a9f31f9af9e2dd48d6b32471e3a270eea21dbe470f4749d7a"
+      "sha256": "ab098564a5d69ab614ba17bbdcb6f0d6380055c26093e21220533bd1b043e016"
     },
     {
       "name": "playtest-meta.json",
@@ -1189,7 +1189,7 @@
     {
       "name": "v28-server.js",
       "destination": "src/v28-server.js",
-      "sha256": "215d4e379ef2f1efc9e1b415957c2cd79a18d407e71e4451ea577a37ddbce60c"
+      "sha256": "f9fd481b08bd04cc654650dd17a4570bcbc25470c80c35de1de7e72a5a83de17"
     },
     {
       "name": "v28-maker.js",
@@ -1202,5 +1202,5 @@
       "sha256": "75ba543e53f0f630eed6047919c33e12f742c37a4dbe866ec6e069e4bfabf408"
     }
   ],
-  "playtestVersion": "2.83"
+  "playtestVersion": "2.84"
 }
