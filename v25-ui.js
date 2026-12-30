@@ -29,7 +29,7 @@
  #community .v257-panel input,#community .v257-panel select{background:#1a2b38;color:#eef5fa;border-color:#536674}#community .v257-panel label.v257-car-choice{display:flex}#community .v257-car-choice span{color:#edf3f7;font-weight:500}#community .v257-car-choice input{width:22px}#community .v257-owner button:not(.v257-primary):not([aria-pressed=true]):hover{background:#29404f;color:#edf3f7}
  @media(max-width:600px){.v257-panel{padding:14px}.v257-owner-tabs button{padding:10px 8px}.v257-action-row,.v257-find-row{grid-template-columns:1fr}.v257-apply>button{width:100%}.v257-car-list{max-height:330px}.v257-selection-tools span{width:100%;margin:0}.v25-owner-wallets{gap:6px;grid-template-columns:1fr}.v25-owner-wallets>div{padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:12px}.v25-owner-wallets strong{margin:0;font-size:20px}.v25-owner-wallets small{font-size:12px}}
  `;document.head.append(style);
- C.openV25OwnerControls=async box=>{
+ C.openV25OwnerControls=async (box,accountId,backToAccounts)=>{
   if(!C.account?.owner)return;
   let target=null,busy=false,selected=new Set(),panel='cars',mode='cars',upgradeLevel='3',filter='all',carQuery='',retry=null,searchRequest=0;
   const catalog=()=>[...W.carModels].sort((a,b)=>(IslaV22.prices[a.id]||a.price)-(IslaV22.prices[b.id]||b.price));
@@ -49,13 +49,13 @@
    <div class="v257-apply"><p id="v257SelectionNote" class="o-muted"></p><button type="submit" id="v257ApplyCars" class="v257-primary">Unlock selected cars</button></div></form>`;}
   function draw(message='',isError=false){
    if(!box.isConnected)return;const g=target.garage,cars=catalog();
-   box.innerHTML=`<div class="v257-owner"><div class="v257-account-head"><div><small>MANAGING PLAYER</small><h3>${E(target.username)}</h3></div><button id="v25ChooseAccount">Change player</button></div>
+   box.innerHTML=`<div class="v257-owner"><div class="v257-account-head"><div><small>MANAGING PLAYER</small><h3>${E(target.username)}</h3></div><button id="v25ChooseAccount">${backToAccounts?'← Accounts':'Change player'}</button></div>
     <div class="v25-owner-wallets">${[['Available Aura',g.balance],['Lifetime Aura',g.earned],['Iscoins',g.iscoins]].map(([label,n])=>`<div><small>${label}</small><strong>${Number(n||0).toLocaleString()}</strong></div>`).join('')}</div>
     <nav class="v257-owner-tabs" aria-label="Garage management">${[['cars','Cars'],['currency','Currency']].map(([id,label])=>`<button type="button" data-owner-tab="${id}" aria-pressed="${panel===id}">${label}</button>`).join('')}</nav>
     <p id="v25OwnerResult" role="status" data-error="${isError}">${E(message)}</p>${carForm(cars,g)}
     <form data-action="currency" class="v257-panel" data-owner-panel="currency"><div><h3>Currency</h3><p class="o-muted">Available Aura and lifetime Aura are separate balances.</p></div><div class="v257-action-row"><label>Balance<select name="currency"><option value="aura">Available Aura</option><option value="lifetime">Lifetime Aura</option><option value="iscoins">Iscoins</option></select></label><label>Action<select name="direction"><option value="give">Give</option><option value="take">Remove</option></select></label></div><label>Amount<input name="amount" type="number" min="1" max="1000000000" step="1" required inputmode="numeric" placeholder="Enter amount"></label><div class="v257-apply"><p class="o-muted">Only the balance you choose will change.</p><button class="v257-primary">Apply currency change</button></div></form>
     <p class="o-muted">Changes are saved to this account and recorded in Moderation history. Players already in the game should refresh to load them.</p></div>`;
-   box.querySelector('#v25ChooseAccount').onclick=()=>{if(!busy)search().catch(e=>C.toast(e.message,true));};
+   box.querySelector('#v25ChooseAccount').onclick=()=>{if(!busy)(backToAccounts?backToAccounts():search()).catch(e=>C.toast(e.message,true));};
    const bulk=box.querySelector('[data-action="bulk"]'),choices=[...bulk.querySelectorAll('input[name="cars"]')],rows=[...bulk.querySelectorAll('[data-car]')];
    const modeInput=box.querySelector('#v257CarAction'),queryInput=box.querySelector('#v257CarSearch'),filterInput=box.querySelector('#v257CarFilter');modeInput.value=mode;filterInput.value=filter;
    function showPanel(){box.querySelectorAll('[data-owner-panel]').forEach(el=>el.hidden=el.dataset.ownerPanel!==panel);box.querySelectorAll('[data-owner-tab]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.ownerTab===panel)));}
@@ -97,6 +97,6 @@
     finally{busy=false;if(form.isConnected)controls(false);}
    };
   }
-  await search();
+  if(accountId)await open(accountId);else await search();
  };
 })();

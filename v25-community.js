@@ -23,13 +23,14 @@ export function notifyFollowers(h,actor,kind,target,marker=0){const recipients=n
 export async function v25Route(h,{path,method,url,body,a,need,admin}){
  if(path==='presence/pulse'&&method==='POST'){need();h.db.exec('INSERT OR REPLACE INTO v25_online VALUES(?,?)',a.id,Date.now());return {ok:true};}
  if(path==='maps/save'&&method==='POST'){need();const m=h.publicMap(body.id);if(typeof body.saved!=='boolean')fail('Choose save or unsave.');if(body.saved)h.db.exec('INSERT OR IGNORE INTO v25_saved VALUES(?,?,?)',a.id,m.id,Date.now());else h.db.exec('DELETE FROM v25_saved WHERE account=? AND map=?',a.id,m.id);return {saved:body.saved};}
+ const garageRules=(h.playtestRelease||h.publicRelease?.id)==='v28'?globalThis.IslaV28Models:globalThis.IslaV22;
  if(!path.startsWith('admin/v25/'))return null;admin();
  const id=method==='GET'?url.searchParams.get('id'):body.id,account=h.one('SELECT * FROM accounts WHERE id=? AND verified=1',id);if(!account)fail('Account not found.',404);
- if(path==='admin/v25/garage'&&method==='GET')return {id:account.id,username:account.username,garage:globalThis.IslaV22.normalize(JSON.parse(account.garage))};
+ if(path==='admin/v25/garage'&&method==='GET')return {id:account.id,username:account.username,garage:garageRules.normalize(JSON.parse(account.garage))};
  if(path!=='admin/v25/garage' || method!=='POST')fail('Owner action not found.',404);
  if(typeof body.operation!=='string'||!/^[-a-zA-Z0-9_]{8,80}$/.test(body.operation))fail('Invalid operation.');
  return h.ctx.storage.transactionSync(()=>{
- const g=globalThis.IslaV22.normalize(JSON.parse(h.one('SELECT garage FROM accounts WHERE id=?',id).garage));
+ const g=garageRules.normalize(JSON.parse(h.one('SELECT garage FROM accounts WHERE id=?',id).garage));
  const prior=h.one('SELECT * FROM v25_operations WHERE id=?',body.operation);if(prior){if(prior.actor!==a.id||prior.target!==id)fail('Operation mismatch.',409);return {garage:g,username:account.username};}
  let label;
  if(body.action==='currency'){
@@ -38,14 +39,14 @@ export async function v25Route(h,{path,method,url,body,a,need,admin}){
   const before=g[field]||0;g[field]=Math.max(0,Math.min(1e12,before+(body.direction==='give'?amount:-amount)));
   label=body.direction+' '+amount+' '+body.currency+' ('+before+' → '+g[field]+')';
  }else if(body.action==='car'){
-  if(!Object.hasOwn(globalThis.IslaV22.prices,body.car)||typeof body.unlock!=='boolean')fail('Choose a car.');
+  if(!Object.hasOwn(garageRules.prices,body.car)||typeof body.unlock!=='boolean')fail('Choose a car.');
   if(body.unlock){g.owned=[...new Set([...g.owned,body.car])];g.starterPending=false;}
   else {if(g.owned.includes(body.car)&&g.owned.length===1)fail('Keep at least one car.');g.owned=g.owned.filter(x=>x!==body.car);delete g.upgrades[body.car];delete g.levels[body.car];if(g.selected===body.car)g.selected=g.owned[0];}
   label=(body.unlock?'Unlocked ':'Removed ')+body.car;
  }else if(body.action==='upgrade'){
   if(!g.owned.includes(body.car)||![1,2,3].includes(body.level))fail('Choose an owned car and level 1, 2 or 3.');g.upgrades[body.car]=body.level;g.levels[body.car]=Math.min(g.levels[body.car]||1,body.level);label=body.car+' upgrade unlocked through '+body.level;
  }else if(body.action==='bulk'||body.action==='bulk-lock'||body.action==='bulk-level'){
-  const prices=globalThis.IslaV22.prices;
+  const prices=garageRules.prices;
   if(!Array.isArray(body.cars)||!body.cars.length||body.cars.length>Object.keys(prices).length||body.cars.some(car=>typeof car!=='string'||!Object.hasOwn(prices,car)))fail('Select one or more valid cars.');
   const cars=[...new Set(body.cars)];
   if(body.action==='bulk-lock'){
@@ -67,6 +68,6 @@ export async function v25Route(h,{path,method,url,body,a,need,admin}){
   label='Unlocked '+cars.length+' selected car'+(cars.length===1?'':'s')+' through level '+body.level+'; kept higher unlocked levels';
   }
  }else fail('Choose a currency, car or upgrade action.');
- globalThis.IslaV22.normalize(g);h.db.exec('UPDATE accounts SET garage=? WHERE id=?',JSON.stringify(g),id);h.db.exec('INSERT INTO v25_operations VALUES(?,?,?,?)',body.operation,a.id,id,Date.now());audit(h,a,'Changed garage',id,account.username+': '+label);return {garage:g,username:account.username};
+ garageRules.normalize(g);h.db.exec('UPDATE accounts SET garage=? WHERE id=?',JSON.stringify(g),id);h.db.exec('INSERT INTO v25_operations VALUES(?,?,?,?)',body.operation,a.id,id,Date.now());audit(h,a,'Changed garage',id,account.username+': '+label);return {garage:g,username:account.username};
  });
 }

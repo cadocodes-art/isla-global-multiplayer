@@ -1,7 +1,7 @@
 import world from './world-data.js';
 import './v28-maker.js';
 import {notifySocial} from './v25-community.js';
-export const is28 = h => h.playtestRelease === 'v28';
+export const is28 = h => (h.playtestRelease || h.publicRelease?.id) === 'v28';
 const M = () => globalThis.IslaMaker28;
 const tiers = ['','Standard','Epic','Legendary','Ultra'];
 const fail = (message,status=400) => { throw Object.assign(Error(message),{status}); };

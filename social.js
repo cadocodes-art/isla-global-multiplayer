@@ -121,7 +121,7 @@ export async function socialRoute(h,{path,method,url,body,a,need,admin,censor}){
   const friends=connections.filter(f=>f.status==='accepted').map(person),incoming=connections.filter(f=>f.status==='pending'&&f.requester!==a.id).map(person),outgoing=connections.filter(f=>f.status==='pending'&&f.requester===a.id).map(person);
   const conversations=h.rows(`SELECT m.*,a.username,r.seq AS read_seq FROM messages m JOIN accounts a ON a.id=CASE WHEN m.sender=? THEN m.recipient ELSE m.sender END LEFT JOIN message_reads r ON r.account=? AND r.pair=m.pair WHERE m.seq IN (SELECT MAX(seq) FROM messages WHERE sender=? OR recipient=? GROUP BY pair) ORDER BY m.seq DESC LIMIT 100`,a.id,a.id,a.id,a.id).map(m=>({id:m.sender===a.id?m.recipient:m.sender,username:m.username,last:messageView(m),unread:h.count('SELECT COUNT(*) n FROM messages WHERE pair=? AND recipient=? AND seq>? AND removed=0',m.pair,a.id,m.read_seq||0)}));
   const blocks=h.rows('SELECT a.id,a.username FROM blocks b JOIN accounts a ON a.id=b.target WHERE b.account=?',a.id);
-  return {friends:h.playtestRelease==='v28'?friends.map(u=>({...u,online:!!h.one('SELECT 1 FROM v25_online WHERE account=? AND seen>?',u.id,now-75000)})):friends,incoming,outgoing,conversations,blocks};
+  return {friends:(h.playtestRelease||h.publicRelease?.id)==='v28'?friends.map(u=>({...u,online:!!h.one('SELECT 1 FROM v25_online WHERE account=? AND seen>?',u.id,now-75000)})):friends,incoming,outgoing,conversations,blocks};
  }
  if(path==='social/post'&&method==='POST'){
   const text=content(body.text,300);h.limit('profile-post:'+a.id,1,20000);h.limit('profile-post-day:'+a.id,100,86400000);

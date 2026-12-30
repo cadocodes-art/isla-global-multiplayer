@@ -29,6 +29,7 @@ export class GlobalRoom extends DurableObject {
   super(ctx,env);this.ctx=ctx;this.baseEnv=env;this.env=env;this.players=new Map();this.personal=new Map();this.meta=new Map();this.attempts=new Map();this.configureMap('islands');this.mapBound=false;this.lastTick=Date.now();this.lastFrame=0;this.emptyAt=Date.now();this.nextAlarm=0;
   ctx.blockConcurrencyWhile(async()=>{
 
+   this.publicChannel=await ctx.storage.get('public-channel')||null;
    const channel=await ctx.storage.get('playtest-channel');if(channel){this.playtestRelease=channel;this.env=playtestCommunity(this.baseEnv,channel);}
    const saved=await ctx.storage.get('world-v2');
    if(saved){this.personal=new Map(saved.personal||[]);if(saved.custom)this.configureCustom(saved.custom);else this.configureMap(saved.arenaSize||saved.mapId||'islands');this.mapBound=true;this.v24.restore(saved.v24);if(saved.playground&&this.playground)this.playground.restore(saved.playground);const sameBuildings=Array.isArray(saved.hp)&&saved.hp.length===this.hp.length;if(sameBuildings)this.hp=saved.hp.map((hp,i)=>this.world.buildings[i].indestructible?100:hp);this.fallenTrees=saved.fallenTrees||[];this.props=saved.props||[];this.hits=sameBuildings?(saved.hits||[]):[];this.nukes=saved.nukes||[];this.emptyAt=saved.emptyAt||0;
@@ -37,15 +38,22 @@ export class GlobalRoom extends DurableObject {
     for(const p of saved.reservations||[])if(Date.now()-p.disconnectedAt<RECONNECT&&!rules.validateName(p.name))this.players.set(p.id,{...p,ws:null,previous:null});
    }
    for(const ws of ctx.getWebSockets()){const a=ws.deserializeAttachment();if(!a)continue;this.meta.set(ws,a.meta);
-    if(a.player&&!rules.validateName(a.player.name)&&validState(a.player.state,this.mapId,this.playtestRelease)){const p={...a.player,ws,previous:null,disconnectedAt:0};this.players.set(p.id,p);}else if(a.player){ws.close(1008,'Choose a valid car name');}
+    if(a.player&&!rules.validateName(a.player.name)&&validState(a.player.state,this.mapId,this.gameChannel)){const p={...a.player,ws,previous:null,disconnectedAt:0};this.players.set(p.id,p);}else if(a.player){ws.close(1008,'Choose a valid car name');}
    }
    for(const id of this.personal.keys())if(!this.players.has(id))this.personal.delete(id);
    this.nextAlarm=await ctx.storage.getAlarm()||0;this.cleanup();
   });
  }
- async preparePlaytest(id){if(!validPlaytestId(id))throw Error('Invalid playtest release');if(this.playtestRelease&&this.playtestRelease!==id)throw Error('Wrong playtest release');if(this.playtestRelease===id)return;this.playtestRelease=id;this.env=playtestCommunity(this.baseEnv,id);await this.ctx.storage.put('playtest-channel',id);}
+ get gameChannel(){return this.playtestRelease||this.publicChannel;}
+ async preparePublic(){
+  if(this.playtestRelease)throw Error('Expected public room');
+  if(this.publicChannel==='v28')return;
+  await this.ctx.storage.put('public-channel','v28');
+  this.publicChannel='v28';
+ }
+ async preparePlaytest(id){if(this.publicChannel)throw Error('Expected test room');if(!validPlaytestId(id))throw Error('Invalid playtest release');if(this.playtestRelease&&this.playtestRelease!==id)throw Error('Wrong playtest release');if(this.playtestRelease===id)return;this.playtestRelease=id;this.env=playtestCommunity(this.baseEnv,id);await this.ctx.storage.put('playtest-channel',id);}
  configureMap(mapId){this.mapId=mapId==='inferno'&&world.maps.inferno?'inferno':['city','peaks','playplace','fern','harbor'].includes(mapId)?mapId:'islands';this.world=this.mapId==='islands'?world:world.maps[this.mapId];this.hp=this.world.buildings.map(()=>100);this.hits=[];this.fallenTrees=[];this.props=[];this.nukes=[];this.traffic=freshTraffic(this.world);this.playground=this.mapId==='playplace'?createPlayground(this.world.playground,world.cars):null;this.v24=createV24(this.world);}
- configureCustom(info){this.custom=info;this.mapId='custom:'+info.id;this.world=(this.playtestRelease==='v28'?globalThis.IslaMaker28:globalThis.IslaMaker).worldData(info.document);this.hp=this.world.buildings.map(()=>100);this.hits=[];this.fallenTrees=[];this.props=[];this.nukes=[];this.traffic=freshTraffic(this.world);this.v24=createV24(this.world,info.document);}
+ configureCustom(info){this.custom=info;this.mapId='custom:'+info.id;this.world=(this.gameChannel==='v28'?globalThis.IslaMaker28:globalThis.IslaMaker).worldData(info.document);this.hp=this.world.buildings.map(()=>100);this.hits=[];this.fallenTrees=[];this.props=[];this.nukes=[];this.traffic=freshTraffic(this.world);this.v24=createV24(this.world,info.document);}
  async prepareCustom(info){if(this.mapBound){if(!this.custom||this.custom.id!==info.id||this.custom.revision!==info.revision)throw Error('Map version mismatch');return;}this.configureCustom(info);this.mapBound=true;await this.checkpoint();}
  attach(ws,p){const meta=this.meta.get(ws);if(meta)ws.serializeAttachment({meta,player:p?serial(p):null});}
  roster(){return [...this.players.values()].map(p=>({id:p.id,name:p.name,accountId:p.guest===false?p.account:null,guest:p.guest!==false,score:p.score,connected:!!p.ws,car:p.state.car,color:p.state.color}));}
@@ -151,14 +159,14 @@ export class GlobalRoom extends DurableObject {
   if(data.type==='rebuildPersonal'){if(this.match)return;if(now-(p.lastRebuild||0)<1200){reply(ws,{type:'error',message:'Please wait a moment before rebuilding again.'});return;}p.lastRebuild=now;this.personal.delete(p.id);this.nukes=this.nukes.filter(n=>n.actor!==p.id);reply(ws,{type:'personalReset'});await this.checkpoint();return;}
   const damage=this.damageFor(p);
   if(this.detonateNukes(now))await this.checkpoint();
-  if(data.type==='state'&&validState(data.state,this.mapId,this.playtestRelease)){
+  if(data.type==='state'&&validState(data.state,this.mapId,this.gameChannel)){
    if(p.collisionPending&&data.state.collisionAck!==(p.collisionSeq||0)&&now-p.collisionPending<800)return;
    if(now-p.lastStateAt<40)return;if(data.state.collisionAck===(p.collisionSeq||0))p.collisionPending=0;const s=data.state;s.upgradeLevel=V.level(s.upgradeLevel);if(p.account&&(p.verifiedCar!==s.car||p.verifiedLevel!==s.upgradeLevel)){const garage=await this.env.COMMUNITY.getByName('isla-community-v16').internalGarage(p.account);if(!garage?.owned.includes(s.car)||s.upgradeLevel>(garage.upgrades[s.car]||1))return;p.verifiedCar=s.car;p.verifiedLevel=s.upgradeLevel;}if(Math.hypot(s.x-p.state.x,s.z-p.state.z)>35||s.car!==p.state.car){p.collisionUntil=now+3000;p.collisionFrom=null;}const appearance=p.state.car!==s.car||p.state.upgradeLevel!==s.upgradeLevel||p.state.color!==s.color.toLowerCase();this.updateWeapon(p,s,now);p.previous=p.state;p.lastStateAt=now;
    p.state=Object.fromEntries(['x','y','z','yaw','vx','vy','vz','pitch','roll','steer','speed','car','water','upgradeLevel'].map(k=>[k,s[k]]));p.state.infernoHeat=p.previous.infernoHeat??1;p.state.grappleActive=s.car==='grappler'&&s.grappleActive===true&&s.grapple&&['x','y','z'].every(k=>Number.isFinite(s.grapple[k]))&&Math.hypot(s.grapple.x-s.x,s.grapple.y-s.y,s.grapple.z-s.z)<180;p.state.grapple=p.state.grappleActive?{x:s.grapple.x,y:s.grapple.y,z:s.grapple.z}:null;p.state.color=s.color.toLowerCase();p.state.manualNukes=this.modelFor(s).manualNukes&&s.manualNukes===true;p.state.flapSerial=s.flapSerial||0;p.state.trickAngle=s.trickAngle||0;p.state.trickSpin=s.trickSpin===true;p.state.roadMode=s.roadMode===true;p.state.wallMode=s.car==='stick'&&['climbing','sliding','holding'].includes(s.wallMode)?s.wallMode:'';
    for(const k of ['nitro','grounded','brake','parked'])p.state[k]=s[k]===true;if(p.state.parked)park(p.state);
    if(s.brake||s.parked||s.car!=='ultra')this.stopRocket(p,now);if(appearance)this.announce();this.frame();
   }else if(data.type==='v24Cannon'){this.v24.cannon(p,data);this.frame();
-  }else if(data.type==='playContact'&&this.playground&&validState(data.state,this.mapId,this.playtestRelease)){
+  }else if(data.type==='playContact'&&this.playground&&validState(data.state,this.mapId,this.gameChannel)){
    const s=data.state;if(now-(p.lastPlayContact||0)<85||s.car!==p.state.car||Math.hypot(s.x-p.state.x,s.y-p.state.y,s.z-p.state.z)>35||Math.hypot(s.vx,s.vy,s.vz)>Math.hypot(p.state.vx,p.state.vy,p.state.vz)+15)return;p.lastPlayContact=now;this.playground.contact({...s,upgradeLevel:p.state.upgradeLevel,driverId:p.id,driverName:p.name});this.frame();
    }else if(data.type==='rocket'){
    this.rocketState(p,now);if(data.action==='stop')this.stopRocket(p,now);else if(data.action==='start'&&p.state.car==='ultra'&&!p.state.parked&&p.state.water!=='sinking'&&!p.rocket.until&&now>=p.rocket.readyAt){p.rocket.until=now+(this.modelFor(p.state).rocketDuration||8)*1000;p.rocket.normal=(571+Math.random()*12)/3.6*(this.modelFor(p.state).arenaDriveScale||1);p.rocket.nitro=(613+Math.random()*20)/3.6*(this.modelFor(p.state).arenaDriveScale||1);}reply(ws,{type:'rocket',rocket:this.rocketState(p,now)});this.attach(ws,p);
@@ -212,15 +220,15 @@ export const game = {
    if(url.pathname==='/laser-ws'){if(request.method!=='GET'||request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return new Response('WebSocket required',{status:426});const code=(url.searchParams.get('code')||'').toUpperCase();if(!/^[A-Z0-9]{8}$/.test(code))return new Response('Enter an eight-character room code.',{status:400});const headers=new Headers(request.headers);headers.delete('X-Isla-Account');headers.set('X-Isla-Account',JSON.stringify(account));return env.LASER_ROOMS.getByName('match-v26-'+code).fetch(new Request(request,{headers}));}
    if(request.method!=='POST'||!request.headers.get('Content-Type')?.startsWith('application/json'))return Response.json({error:'Use a JSON request.'},{status:405});let data;try{data=await request.json();}catch{return Response.json({error:'Invalid request.'},{status:400});}
    if(url.pathname==='/api/laser/create'){const code=crypto.randomUUID().replaceAll('-','').slice(0,8).toUpperCase(),room=env.LASER_ROOMS.getByName('match-v26-'+code);let custom=null;
-   if(env.ISLA_PLAYTEST_ID==='v28'&&typeof data.mapId==='string'&&data.mapId.startsWith('custom:')){
+   if((env.ISLA_PLAYTEST_ID||env.ISLA_PUBLIC?.id)==='v28'&&typeof data.mapId==='string'&&data.mapId.startsWith('custom:')){
     try{custom=await hub.internalMap(data.mapId.slice(7));}catch{return Response.json({error:'That community map is unavailable.'},{status:404});}
    }
-   if(!await room.create(code,account,{mapId:data.mapId,mode:data.mode,...(env.ISLA_PLAYTEST_ID==='v28'?{custom,bannedCars:[...new Set([...(Array.isArray(data.bannedCars)?data.bannedCars:[]),...(custom?.document?.options?.bannedCars||[])])]}:{})}))return Response.json({error:'Please create the room again.'},{status:409});return Response.json({code,...await room.information()},{headers:{'Cache-Control':'no-store'}});}
+   if(!await room.create(code,account,{mapId:data.mapId,mode:data.mode,...((env.ISLA_PLAYTEST_ID||env.ISLA_PUBLIC?.id)==='v28'?{custom,bannedCars:[...new Set([...(Array.isArray(data.bannedCars)?data.bannedCars:[]),...(custom?.document?.options?.bannedCars||[])])]}:{})}))return Response.json({error:'Please create the room again.'},{status:409});return Response.json({code,...await room.information()},{headers:{'Cache-Control':'no-store'}});}
    if(url.pathname==='/api/laser/check'){const code=String(data.code||'').trim().toUpperCase();if(!/^[A-Z0-9]{8}$/.test(code))return Response.json({error:'Enter an eight-character room code.'},{status:400});const info=await env.LASER_ROOMS.getByName('match-v26-'+code).information();if(!info.exists)return Response.json({error:'That room was not found.'},{status:404});if(info.phase==='ended')return Response.json({error:'That round has finished. Ask the host for a new room code.'},{status:409});if(['running','countdown'].includes(info.phase))return Response.json({error:'This match has already started. Join after the round ends.'},{status:409});if(info.count>=30)return Response.json({error:'This room already has 30 players.'},{status:409});return Response.json({code,...info},{headers:{'Cache-Control':'no-store'}});}
    return Response.json({error:'Not found'},{status:404});
   }
   if(url.pathname.startsWith('/api/')){if(!env.COMMUNITY)return Response.json({error:'Complete the V1.6 CommunityHub setup.'},{status:503});return env.COMMUNITY.getByName('isla-community-v16').fetch(request);}
-  if(url.pathname==='/healthz')return Response.json({ok:true,release:'2.6',room:'GLOBAL',capacity:rules.capacity,version:rules.protocol,maps:['islands','city','peaks','playplace','fern','harbor','inferno']});
+  if(url.pathname==='/healthz')return Response.json({ok:true,release:env.ISLA_PUBLIC?.version||'2.7',room:'GLOBAL',capacity:rules.capacity,version:rules.protocol,maps:['islands','city','peaks','playplace','fern','harbor','inferno']});
   if(url.pathname==='/ws'){
    if(url.searchParams.get('map')==='obstacle')return new Response('Void Run has been replaced by Islayan Peak. Refresh your game.',{status:410});
    if(request.method!=='GET'||request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return new Response('WebSocket required',{status:426});
@@ -228,7 +236,7 @@ export const game = {
    const headers=new Headers(request.headers);headers.delete('X-Isla-Account');
    const hub=env.COMMUNITY?.getByName('isla-community-v16');if(hub){const account=await hub.internalIdentity(request.headers.get('Cookie'));if(account)headers.set('X-Isla-Account',JSON.stringify(account));}
    if(!headers.has('X-Isla-Account'))return new Response('Sign in to join a global room.',{status:401});
-   const mapId=url.searchParams.get('map'), server=env.ISLA_PLAYTEST_ID==='v28'&&['CC','P','MR','IZ','T'].includes(url.searchParams.get('server'))?'-'+url.searchParams.get('server'):'';if(mapId==='arena')return new Response('Choose a main map.',{status:404});let room;
+   const mapId=url.searchParams.get('map'), server=(env.ISLA_PLAYTEST_ID||env.ISLA_PUBLIC?.id)==='v28'&&['CC','P','MR','IZ','T'].includes(url.searchParams.get('server'))?'-'+url.searchParams.get('server'):'';if(mapId==='arena')return new Response('Choose a main map.',{status:404});let room;
    if(mapId?.startsWith('custom:')){if(!hub)return new Response('Community maps are unavailable',{status:503});try{const info=await hub.internalMap(mapId.slice(7));if(Number(url.searchParams.get('revision'))!==info.revision)return new Response('A new version of this map is available. Refresh before joining.',{status:409});room=env.GLOBAL.getByName('custom-'+info.id+'-r'+info.revision+server);await room.prepareCustom(info);}catch{return new Response('This map is not available. Refresh the map page.',{status:404});}}
    else room=env.GLOBAL.getByName((mapId==='inferno'?'isla-global-inferno-v26':mapId==='harbor'?'isla-global-harbor-v1':mapId==='fern'?'isla-global-fern-v1':mapId==='playplace'?'isla-global-playplace-v10':mapId==='peaks'?'isla-global-peaks-v5':mapId==='city'?'isla-global-city-v4':'isla-global-v2')+server);
    return room.fetch(new Request(request,{headers}));
@@ -237,4 +245,34 @@ export const game = {
  }
 };
 
-export default {async fetch(request,env){return await handlePlaytest(request,env,(req,bindings)=>game.fetch(req,bindings))||game.fetch(request,env);}};
+// Public rooms share the regular accounts. Their version key selects game
+// rules only. A public game must never call preparePlaytest or seed accounts.
+function publicRooms(binding){
+ if(!binding)return binding;
+ return {getByName(name){
+  const room=binding.getByName('live-v28-'+name);
+  const call=method=>async(...args)=>{await room.preparePublic();return room[method](...args);};
+  return {fetch:call('fetch'),create:call('create'),information:call('information'),prepareCustom:call('prepareCustom')};
+ }};
+}
+export default {async fetch(request,env){
+ const routed=await handlePlaytest(request,env,(req,bindings)=>game.fetch(req,bindings));
+ if(routed)return routed;
+ const url=new URL(request.url),path=url.pathname;
+ if(['/', '/index.html','/index'].includes(path)&&['GET','HEAD'].includes(request.method)&&env.COMMUNITY){
+  const page=await env.COMMUNITY.getByName('isla-community-v16').fetch(new Request(new URL('/_isla/page',url),{method:request.method}));
+  if(page.status!==204)return page;
+  const old=await env.ASSETS.fetch(request);
+  const headers=new Headers(old.headers);headers.set('Cache-Control','no-store');
+  return new Response(old.body,{status:old.status,headers});
+ }
+ if(env.COMMUNITY&&(path==='/ws'||path==='/laser-ws'||path==='/healthz'||path.startsWith('/api/laser/'))){
+  const live=await env.COMMUNITY.getByName('isla-community-v16').internalPublicVersion();
+  if(live?.id==='v28'){
+   return game.fetch(request,{...env,ISLA_PUBLIC:live,GLOBAL:publicRooms(env.GLOBAL),LASER_ROOMS:publicRooms(env.LASER_ROOMS)});
+  }
+ }
+ return game.fetch(request,env);
+}};
+
+
