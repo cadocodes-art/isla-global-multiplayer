@@ -1089,7 +1089,7 @@
     {
       "name": "playtest-release.json",
       "destination": "playtest-release.json",
-      "sha256": "1f754b78c975565a3d1de4826cf8bec535e3891cf9776d661330370a604bb0a4"
+      "sha256": "793a8107db2c9fd0411855867a5e0401e72d13440212e0b983e4e9f13f89f0ce"
     },
     {
       "name": "playtest-meta.json",
