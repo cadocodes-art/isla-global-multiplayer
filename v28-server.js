@@ -95,15 +95,19 @@ function unpackTrail(b64,len){
 
 // The original cell index is kept for old saves. All new coverage uses swept trails.
 // The Worker is shared. Keep the previous scoring for the live game until release.
-const hasExplorerMap=h=>!!h.playtestRelease||Number((h.publicRelease?.version||'').split('.').slice(0,2).join('.'))>=2.84;
+const activeVersion=h=>Number((h.publicRelease?.version||'').split('.').slice(0,2).join('.'));
+const hasExplorerMap=h=>!!h.playtestRelease||activeVersion(h)>=2.84;
+// Multipliers apply to full car width. Use the published document for custom maps.
+const mainWidths={islands:30,city:30,peaks:55,playplace:20,fern:60,harbor:35,inferno:55};
+const templateWidths={1024:15,2048:30,4096:60};
 const cellSize=32;
 const regionCache=new Map();
 function region(h,name){
  if(typeof name!=='string'||!name||name.length>110)fail('Choose a map.');
  const custom=name.startsWith('custom:'),m=custom?h.publicMap(name.slice(7)):null;
  const source=m?(m.source||m.id):name;
- const modern=hasExplorerMap(h);
- const key=(modern?'84:':'old:')+(h.playtestRelease?'test:':'live:')+(m?name+':'+m.revision:name);
+ const modern=hasExplorerMap(h),air=!!h.playtestRelease||activeVersion(h)>=2.85;
+ const key=(air?'85:':modern?'84:':'old:')+(h.playtestRelease?'test:':'live:')+(m?name+':'+m.revision:name);
  if(regionCache.has(key))return regionCache.get(key);
  const doc=m?h.readDocument(m.published):null,data=doc?null:name==='islands'?world:Object.hasOwn(world.maps,name)?world.maps[name]:null,g=data?.ground;
  if(!doc&&!g)fail('Choose a published or main map.');
@@ -136,7 +140,9 @@ function region(h,name){
   const y=validHeight(x,z);
   if(y!==null&&y>.3)land.add(i+','+j);
  }
- const result={land,key:m?'custom:'+source:name,validHeight,bounds,left,top,cols,rows,modern};
+ const width=air?(doc?templateWidths[doc.size]:mainWidths[name]):50;
+ if(!Number.isFinite(width))fail('Unsupported exploration map.');
+ const result={land,key:m?'custom:'+source:name,validHeight,bounds,left,top,cols,rows,modern,air,width};
  if(modern)buildSurvey(result,doc);
  regionCache.set(key,result);if(regionCache.size>8)regionCache.delete(regionCache.keys().next().value);
  return result;
@@ -221,7 +227,7 @@ function badgeProgress(r,a){
 }
 function coverage(r,t,badge){
  const {left,top,cols,rows,mask,fraction}=r.survey;
- return {...badgeProgress(r,t),badge:!!badge,cellSize:pitch,left,top,cols,rows,bounds:r.bounds,landShare:fraction,custom:r.key.startsWith('custom:'),
+ return {...badgeProgress(r,t),badge:!!badge,trailWidth:r.width,cellSize:pitch,left,top,cols,rows,bounds:r.bounds,landShare:fraction,custom:r.key.startsWith('custom:'),
   land:encode(mask),trail:encode(t.trail),legacy:t.old.length?encode(t.previous):''};
 }
 function readCoverage(h,a,map){
@@ -229,10 +235,10 @@ function readCoverage(h,a,map){
  return {coverage:coverage(r,startTrail(r,row),row?.badge)};
 }
 
-// Collision radius in physics.js is 0.96 × model size. 50 times full
-// width is a stroke with radius 48 × size. Never accept client geometry.
+// Physics uses 0.96 × model size as the car radius. Multiply the radius
+// once for a full-width stroke. Never accept client dimensions or multipliers.
 const baseScale={truck:1.5,moonlight:.8,nuker:1.2,firetruck:1.4,beast:1.65,micro:.4,launcher:1.65,ultra:1.1,f1:1.05};
-function brushFor(a,body){
+function brushFor(a,body,width){
  const models=globalThis.IslaV28Models,g=models.normalize(parse(a.garage,{}));
  const owned=id=>typeof id==='string'&&Object.hasOwn(models.prices,id)&&g.owned?.includes(id);
  const selected=owned(g.selected)?g.selected:'classic';
@@ -241,7 +247,7 @@ function brushFor(a,body){
   const id=Array.isArray(pick)&&owned(pick[0])?pick[0]:selected;
   const lvl=id===pick?.[0]&&Number.isInteger(pick[1])&&pick[1]>0&&pick[1]<=g.upgrades[id]?pick[1]:g.levels[id]||1;
   const p=models.catalog[id]?.[lvl]?.params;
-  return 48*(p?.sizeOverride??(baseScale[id]||1)*(p?.sizeFactor||1));
+  return .96*width*(p?.sizeOverride??(baseScale[id]||1)*(p?.sizeFactor||1));
  };
 }
 // Rasterize a continuous line between two validated samples, with round caps.
@@ -263,6 +269,34 @@ function markTrail(r,t,p,q,rad){
  }
 }
 
+// Project the route vertically. Split it at shorelines even if both ends
+// are in the air. A flight entirely over water must not brush nearby land.
+function landRuns(r,p,q,d){
+ if(!r.air){
+  const a=r.validHeight(p[0],p[2]),b=r.validHeight(q[0],q[2]);
+  if(a===null||b===null||Math.min(a,b)<.3||Math.abs(p[1]-a)>4||Math.abs(q[1]-b)>4)return [];
+  return [[p,q]];
+ }
+ const {cols,rows,left,top,mask}=r.survey;
+ const dx=q[0]-p[0],dz=q[2]-p[2],steps=Math.ceil(d/(pitch/2));
+ const at=i=>i===0?p:i===steps?q:[p[0]+dx*i/steps,0,p[2]+dz*i/steps];
+ const runs=[];
+ let start=-1;
+ for(let i=0;i<steps;i++){
+  const u=(i+.5)/steps,x=p[0]+dx*u,z=p[2]+dz*u;
+  const col=Math.floor(x/pitch)-left,row=Math.floor(z/pitch)-top,k=row*cols+col;
+  let dry=false;
+  if(col>=0&&row>=0&&col<cols&&row<rows&&(mask[k>>3]&(1<<(k&7)))){
+   const floor=r.validHeight(x,z);
+   dry=floor!=null&&floor>.3&&p[1]*(1-u)+q[1]*u>=floor-4;
+  }
+  if(dry&&start<0)start=i;
+  if(!dry&&start>=0){runs.push([at(start),at(i)]);start=-1;}
+ }
+ if(start>=0)runs.push([at(start),q]);
+ return runs;
+}
+
 export function exploration28(h,id){
  const row=h.one('SELECT SUM(meters) AS meters,SUM(badge) AS badges FROM v28_explored WHERE account=?',id);
  return {km:Math.round((row?.meters||0)/10)/100,badges:row?.badges||0};
@@ -274,23 +308,27 @@ function explore(h,a,body,now){
  const r=region(h,body.map),row=h.one('SELECT * FROM v28_explored WHERE account=? AND map=?',a.id,r.key);
  const trail=r.modern?startTrail(r,row):null,stored=trail?.stored??parse(row?.cells,[]);
  const seen=new Set(Array.isArray(stored)?stored:stored.center||[]);
- const [x0,z0,x1,z1]=r.bounds,points=body.samples,brush=r.modern?brushFor(a,body):null;
+ const [x0,z0,x1,z1]=r.bounds,points=body.samples,brush=r.modern?brushFor(a,body,r.width):null;
  let added=0,travel=0;
  for(let i=1;i<points.length;i++){
   const p=points[i-1],q=points[i];
   if(![p,q].every(v=>Array.isArray(v)&&v.length===4&&v.every(Number.isFinite)&&v[0]>=x0&&v[0]<=x1&&v[2]>=z0&&v[2]<=z1))continue;
   const [x,y,z,t]=q,dt=(t-p[3])/1000,d=Math.hypot(x-p[0],z-p[2]);
   if(dt<.15||dt>1.6||d<.15||d>218*dt+1.5)continue;
-  const y1=r.validHeight(x,z),y0=r.validHeight(p[0],p[2]);
-  if(y1===null||y0===null||Math.min(y1,y0)<.3||Math.abs(y-y1)>4||Math.abs(p[1]-y0)>4)continue;
+  const runs=landRuns(r,p,q,d);
+  if(!runs.length)continue;
   travel+=d;if(travel>Math.min(2200,Math.max(900,(now-previous)*.215)))break;
-  if(brush)markTrail(r,trail,p,q,brush(i));
-  // Keep the original KM leaderboard on the centerline. A wider brush adds
-  // badge coverage, never bonus distance or duplicate meters.
-  const steps=Math.max(1,Math.ceil(d/8));
-  for(let j=1;j<=steps;j++){
-   const u=j/steps,key=Math.floor((p[0]+(x-p[0])*u)/cellSize)+','+Math.floor((p[2]+(z-p[2])*u)/cellSize);
-   if(!seen.has(key)&&r.land.has(key)){seen.add(key);added+=cellSize;}
+  const radius=brush?.(i);
+  for(const [from,to] of runs){
+   if(brush)markTrail(r,trail,from,to,radius);
+   // Keep the KM leaderboard on the centerline. Clipped runs use
+   // midpoints so an endpoint on the far bank cannot count the water.
+   const dx=to[0]-from[0],dz=to[2]-from[2],steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/8));
+   const clipped=from!==p||to!==q;
+   for(let j=1;j<=steps;j++){
+    const u=(clipped?j-.5:j)/steps,key=Math.floor((from[0]+dx*u)/cellSize)+','+Math.floor((from[2]+dz*u)/cellSize);
+    if(!seen.has(key)&&r.land.has(key)){seen.add(key);added+=cellSize;}
+   }
   }
  }
  const progress=trail?badgeProgress(r,trail).progress:[...seen].filter(k=>r.land.has(k)).length/(r.land.size||1);
