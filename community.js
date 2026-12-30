@@ -143,6 +143,10 @@ CREATE INDEX IF NOT EXISTS maps_owner ON maps(owner,deleted);CREATE INDEX IF NOT
   const prices=is28(this)?globalThis.IslaV28Models.prices:globalThis.IslaV22.prices;
   const a=await this.session(request),need=()=>{if(!a)fail('Sign in to do that.',401);return a;},admin=()=>{need();if(!this.owner(a))fail('Only the owner can approve and moderate maps.',403);};
   if(a)this.db.exec('INSERT OR REPLACE INTO v25_online VALUES(?,?)',a.id,now);
+  if(is28(this)&&(path==='v28/published'||path==='v28/published/tier'||path==='maps/document'||path==='maps/detail')){
+   const review=await this.publishedReview(request,url,path,method,body,a,admin);
+   if(review)return review;
+  }
   const extra=await route28(this,{path,method,url,body,a,need,admin,censor,now});if(extra!==null)return json(extra);
   if(path==='merges'){need();return this.mergeLibrary(a,method,url,body,now)}
   if(path==='drafts/item'&&method==='GET'){need();return json({map:this.draftInfo(this.owned(url.searchParams.get('id'),a))})}
@@ -248,6 +252,64 @@ CREATE INDEX IF NOT EXISTS maps_owner ON maps(owner,deleted);CREATE INDEX IF NOT
  }
  async internalLaserReward(accountId,matchId,amount){if(typeof matchId!=='string'||matchId.length>100||!Number.isSafeInteger(amount)||amount<0||amount>180000)throw Error('Invalid match reward');return this.ctx.storage.transactionSync(()=>{const a=this.one('SELECT garage FROM accounts WHERE id=? AND verified=1',accountId);if(!a)return null;const g=JSON.parse(a.garage),id='laser:'+matchId+':'+accountId;if(!this.one('SELECT 1 FROM account_grants WHERE id=?',id)){g.balance=Math.min(1e12,g.balance+amount);g.earned=Math.min(1e12,g.earned+amount);this.db.exec('UPDATE accounts SET garage=? WHERE id=?',JSON.stringify(g),accountId);this.db.exec('INSERT INTO account_grants VALUES(?,?,?,?)',id,accountId,amount,Date.now());}return g;});}
  async internalGarage(id){const a=this.one('SELECT garage FROM accounts WHERE id=? AND verified=1',id);return a?(is28(this)?globalThis.IslaV28Models:IslaV22).normalize(JSON.parse(a.garage)):null;}
+ // Only this internal, read-only method runs on the regular community hub.
+ // Use an explicit projection. Never fetch a draft, unpublished cover, or account save.
+ async internalPublishedForTest(cookie,{id,revision,document=false,q='',page=0}){
+  if(this.playtestRelease)return null;
+  const viewer=await this.session(new Request('https://internal/',{headers:{Cookie:cookie||''}}));
+  if(!viewer||(!this.owner(viewer)&&!isPlaytester(this,viewer)))return null;
+  const from=' FROM maps m JOIN accounts a ON a.id=m.owner WHERE a.verified=1 AND m.published IS NOT NULL AND m.hidden=0 AND m.deleted=0';
+  const fields='SELECT m.id,m.name,m.description,m.published_preview AS preview,m.published_at AS at,m.approved,m.revision,m.source,m.source_name,a.username';
+  const row=m=>({id:'preview-'+m.id,name:m.name,description:m.description,preview:m.preview||'',at:m.at,
+   creator:{username:m.username},revision:m.revision,originalApproved:!!m.approved,
+   source:m.source?{name:m.source_name||'another creator'}:null});
+  if(id){
+   const m=this.one(fields+(document?',m.published':'')+from+' AND m.id=?',id);
+   if(!m)return {missing:true};
+   if(revision!=null&&m.revision!==revision)return {changed:true};
+   return {map:row(m),...(document?{document:this.readDocument(m.published)}:{})};
+  }
+  const term=String(q).trim().slice(0,80).toLowerCase(),limit=9;
+  const where=from+" AND instr(lower(m.name||' '||a.username||' '||coalesce(m.description,'')),?)>0";
+  const total=this.count('SELECT COUNT(*) AS n'+where,term);
+  const pages=Math.max(1,Math.ceil(total/limit));
+  page=Math.min(pages-1,Math.max(0,Math.trunc(Number(page)||0)));
+  const items=this.rows(fields+where+' ORDER BY m.published_at DESC,m.id LIMIT ? OFFSET ?',term,limit,page*limit).map(row);
+  return {items,total,page,pages};
+ }
+ // Test reviews are stored as a map ID, a revision, and a tier on the v28 hub.
+ // Do not create a creator account, editable draft, public map, or live session for a preview.
+ async publishedReview(request,url,path,method,body,a,admin){
+  const list=path==='v28/published',change=path==='v28/published/tier';
+  const alias=change?body.id:url.searchParams.get('id');
+  if(!list&&!change&&(!['maps/detail','maps/document'].includes(path)||!alias?.startsWith('preview-')))return null;
+  if(!is28(this))fail('Published previews are available in Playtester only.',404);
+  if(!a||(!this.owner(a)&&!isPlaytester(this,a)))fail('Playtester access required.',403);
+  if(method!==(change?'POST':'GET'))fail('Method not allowed.',405);
+  if(change)admin();
+  if(!list&&(typeof alias!=='string'||!/^preview-[a-zA-Z0-9_-]{1,82}$/.test(alias)))fail('Choose a published map.');
+  if(change&&(!Number.isSafeInteger(body.revision)||!(body.tier===null||Number.isInteger(body.tier)&&body.tier>=0&&body.tier<=4)))fail('Choose a valid approval level.');
+  const query=list?{q:url.searchParams.get('q')||'',page:url.searchParams.get('page')}:
+    {id:alias.slice(8),document:path==='maps/document',revision:change?body.revision:null};
+  const live=this.env.COMMUNITY.getByName('isla-community-v16');
+  const result=await live.internalPublishedForTest(request.headers.get('Cookie'),query);
+  if(!result)fail('Playtester access required.',403);
+  if(result.missing)fail('This map is no longer published.',404);
+  if(result.changed)fail('A new version was published. Reopen the map to review it.',409);
+  this.db.exec('CREATE TABLE IF NOT EXISTS v28_published_reviews(map TEXT PRIMARY KEY,revision INTEGER,tier INTEGER CHECK(tier BETWEEN 0 AND 4))');
+  if(change){
+   if(result.map.source&&body.tier>0)fail('Copied maps cannot be approved.');
+   if(body.tier===null)this.db.exec('DELETE FROM v28_published_reviews WHERE map=?',alias);
+   else this.db.exec('INSERT OR REPLACE INTO v28_published_reviews(map,revision,tier) VALUES(?,?,?)',alias,body.revision,body.tier);
+  }
+  for(const m of list?result.items:[result.map]){
+   const test=this.one('SELECT tier FROM v28_published_reviews WHERE map=? AND revision=?',m.id,m.revision);
+   const tier=test?.tier??(m.originalApproved?1:0);
+   Object.assign(m,{type:'map',previewOnly:true,testRated:!!test,approved:tier>0,approvalTier:tier,
+    approvalName:['Unapproved','Standard','Epic','Legendary','Ultra'][tier]});
+  }
+  return json(result);
+ }
  async internalPlaytestSeed(cookie){const a=await this.session(new Request('https://internal/',{headers:{Cookie:cookie||''}}));if(!a)return null;const playtester=isPlaytester(this,a),owner=this.owner(a);return playtester||owner?{id:a.id,username:a.username,playtester,owner,garage:JSON.parse(a.garage),mood:a.mood,created:a.created}:null;}
  async internalSeedPlaytester(seed,cookie,id){if(id){if(!/^[a-z0-9][a-z0-9-]{0,39}$/.test(id)||this.playtestRelease&&this.playtestRelease!==id)throw Error('Invalid test channel');this.playtestRelease=id;await this.ctx.storage.put('playtest-channel',id);}return seedPlaytestAccount(this,seed,cookie,digest);}
  async internalIdentity(cookie){const a=await this.session(new Request("https://internal/",{headers:{Cookie:cookie||""}}));return a?{id:a.id,username:a.username}:null;}

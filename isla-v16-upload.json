@@ -259,7 +259,7 @@
     {
       "name": "community.js",
       "destination": "src/community.js",
-      "sha256": "f3a3430c5a00a683b464cbaa1e6b126b6c1fcfeeae4c56e9449e2292a1006e6f"
+      "sha256": "7e451930f7f3c890ecc7f8bd96c14f5fd5ff43a4fc8efa32fbb8779773add7d1"
     },
     {
       "name": "social.js",
@@ -1089,7 +1089,7 @@
     {
       "name": "playtest-release.json",
       "destination": "playtest-release.json",
-      "sha256": "43d91077f9758e5bc22f132a11fe57c05bc80605f84fac7e9b76db54bc287fcf"
+      "sha256": "add87424318367b06755cbf4055f1527b4386d3a1a87aa9433f9f8941cf22a04"
     },
     {
       "name": "playtest-meta.json",
