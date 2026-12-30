@@ -187,7 +187,7 @@ export async function route28(h,{path,method,url,body,a,need,admin,censor,now}){
  }
  if(path==='v28/explore'&&post){need();return explore(h,a,body,now);}
  if((path==='leaderboard'||path==='v28/rank')&&!post){
-  need();const category=url.searchParams.get('category')||'aura',scope=url.searchParams.get('scope')||'top';
+  need();const category=url.searchParams.get('category')||'explored',scope=url.searchParams.get('scope')||'top';
   if(!['aura','explored','badges','iscoins','stars'].includes(category))fail('Choose a leaderboard category.');
   const friends=scope==='friends'?new Set(h.rows("SELECT CASE WHEN first=? THEN second ELSE first END AS id FROM friendships WHERE status='accepted' AND (first=? OR second=?)",a.id,a.id,a.id).map(r=>r.id).concat(a.id)):null;
   const candidates=h.rows('SELECT a.* FROM accounts a LEFT JOIN v28_hidden p ON p.account=a.id WHERE a.verified=1 AND p.account IS NULL');
