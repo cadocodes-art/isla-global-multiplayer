@@ -335,9 +335,13 @@ function explore(h,a,body,now){
  const eligible=trail?r.survey.eligible:!r.key.startsWith('custom:')||r.land.size>=64;
  const badge=row?.badge||Number(eligible&&progress>=.95);
  const history=trail?{v:1,legacy:trail.old,center:[...seen],trail:packTrail(trail.trail),layout:[r.survey.left,r.survey.top,r.survey.cols,r.survey.rows]}:[...seen];
+ const cells=JSON.stringify(history);
  h.ctx.storage.transactionSync(()=>{
-  h.db.exec('INSERT OR REPLACE INTO v28_explored VALUES(?,?,?,?,?)',a.id,r.key,JSON.stringify(history),(row?.meters||0)+added,badge);
-  h.db.exec('INSERT OR REPLACE INTO v28_explore_cursor VALUES(?,?)',a.id,now);
+  // Replaying a route can change neither distance nor coverage. Preserve
+  // the sync cooldown even when there is nothing new to save.
+  if(!row||added||row.badge!==badge||row.cells!==cells)
+   h.db.exec('INSERT INTO v28_explored VALUES(?,?,?,?,?) ON CONFLICT(account,map) DO UPDATE SET cells=excluded.cells,meters=excluded.meters,badge=excluded.badge',a.id,r.key,cells,(row?.meters||0)+added,badge);
+  h.db.exec('INSERT INTO v28_explore_cursor VALUES(?,?) ON CONFLICT(account) DO UPDATE SET at=excluded.at',a.id,now);
  });
  return {added,progress,...(trail&&body.mapView===true?{coverage:coverage(r,trail,badge)}:{}),badge:!!badge,newBadge:!!badge&&!row?.badge,exploration:exploration28(h,a.id)};
 }
@@ -424,20 +428,38 @@ export async function route28(h,{path,method,url,body,a,need,admin,censor,now}){
   const me=list.find(p=>p.id===a.id)||{id:a.id,excluded:true};
   return {category,scope,items:list.slice(0,100),me,total:list.length,page:0,pages:1};
  }
+ // The admin/ prefix enforces owner login and a current PIN grant in CommunityHub.
+ if(path==='admin/v28/news/delete'&&post){
+  admin();
+  if(!h.playtestRelease&&activeVersion(h)<2.86)fail('Release V2.86 to manage announcements.',404);
+  const id=body.id;
+  if(typeof id!=='string'||!id||id.length>100)fail('Choose an announcement.');
+  h.ctx.storage.transactionSync(()=>{
+   if(!h.one('SELECT 1 FROM v28_news WHERE id=?',id))fail('This announcement was already removed.',404);
+   h.db.exec('DELETE FROM v28_votes WHERE news=?',id);
+   h.db.exec('DELETE FROM v28_news WHERE id=?',id);
+  });
+  return {ok:true};
+ }
  if(path==='v28/news'){
   if(post){admin();const text=String(body.text||'').trim().slice(0,3000),title=String(body.title||'').trim().slice(0,100);
    const link=String(body.link||'').trim().slice(0,1000),options=Array.isArray(body.options)?body.options.map(x=>String(x).trim().slice(0,80)).filter(Boolean):[];
    if(!title||!text&&!link&&!options.length&&!body.attachment||options.length>5||options.length===1||link&&!/^https?:\/\/[^\s]+$/i.test(link))fail('Add a title, content and two to five options for a poll.');
    const f=body.attachment,format=/^(image\/(?:png|jpeg|webp|gif)|application\/pdf|text\/plain)$/;
    if(f&&(!format.test(f.mime)||typeof f.data!=='string'||f.data.length>800000||!/^[A-Za-z0-9+/]+={0,2}$/.test(f.data)))fail('Use a PNG, JPEG, WebP, GIF, PDF or text file under 600 KB.');
-   const seq=(h.one('SELECT MAX(seq) AS seq FROM v28_news')?.seq||0)+1,id=crypto.randomUUID();
+   // A removed post may have been seen already. Never reuse a reader's
+   // last seen sequence or a replacement post could appear read.
+   const seq=1+Math.max(h.one('SELECT MAX(seq) AS seq FROM v28_news')?.seq||0,
+    h.one('SELECT MAX(seq) AS seq FROM v28_news_seen')?.seq||0),id=crypto.randomUUID();
    h.db.exec('INSERT INTO v28_news VALUES(?,?,?)',id,seq,JSON.stringify({title,text,link,options,at:now,attachment:f?{mime:f.mime,name:String(f.name).slice(0,100),data:f.data}:null}));
   }
-  const latest=h.one('SELECT MAX(seq) AS seq FROM v28_news')?.seq||0,seen=a?h.one('SELECT seq FROM v28_news_seen WHERE account=?',a.id)?.seq||0:0;
-  if(url.searchParams.has('status'))return {latest,unread:latest>seen};
-  const offset=Math.max(0,Math.min(500,Number(url.searchParams.get('page'))||0)),item=h.one('SELECT * FROM v28_news ORDER BY seq DESC LIMIT 1 OFFSET ?',offset);
+  // History can have gaps. Page navigation uses count, unread uses sequence.
+  const {latest,highest}=h.one('SELECT COUNT(*) AS latest,COALESCE(MAX(seq),0) AS highest FROM v28_news');
+  const seen=a?h.one('SELECT seq FROM v28_news_seen WHERE account=?',a.id)?.seq||0:0,unread=highest>seen;
+  if(url.searchParams.has('status'))return {latest,unread};
+  const offset=Math.max(0,Math.min(latest-1,Math.trunc(Number(url.searchParams.get('page'))||0))),item=h.one('SELECT * FROM v28_news ORDER BY seq DESC LIMIT 1 OFFSET ?',offset);
   const postData=item?{id:item.id,...parse(item.body,{}),votes:h.rows('SELECT choice,COUNT(*) AS count FROM v28_votes WHERE news=? GROUP BY choice',item.id),mine:a?h.one('SELECT choice FROM v28_votes WHERE news=? AND account=?',item.id,a.id)?.choice:null}:null;
-  return {latest,unread:latest>seen,item:postData,page:offset};
+  return {latest,unread,item:postData,page:offset};
  }
  if(path==='v28/news/seen'&&post){need();const n=h.one('SELECT MAX(seq) AS seq FROM v28_news')?.seq||0;h.db.exec('INSERT OR REPLACE INTO v28_news_seen VALUES(?,?)',a.id,n);return {ok:true};}
  if(path==='v28/news/vote'&&post){

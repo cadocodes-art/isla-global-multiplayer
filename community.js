@@ -248,7 +248,11 @@ CREATE INDEX IF NOT EXISTS maps_owner ON maps(owner,deleted);CREATE INDEX IF NOT
    admin();
    if(!await this.dashboardAccess(request,a))fail('Enter the owner PIN to continue.',423);
   }
-  if(a)this.db.exec('INSERT OR REPLACE INTO v25_online VALUES(?,?)',a.id,now);
+  // Friends time out after 75 s. Refresh at most once every 30 s even
+  // while notifications, chat and exploration are all polling. Keep the
+  // pulse response for older clients without repeating its database write.
+  if(a)this.db.exec('INSERT INTO v25_online(account,seen) VALUES(?,?) ON CONFLICT(account) DO UPDATE SET seen=excluded.seen WHERE v25_online.seen<=excluded.seen-30000',a.id,now);
+  if(path==='presence/pulse'&&method==='POST'){need();return json({ok:true});}
   if(this.playtestRelease==='v28'&&(path==='v28/published'||path==='v28/published/tier'||path==='maps/document'||path==='maps/detail')){
    const review=await this.publishedReview(request,url,path,method,body,a,admin);
    if(review)return review;
@@ -417,7 +421,7 @@ CREATE INDEX IF NOT EXISTS maps_owner ON maps(owner,deleted);CREATE INDEX IF NOT
   return json(result);
  }
  async internalPlaytestSeed(cookie){const a=await this.session(new Request('https://internal/',{headers:{Cookie:cookie||''}}));if(!a)return null;const playtester=isPlaytester(this,a),owner=this.owner(a);return playtester||owner?{id:a.id,username:a.username,playtester,owner,garage:JSON.parse(a.garage),mood:a.mood,created:a.created}:null;}
- async internalSeedPlaytester(seed,cookie,id){if(id){if(!/^[a-z0-9][a-z0-9-]{0,39}$/.test(id)||this.playtestRelease&&this.playtestRelease!==id)throw Error('Invalid test channel');this.playtestRelease=id;await this.ctx.storage.put('playtest-channel',id);}return seedPlaytestAccount(this,seed,cookie,digest);}
+ async internalSeedPlaytester(seed,cookie,id){if(id){if(!/^[a-z0-9][a-z0-9-]{0,39}$/.test(id)||this.playtestRelease&&this.playtestRelease!==id)throw Error('Invalid test channel');if(this.playtestRelease!==id){await this.ctx.storage.put('playtest-channel',id);this.playtestRelease=id;}}return seedPlaytestAccount(this,seed,cookie,digest);}
  async internalIdentity(cookie){const a=await this.session(new Request("https://internal/",{headers:{Cookie:cookie||""}}));return a?{id:a.id,username:a.username}:null;}
  async internalMap(id){const m=this.publicMap(id);return {document:this.readDocument(m.published),id:m.id,revision:m.revision,approved:!!m.approved,name:m.name};}
  async purge(){const now=Date.now();if(!this.collectedAt||now-this.collectedAt>3600000){this.collectDocuments(now);this.collectedAt=now;}const expired=this.rows('SELECT id FROM maps WHERE deleted>0 AND deleted<?',now-5*DAY);for(const m of expired){for(const table of ['likes','comments','plays','reports','maker_covers'])this.db.exec('DELETE FROM '+table+' WHERE map=?',m.id);this.db.exec('DELETE FROM maps WHERE id=?',m.id);}this.db.exec('DELETE FROM sessions WHERE expires<?',now);this.db.exec('DELETE FROM codes WHERE expires<?',now);this.db.exec('DELETE FROM limits WHERE at<?',now-DAY);this.db.exec('DELETE FROM rewards WHERE at<?',now-DAY);this.db.exec('DELETE FROM reward_events WHERE at<?',now-DAY);this.db.exec('DELETE FROM accounts WHERE verified=0 AND created<?',now-7*DAY);}
