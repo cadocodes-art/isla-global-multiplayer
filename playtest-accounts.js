@@ -25,10 +25,19 @@ export function playtestAccountRoute(h,{path,method,body,a,admin}){
 export async function seedPlaytestAccount(h,seed,cookie,digest){
  if(!seed?.id||!seed.username||!(seed.playtester||seed.owner))throw Error('Playtester account required');
  const token=cookie?.match(/(?:^|;\s*)__Host-isla_session=([^;]+)/)?.[1];if(!token||token.length>200)throw Error('Session required');
- const hash=await digest(token);
+ const hash=await digest(token),now=Date.now();
+ // Only this isolated test session is a mirror. The router has just
+ // verified the live cookie and role for THIS request, including sockets.
+ // Do not rewrite a day-long mirror for every GET or typing indicator.
+ const mirror=h.one(`SELECT s.account,s.expires,p.account AS role
+  FROM sessions s JOIN accounts a ON a.id=s.account
+  LEFT JOIN v255_playtesters p ON p.account=a.id WHERE s.token=?`,hash);
+ if(mirror?.account===seed.id&&mirror.expires>now+3600000&&!!mirror.role===!!seed.playtester)return;
  h.ctx.storage.transactionSync(()=>{
   h.db.exec('INSERT OR IGNORE INTO accounts(id,username,username_key,email,password,verified,mood,show_aura,garage,created,imported) VALUES(?,?,?,?,?,?,?,?,?,?,?)',seed.id,seed.username,seed.username.toLowerCase(),null,'!playtest-only',1,seed.mood||'summer',1,JSON.stringify(seed.garage),seed.created||Date.now(),1);
-  h.db.exec('INSERT OR REPLACE INTO sessions VALUES(?,?,?)',hash,seed.id,Date.now()+86400000);
+  h.db.exec(`INSERT INTO sessions VALUES(?,?,?) ON CONFLICT(token) DO UPDATE
+   SET account=excluded.account,expires=excluded.expires
+   WHERE sessions.account IS NOT excluded.account OR sessions.expires<=?`,hash,seed.id,now+86400000,now+3600000);
   if(seed.playtester)h.db.exec('INSERT OR IGNORE INTO v255_playtesters VALUES(?,?,?)',seed.id,Date.now(),'live-role');else h.db.exec('DELETE FROM v255_playtesters WHERE account=?',seed.id);
  });
 }

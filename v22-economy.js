@@ -26,7 +26,7 @@ export function rewardProfile(garage,own){const g=V.normalize(garage);return {sh
 export async function v22Route(h,{path,method,body,a,need}){const V=is28(h)?globalThis.IslaV28Models:globalThis.IslaV22;
  if(!path.startsWith('v22/')&&path!=='v224/vault')return null;need();if(method!=='POST')fail('Use a POST request.',405);const now=Date.now();
  const fresh=()=>V.normalize(JSON.parse(h.one('SELECT garage FROM accounts WHERE id=?',a.id).garage));
- const save=g=>h.db.exec('UPDATE accounts SET garage=? WHERE id=?',JSON.stringify(g),a.id);
+ const save=g=>{const raw=JSON.stringify(g);h.db.exec('UPDATE accounts SET garage=? WHERE id=? AND garage IS NOT ?',raw,a.id,raw);};
  const vaultRewards=[
   ['Cado_Codes','iscoins',15],['Fern Valley','aura',5000],['1234','aura',1234],['Supernova','aura',1],
   ['Mount inferno','iscoins',10],['Drive without limits','aura',2000],['ISLA','aura',5],['Why','iscoins',5],
@@ -58,7 +58,7 @@ export async function v22Route(h,{path,method,body,a,need}){const V=is28(h)?glob
  if(path==='v22/collect'){
   if(is28(h)&&!maps.has(run.map)&&run.map!=='inferno')fail('Community maps do not award Iscoins.',403);
   h.limit('coin:'+a.id,12,1000);const coin=data.coins?.find(c=>c.id===body.coin),g=fresh();if(!coin||!position(body.position)||Math.hypot(body.position.x-coin.x,body.position.z-coin.z)>7||Math.abs(body.position.y-coin.y)>6)fail('Drive closer to that coin.');if(!V.canReach(coin,g.selected))fail('Use Flapper Car or Plane Car to collect a flight Iscoin.');
-  return h.ctx.storage.transactionSync(()=>{const previous=h.one('SELECT at FROM v22_coins WHERE account=? AND map=? AND coin=?',a.id,run.map,coin.id);if(previous&&now-previous.at<V.coinRespawn)return {garage:fresh(),collected:false,readyAt:previous.at+V.coinRespawn};const current=fresh();const lifetime=is28(h)?lifetime28(h,a):0;current.iscoins=Math.min(1e12,current.iscoins+coin.value);save(current);if(is28(h))h.db.exec("INSERT OR REPLACE INTO v28_lifetime_coins VALUES(?,?)",a.id,lifetime+coin.value);h.db.exec('INSERT OR REPLACE INTO v22_coins VALUES(?,?,?,?)',a.id,run.map,coin.id,now);return {garage:current,collected:true,value:coin.value,readyAt:now+V.coinRespawn};});
+  return h.ctx.storage.transactionSync(()=>{const previous=h.one('SELECT at FROM v22_coins WHERE account=? AND map=? AND coin=?',a.id,run.map,coin.id);if(previous&&now-previous.at<V.coinRespawn)return {garage:fresh(),collected:false,readyAt:previous.at+V.coinRespawn};const current=fresh();const lifetime=is28(h)?lifetime28(h,a):0;current.iscoins=Math.min(1e12,current.iscoins+coin.value);save(current);if(is28(h))h.db.exec("INSERT INTO v28_lifetime_coins VALUES(?,?) ON CONFLICT(account) DO UPDATE SET earned=excluded.earned",a.id,lifetime+coin.value);h.db.exec('INSERT INTO v22_coins VALUES(?,?,?,?) ON CONFLICT(account,map,coin) DO UPDATE SET at=excluded.at',a.id,run.map,coin.id,now);return {garage:current,collected:true,value:coin.value,readyAt:now+V.coinRespawn};});
  }
  if(path==='v22/reward'){
   const {kind,event}=body;if(!V.rewards[kind]||kind==='repeat'||typeof event!=='string'||!/^[A-Za-z0-9:_-]{8,100}$/.test(event))fail('Invalid activity.');

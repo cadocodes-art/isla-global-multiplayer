@@ -1,5 +1,5 @@
 // Owner analytics and moderation. Every owner route is checked on the server.
-const MIN=60000,DAY=86400000,KEEP=30*DAY,LEASE=75000;
+const MIN=60000,DAY=86400000,KEEP=30*DAY,LEASE=75000,ACTIVITY_TICK=5*MIN;
 const fail=(message,status=400)=>{throw Object.assign(Error(message),{status});};
 export function installAdmin(h){h.db.exec(`CREATE TABLE IF NOT EXISTS v24_presence(id TEXT PRIMARY KEY,seen INTEGER,map TEXT);
 CREATE TABLE IF NOT EXISTS v24_activity(at INTEGER PRIMARY KEY,seconds REAL DEFAULT 0,peak INTEGER DEFAULT 0);
@@ -33,18 +33,41 @@ function deleteAccountContent(h,id){
  h.db.exec('DELETE FROM maker_documents WHERE ref IN (SELECT document FROM maker_merges WHERE owner=?)',id);h.db.exec('DELETE FROM maker_merges WHERE owner=?',id);h.db.exec('DELETE FROM accounts WHERE id=?',id);
  // Device creation counts, guest-import markers, grants, operation IDs and audit history stay durable.
 }
+// Only the current set of unexpired leases can contribute. Integrate
+// BEFORE anyone enters, pauses, returns after expiry or is deleted. A
+// renewal of a still-live lease leaves every past interval unchanged.
 export function advanceActivity(h,now=Date.now()){
- let t=Math.max(Number(h.one("SELECT value FROM v24_admin_meta WHERE key='last'")?.value||now),now-KEEP);
- const leases=h.rows('SELECT seen FROM v24_presence WHERE seen+?>?',LEASE,t).map(r=>Number(r.seen)+LEASE);
- while(t<now&&leases.some(e=>e>t)){
-  const n=leases.filter(e=>e>t).length,at=Math.floor(t/MIN)*MIN,end=Math.min(now,at+MIN,...leases.filter(e=>e>t));
-  if(end<=t)break;
-  h.db.exec('INSERT INTO v24_activity VALUES(?,?,?) ON CONFLICT(at) DO UPDATE SET seconds=seconds+excluded.seconds,peak=MAX(peak,excluded.peak)',at,n*(end-t)/1000,n);t=end;
+ const last=Number(h.one("SELECT value FROM v24_admin_meta WHERE key='last'")?.value||now);
+ let t=Math.max(last,now-KEEP);
+ const leases=h.rows('SELECT seen FROM v24_presence WHERE seen+?>?',LEASE,t)
+  .map(r=>Number(r.seen)+LEASE).sort((a,b)=>a-b);
+ let first=0;
+ // Sum all changes inside one minute before updating that minute's row.
+ while(t<now&&first<leases.length){
+  const at=Math.floor(t/MIN)*MIN,end=Math.min(now,at+MIN);
+  let seconds=0,peak=0;
+  while(t<end&&first<leases.length){
+   if(leases[first]<=t){first++;continue;}
+   const n=leases.length-first,until=Math.min(end,leases[first]);
+   seconds+=n*(until-t)/1000;peak=Math.max(peak,n);t=until;
+  }
+  if(peak)h.db.exec('INSERT INTO v24_activity VALUES(?,?,?) ON CONFLICT(at) DO UPDATE SET seconds=seconds+excluded.seconds,peak=MAX(peak,excluded.peak)',at,seconds,peak);
  }
- h.db.exec("UPDATE v24_admin_meta SET value=? WHERE key='last'",now);
+ if(now!==last)h.db.exec("UPDATE v24_admin_meta SET value=? WHERE key='last'",now);
  h.db.exec('DELETE FROM v24_presence WHERE seen<=?',now-LEASE);
 }
-export async function adminAlarm(h){advanceActivity(h);const now=Date.now(),last=Number(h.one("SELECT value FROM v24_admin_meta WHERE key='purged'")?.value||0);if(now-last>=DAY){await h.purge();h.db.exec('DELETE FROM v24_activity WHERE at<?',now-KEEP);h.db.exec('DELETE FROM v24_map_backups WHERE at<?',now-7*DAY);h.db.exec("UPDATE v24_admin_meta SET value=? WHERE key='purged'",now);}await h.ctx.storage.setAlarm(now+(h.count('SELECT COUNT(*) n FROM v24_presence')?MIN:DAY));}
+export async function adminAlarm(h){
+ advanceActivity(h);
+ const now=Date.now(),last=Number(h.one("SELECT value FROM v24_admin_meta WHERE key='purged'")?.value||0);
+ if(now-last>=DAY){
+  await h.purge();
+  h.db.exec('DELETE FROM v24_activity WHERE at<?',now-KEEP);
+  h.db.exec('DELETE FROM v24_map_backups WHERE at<?',now-7*DAY);
+  h.db.exec("UPDATE v24_admin_meta SET value=? WHERE key='purged'",now);
+ }
+ const active=h.count('SELECT COUNT(*) n FROM v24_presence');
+ await h.ctx.storage.setAlarm(now+(active?ACTIVITY_TICK:DAY));
+}
 function stats(h,url){
  const now=Date.now();advanceActivity(h,now);const ranges={'1h':3600000,'24h':DAY,'7d':7*DAY,'30d':KEEP},range=url.searchParams.get('range')||'24h',duration=ranges[range]||DAY;
  const started=Number(h.one("SELECT value FROM v24_admin_meta WHERE key='started'").value),from=Math.max(started,now-duration),step=duration<=3600000?MIN:duration<=DAY?15*MIN:duration<=7*DAY?3600000:6*3600000,start=Math.floor(from/step)*step;
@@ -61,7 +84,26 @@ function liveRecord(h,m){return {...h.draftInfo(m),id:'admin:'+m.id,adminId:m.id
 export async function adminRoute(h,{path,method,url,body,a,admin,censor}){
  if(path==='activity/pulse'&&method==='POST'){
   if(typeof body.device!=='string'||!/^[-A-Za-z0-9_]{8,80}$/.test(body.device))fail('Invalid activity session.');
-  const id=a?'account:'+a.id:'guest:'+body.device;advanceActivity(h);if(body.active===false)h.db.exec('DELETE FROM v24_presence WHERE id=?',id);else{h.db.exec('INSERT OR REPLACE INTO v24_presence VALUES(?,?,?)',id,Date.now(),String(body.map||'islands').slice(0,80));await h.ctx.storage.setAlarm(Date.now()+MIN);}return {ok:true};
+  const id=a?'account:'+a.id:'guest:'+body.device,now=Date.now();
+  const active=body.active!==false,map=String(body.map||'islands').slice(0,80);
+  // Persist the exact heartbeat immediately, even on a pure renewal.
+  // Owner stats call advanceActivity before EVERY read, including cold starts.
+  h.ctx.storage.transactionSync(()=>{
+   const previous=h.one('SELECT seen,map FROM v24_presence WHERE id=?',id);
+   if(!active){
+    if(previous){advanceActivity(h,now);h.db.exec('DELETE FROM v24_presence WHERE id=?',id);}
+    return;
+   }
+   if(!previous||previous.seen<=now-LEASE)advanceActivity(h,now);
+   if(previous?.seen!==now||previous.map!==map)
+    h.db.exec('INSERT INTO v24_presence VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET seen=excluded.seen,map=excluded.map',id,now,map);
+  });
+  if(active){
+   // All players share one housekeeping alarm. Never push an earlier one out.
+   const due=await h.ctx.storage.getAlarm();
+   if(!due||due>now+ACTIVITY_TICK)await h.ctx.storage.setAlarm(now+ACTIVITY_TICK);
+  }
+  return {ok:true};
  }
  if(!path.startsWith('admin/v24/'))return null;
  admin();const action=path.slice(10),id=method==='GET'?url.searchParams.get('id'):body.id,now=Date.now();

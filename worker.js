@@ -62,7 +62,32 @@ export class GlobalRoom extends DurableObject {
  async schedule(){const now=Date.now(),due=Math.max(now+1,Math.min(now+30000,...this.nukes.map(n=>n.at)));if(this.nextAlarm>now&&this.nextAlarm<=due)return;this.nextAlarm=due;await this.ctx.storage.setAlarm(due);}
  damageFor(p){if(this.match)return this;let d=this.personal.get(p.id);if(!d){d={hp:{},hits:{},fallenTrees:[],wrecks:[],thrown:[]};this.personal.set(p.id,d);}return d;}
  damageReply(p,data){if(this.match)this.broadcast(data);else if(p?.ws)reply(p.ws,data);}
- async checkpoint(){await this.ctx.storage.put('world-v2',{v24:this.v24.snapshot(true),mapId:this.mapId,arenaSize:this.arenaChoice||null,custom:this.custom||null,playground:this.playground?.snapshot(true,false)||null,personal:[...this.personal],hp:this.hp,hits:this.hits,fallenTrees:this.fallenTrees,props:this.props,nukes:this.nukes,traffic:this.traffic,emptyAt:this.emptyAt,reservations:[...this.players.values()].filter(p=>!p.ws).map(serial)});}
+ // Suppress identical snapshots, including back-to-back joins and
+ // idle alarms. Record only successful saves. Concurrent callers for the
+ // same snapshot must wait on the same storage operation.
+ async saveSnapshot(key,data,signature,custom=null){
+  const cache=this.snapshots??=new Map(),prior=cache.get(key);
+  if(prior&&prior.custom===custom&&prior.signature===signature)return prior.pending;
+  const row={custom,signature,pending:this.ctx.storage.put(key,data)};
+  cache.set(key,row);
+  try{await row.pending;row.pending=undefined;}
+  catch(error){if(cache.get(key)===row)cache.delete(key);throw error;}
+ }
+ async checkpoint(){
+  const v24=this.v24.snapshot(true);
+  // place() recreates these coordinates from the route on *every* restore.
+  // Leave all other physics fields and all reservation state intact.
+  const traffic=this.traffic.map(({x,y,z,yaw,vx,vz,...t})=>t);
+  const data={v24,mapId:this.mapId,arenaSize:this.arenaChoice||null,
+   playground:this.playground?.snapshot(true,false)||null,personal:[...this.personal],
+   hp:this.hp,hits:this.hits,fallenTrees:this.fallenTrees,props:this.props,nukes:this.nukes,
+   traffic,emptyAt:this.emptyAt,reservations:[...this.players.values()].filter(p=>!p.ws).map(serial)};
+  // v24.at is used exclusively to age active Inferno stones during sleep.
+  // The custom document is immutable for the life of a bound room.
+  const signature=JSON.stringify(v24.stones.length?data:{...data,v24:{...v24,at:0}});
+  data.custom=this.custom||null;
+  await this.saveSnapshot('world-v2',data,signature,data.custom);
+ }
  cleanup(){
   const now=Date.now();let changed=false;
   for(const [id,p]of this.players)if(!p.ws&&now-p.disconnectedAt>=RECONNECT){this.players.delete(id);this.personal.delete(id);changed=true;}
@@ -109,7 +134,7 @@ export class GlobalRoom extends DurableObject {
   reply(ws,{type:'welcome',v24:this.v24.snapshot(true),props:this.match?this.props:this.props.concat(damage.thrown),rocket:this.rocketState(p,Date.now()),playground:this.playground?.snapshot(true,false),collisionSeq:p.collisionSeq||0,mapId:this.mapId,arenaSize:this.arenaChoice||null,v:rules.protocol,code:'GLOBAL',id:p.id,token:p.token,resumed,state:p.state,scoreSeq:p.scoreSeq,hp:this.world.buildings.map(b=>damage.hp[b.id]??100),trees:damage.fallenTrees,wrecks:damage.wrecks,buildings:this.world.buildings.map(b=>[b.id,Math.round(b.x*100),Math.round(b.z*100)]),players:this.roster(),host:null});
   this.announce();await this.schedule();
  }
- fireNukes(p,s,now){const spec=this.modelFor(s),targets=[...this.world.buildings.filter(b=>(this.damageFor(p).hp[b.id]??100)>0),...this.traffic,...[...this.players.values()].filter(q=>q.id!==p.id).map(q=>q.state)];p.nukeCharge=0;for(const shot of V.nukeShots(s,spec,targets,rules.nukeShot)){this.nukes.push({shot,actor:p.id,at:now+rules.nuke.flight*1000});this.broadcast({type:'nukeLaunch',id:p.id,shot,cooldown:spec.nukeCooldown||15});}}
+ fireNukes(p,s,now){const spec=this.modelFor(s),targets=[...this.world.buildings.filter(b=>(this.damageFor(p).hp[b.id]??100)>0),...this.traffic,...[...this.players.values()].filter(q=>q.id!==p.id).map(q=>q.state)];p.nukeCharge=0;for(const shot of V.nukeShots(s,spec,targets,rules.nukeShot)){this.nukes.push({shot,actor:p.id,at:now+rules.nuke.flight*1000});this.launchDirty=true;this.broadcast({type:'nukeLaunch',id:p.id,shot,cooldown:spec.nukeCooldown||15});}}
  updateWeapon(p,s,now){
   if(s.car!=='nuker'||p.state.car!=='nuker'||V.level(s.upgradeLevel)!==V.level(p.state.upgradeLevel)){p.nukeCharge=0;return;}
   if(s.parked||p.state.parked||s.water==='sinking')return;
@@ -203,7 +228,14 @@ export class GlobalRoom extends DurableObject {
   }else if(data.type==='reset'){reply(ws,{type:'error',message:'The global map refreshes after everyone leaves.'});}
   else if(data.type==='leave'){this.players.delete(p.id);this.personal.delete(p.id);this.attach(ws,null);this.meta.delete(ws);if(!this.players.size)this.emptyAt=now;this.announce();reply(ws,{type:'left'});ws.close(1000,'Left global room');await this.checkpoint();return;}
   else if(data.type==='ping'&&numeric(data.at,0,1e16)){reply(ws,{type:'pong',at:data.at});this.frame();}
-  this.attach(ws,p);if(this.nukes.length||this.wetDirty){this.wetDirty=false;await this.checkpoint();}await this.schedule();
+  this.attach(ws,p);
+  // A volley changes the queue once. Its absolute deadlines and the
+  // alarm survive sleep. Movement packets do not change those deadlines.
+  if(this.launchDirty||this.wetDirty){
+   this.launchDirty=this.wetDirty=false;
+   try{await this.checkpoint();}catch(error){this.launchDirty=true;throw error;}
+  }
+  await this.schedule();
  }
  async disconnect(ws){const p=this.playerFor(ws);this.meta.delete(ws);if(!p)return;p.ws=null;p.disconnectedAt=Date.now();this.stopRocket(p,Date.now());park(p.state);this.announce();await this.checkpoint();await this.schedule();}
  async webSocketClose(ws,code){await this.disconnect(ws);try{ws.close(code===1006?1000:code);}catch{}}

@@ -309,7 +309,15 @@ export function exploration28(h,id){
 }
 function explore(h,a,body,now){
  if(!Array.isArray(body.samples)||body.samples.length<2||body.samples.length>90||typeof body.map!=='string')fail('Invalid exploration samples.');
- const previous=h.one('SELECT at FROM v28_explore_cursor WHERE account=?',a.id)?.at||0;
+ // Keep the global anti-teleport clock across map changes and evictions.
+ // Fresh coverage already needs one row, so carry its server timestamp
+ // with it. Older saves and no-change drives still use the small cursor.
+ const clocks=h.exploreClocks??=new Map();
+ const previous=clocks.get(a.id)??Math.max(
+  h.one('SELECT at FROM v28_explore_cursor WHERE account=?',a.id)?.at||0,
+  h.one(`SELECT MAX(CASE WHEN json_valid(cells) THEN json_extract(cells,'$.syncedAt') END) AS t
+         FROM v28_explored WHERE account=?`,a.id)?.t||0
+ );
  if(previous&&now-previous<4500)fail('Exploration sync is busy.',429);
  const r=region(h,body.map),row=h.one('SELECT * FROM v28_explored WHERE account=? AND map=?',a.id,r.key);
  const trail=r.modern?startTrail(r,row):null,stored=trail?.stored??parse(row?.cells,[]);
@@ -341,14 +349,20 @@ function explore(h,a,body,now){
  const eligible=trail?r.survey.eligible:!r.key.startsWith('custom:')||r.land.size>=64;
  const badge=row?.badge||Number(eligible&&progress>=.95);
  const history=trail?{v:1,legacy:trail.old,center:[...seen],trail:packTrail(trail.trail),layout:[r.survey.left,r.survey.top,r.survey.cols,r.survey.rows]}:[...seen];
+ // Compare like with like before adding the new clock. If no new land
+ // was covered, avoid rewriting a potentially large trail.
+ if(trail&&stored.syncedAt!==undefined)history.syncedAt=stored.syncedAt;
  const cells=JSON.stringify(history);
+ const changed=!row||added||row.badge!==badge||row.cells!==cells;
  h.ctx.storage.transactionSync(()=>{
-  // Replaying a route can change neither distance nor coverage. Preserve
-  // the sync cooldown even when there is nothing new to save.
-  if(!row||added||row.badge!==badge||row.cells!==cells)
-   h.db.exec('INSERT INTO v28_explored VALUES(?,?,?,?,?) ON CONFLICT(account,map) DO UPDATE SET cells=excluded.cells,meters=excluded.meters,badge=excluded.badge',a.id,r.key,cells,(row?.meters||0)+added,badge);
-  h.db.exec('INSERT INTO v28_explore_cursor VALUES(?,?) ON CONFLICT(account) DO UPDATE SET at=excluded.at',a.id,now);
+  if(changed){
+   const saved=trail?JSON.stringify({...history,syncedAt:now}):cells;
+   h.db.exec('INSERT INTO v28_explored VALUES(?,?,?,?,?) ON CONFLICT(account,map) DO UPDATE SET cells=excluded.cells,meters=excluded.meters,badge=excluded.badge',a.id,r.key,saved,(row?.meters||0)+added,badge);
+  }
+  if(!trail||!changed)h.db.exec('INSERT INTO v28_explore_cursor VALUES(?,?) ON CONFLICT(account) DO UPDATE SET at=excluded.at',a.id,now);
  });
+ if(clocks.size>=2048)clocks.clear();
+ clocks.set(a.id,now);
  return {added,progress,...(trail&&body.mapView===true?{coverage:coverage(r,trail,badge)}:{}),badge:!!badge,newBadge:!!badge&&!row?.badge,exploration:exploration28(h,a.id)};
 }
 export async function route28(h,{path,method,url,body,a,need,admin,censor,now}){
@@ -385,14 +399,14 @@ export async function route28(h,{path,method,url,body,a,need,admin,censor,now}){
    }
    const old=new Set(h.rows('SELECT account FROM v28_collab WHERE map=?',m.id).map(r=>r.account));
    h.ctx.storage.transactionSync(()=>{
-    h.db.exec('DELETE FROM v28_collab WHERE map=?',m.id);
-    for(const id of selected){h.db.exec('INSERT INTO v28_collab VALUES(?,?)',m.id,id);if(!old.has(id))notifySocial(h,id,'collaboration',m.id,a.id,now);}
+    for(const id of old)if(!selected.includes(id))h.db.exec('DELETE FROM v28_collab WHERE map=? AND account=?',m.id,id);
+    for(const id of selected)if(!old.has(id)){h.db.exec('INSERT INTO v28_collab VALUES(?,?)',m.id,id);notifySocial(h,id,'collaboration',m.id,a.id,now);}
    });
   }
   const friends=owner?h.rows("SELECT a.id,a.username FROM accounts a JOIN friendships f ON ((f.first=? AND f.second=a.id) OR (f.second=? AND f.first=a.id)) WHERE f.status='accepted' AND a.verified=1 ORDER BY a.username",a.id,a.id):[];
   return {owner,name:m.name,ownerId:m.owner,friends,people:h.rows('SELECT a.id,a.username FROM v28_collab c JOIN accounts a ON a.id=c.account WHERE c.map=?',m.id)};
  }
- if(path==='v28/recent'){need();const id=body.id;access(h,id,a);h.db.exec('INSERT OR REPLACE INTO v28_recent VALUES(?,?,?)',a.id,id,now);return {ok:true};}
+ if(path==='v28/recent'){need();const id=body.id;access(h,id,a);h.db.exec('INSERT INTO v28_recent VALUES(?,?,?) ON CONFLICT(account,map) DO UPDATE SET at=excluded.at WHERE v28_recent.at IS NOT excluded.at',a.id,id,now);return {ok:true};}
  if(path==='v28/account'){
   need();let n=h.one('SELECT count FROM v28_renames WHERE account=?',a.id)?.count||0;
   if(post){
@@ -478,10 +492,10 @@ export async function route28(h,{path,method,url,body,a,need,admin,censor,now}){
   const postData=item?{id:item.id,...parse(item.body,{}),...(hasNewsLikes(h)?newsLikes(h,item.id,a?.id):{}),votes:h.rows('SELECT choice,COUNT(*) AS count FROM v28_votes WHERE news=? GROUP BY choice',item.id),mine:a?h.one('SELECT choice FROM v28_votes WHERE news=? AND account=?',item.id,a.id)?.choice:null}:null;
   return {latest,unread,item:postData,page:offset};
  }
- if(path==='v28/news/seen'&&post){need();const n=h.one('SELECT MAX(seq) AS seq FROM v28_news')?.seq||0;h.db.exec('INSERT OR REPLACE INTO v28_news_seen VALUES(?,?)',a.id,n);return {ok:true};}
+ if(path==='v28/news/seen'&&post){need();const n=h.one('SELECT MAX(seq) AS seq FROM v28_news')?.seq||0;h.db.exec('INSERT INTO v28_news_seen VALUES(?,?) ON CONFLICT(account) DO UPDATE SET seq=excluded.seq WHERE v28_news_seen.seq IS NOT excluded.seq',a.id,n);return {ok:true};}
  if(path==='v28/news/vote'&&post){
   need();const row=h.one('SELECT body FROM v28_news WHERE id=?',body.id);if(!row||!Number.isInteger(body.choice)||body.choice<0||body.choice>=parse(row.body,{}).options.length)fail('Choose a poll option.');
-  h.db.exec('INSERT OR REPLACE INTO v28_votes VALUES(?,?,?)',body.id,a.id,body.choice);return {ok:true};
+  h.db.exec('INSERT INTO v28_votes VALUES(?,?,?) ON CONFLICT(news,account) DO UPDATE SET choice=excluded.choice WHERE v28_votes.choice IS NOT excluded.choice',body.id,a.id,body.choice);return {ok:true};
  }
  return null;
 }

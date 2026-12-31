@@ -60,7 +60,13 @@ export function createLaserRoom(Base,{world,createV24,models}){return class Lase
  summary(){return {...this.match,now:Date.now(),players:this.roster()};}
  announce(){this.broadcast({type:'roster',players:this.roster(),host:this.match?.host||null});if(this.match)this.broadcast({type:'laserState',...this.summary()});}
  assignHost(){if(!this.match)return;if(!this.players.get(this.match.host)?.ws){const p=[...this.players.values()].find(p=>p.ws&&p.account===this.match.hostAccount)||[...this.players.values()].find(p=>p.ws);this.match.host=p?.id||'';}}
- async checkpoint(){await super.checkpoint();if(this.match)await this.ctx.storage.put('match-v26',{revision:this.laserRules.revision,match:this.match,banned:this.banned,payouts:this.payouts});}
+ async checkpoint(){
+  await super.checkpoint();
+  if(this.match){
+   const data={revision:this.laserRules.revision,match:this.match,banned:this.banned,payouts:this.payouts};
+   await this.saveSnapshot('match-v26',data,JSON.stringify(data));
+  }
+ }
  async schedule(){const now=Date.now(),due=now+(this.match&&['running','countdown'].includes(this.match.phase)?1000:30000);if(this.nextAlarm>now&&this.nextAlarm<=due)return;this.nextAlarm=due;await this.ctx.storage.setAlarm(due);}
  async fetch(request){let account;try{account=JSON.parse(request.headers.get('X-Isla-Account')||'null');}catch{}if(!account?.id)return new Response('Sign in to play a match.',{status:401});if(!this.match.code)return new Response('Room not found.',{status:404});if(this.banned.includes(account.id))return new Response('You were removed from this room.',{status:403});if(this.ctx.getWebSockets().length>=40)return new Response('Room is full.',{status:409});
   const pair=new WebSocketPair(),[client,server]=Object.values(pair),now=Date.now();this.ctx.acceptWebSocket(server);this.meta.set(server,{createdAt:now,rateAt:now,count:0,lastJoin:0,account});this.attach(server,null);await this.schedule();return new Response(null,{status:101,webSocket:client});}

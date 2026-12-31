@@ -91,7 +91,7 @@ export async function socialRoute(h,{path,method,url,body,a,need,admin,censor}){
  }
  if(path==='social/notifications/read'&&method==='POST'){
   const seq=integer(body.seq),through=integer(body.through);if(!seq&&!through)fail('Choose a notification.');
-  h.db.exec(`UPDATE notifications SET seen=1 WHERE account=? AND seq${through?'<=':'='}?`,a.id,through||seq);return {ok:true};
+  h.db.exec(`UPDATE notifications SET seen=1 WHERE account=? AND seen IS NOT 1 AND seq${through?'<=':'='}?`,a.id,through||seq);return {ok:true};
  }
  if(path==='social/relationship'&&method==='GET')return relationship(h,a.id,other(url.searchParams.get('id')).id);
  if(path==='social/friend'&&method==='POST'){

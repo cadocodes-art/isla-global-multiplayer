@@ -75,7 +75,39 @@ CREATE INDEX IF NOT EXISTS maps_owner ON maps(owner,deleted);CREATE INDEX IF NOT
  async newRecovery(a){const raw=hex(crypto.getRandomValues(new Uint8Array(16))).toUpperCase();this.db.exec('INSERT OR REPLACE INTO recovery_keys VALUES(?,?)',a.id,await digest(a.id+':'+raw));return raw.match(/.{4}/g).join('-');}
  async loginWithRecovery(a,remember=true,rotate=false){const recoveryCode=rotate||!this.one('SELECT 1 FROM recovery_keys WHERE account=?',a.id)?await this.newRecovery(a):null;const response=await this.login(a,remember);return json({...await response.json(),...(recoveryCode?{recoveryCode}:{})},200,{'Set-Cookie':response.headers.get('Set-Cookie')});}
  limitWait(key,max,period){const row=this.one('SELECT * FROM limits WHERE key=?',key);return row&&row.count>=max?Math.max(0,Math.ceil((row.at+period-Date.now())/1000)):0;}
- limit(key,max,period){const now=Date.now(),row=this.one('SELECT * FROM limits WHERE key=?',key);if(!row||now-row.at>=period)this.db.exec('INSERT OR REPLACE INTO limits VALUES(?,?,1)',key,now);else{if(row.count>=max)retryLater((row.at+period-now)/1000);this.db.exec('UPDATE limits SET count=count+1 WHERE key=?',key);}}
+ // The general 240/minute gate is shared by polling and mutations. Lease
+ // small blocks from its existing durable counter. A synchronous debit
+ // happens BEFORE use, with no awaits between the read and the write.
+ // On eviction an unused tail is forfeited, never reissued during the
+ // same window. Login, PIN, recovery, chat and reward gates stay exact.
+ apiLimit(ip,now){
+  const key='api:'+ip,max=240,period=60000;
+  const leases=this.apiLeases??=new Map();
+  const cached=leases.get(key);
+  if(cached&&now<cached.until&&cached.left>0){cached.left--;return;}
+  const saved=this.one('SELECT at,count FROM limits WHERE key=?',key);
+  const current=saved&&now<saved.at+period;
+  const at=current?saved.at:now,used=current?saved.count:0;
+  if(used>=max)retryLater((at+period-now)/1000);
+  // Smaller blocks on the approach to the ceiling.
+  const debit=Math.min(12,Math.max(1,Math.floor((max-used)/4)));
+  this.db.exec('INSERT INTO limits(key,at,count) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET at=excluded.at,count=excluded.count',key,at,used+debit);
+  leases.delete(key);
+  if(leases.size>=2048){
+   for(const [k,v] of leases)if(!v.left||now>=v.until)leases.delete(k);
+   if(leases.size>=2048)leases.delete(leases.keys().next().value);
+  }
+  leases.set(key,{until:at+period,left:debit-1});
+ }
+ limit(key,max,period){
+  const now=Date.now(),row=this.one('SELECT * FROM limits WHERE key=?',key);
+  if(!row)this.db.exec('INSERT INTO limits VALUES(?,?,1)',key,now);
+  else if(now-row.at>=period)this.db.exec('UPDATE limits SET at=?,count=1 WHERE key=?',now,key);
+  else{
+   if(row.count>=max)retryLater((row.at+period-now)/1000);
+   this.db.exec('UPDATE limits SET count=count+1 WHERE key=?',key);
+  }
+ }
  async session(request){const token=request.headers.get('Cookie')?.match(/(?:^|;\s*)__Host-isla_session=([^;]+)/)?.[1];if(!token||token.length>200)return null;const hash=await digest(token);return this.one('SELECT a.* FROM accounts a JOIN sessions s ON s.account=a.id WHERE s.token=? AND s.expires>? AND a.verified=1',hash,Date.now())||null;}
  async login(a,remember=true){const token=uid()+uid();await this.db.exec('INSERT INTO sessions VALUES(?,?,?)',await digest(token),a.id,Date.now()+(remember?30:1)*DAY);return json({account:this.profile(a,a),garage:JSON.parse(a.garage)},200,{'Set-Cookie':`${COOKIE}=${token}; Path=/; HttpOnly; Secure; SameSite=Lax${remember?'; Max-Age=2592000':''}`});}
  profile(a,viewer){if(!a)return null;const own=viewer?.id===a.id,stars=this.count('SELECT COUNT(*) n FROM maps WHERE owner=? AND approved=1 AND published IS NOT NULL AND deleted=0 AND hidden=0',a.id),g=JSON.parse(a.garage);return {...rewardProfile(g,own),id:a.id,username:a.username,isOwner:this.owner(a),playtester:isPlaytester(this,a),online:!!this.one('SELECT 1 FROM v25_online WHERE account=? AND seen>?',a.id,Date.now()-75000),stars,mood:a.mood,showAura:!!a.show_aura,aura:is28(this)?(g.earned||0):a.show_aura||own?g.balance:null,...(is28(this)?{...stars28(this,a.id),iscoins:lifetime28(this,a)}:{}),followers:this.count('SELECT COUNT(*) n FROM follows WHERE creator=?',a.id),following:!!viewer&&!!this.one('SELECT 1 FROM follows WHERE account=? AND creator=?',viewer.id,a.id),...(own?{owner:this.owner(a),imported:!!a.imported,recoveryReady:!!this.one('SELECT 1 FROM recovery_keys WHERE account=?',a.id)}:{})};}
@@ -234,7 +266,7 @@ CREATE INDEX IF NOT EXISTS maps_owner ON maps(owner,deleted);CREATE INDEX IF NOT
   const url=new URL(request.url),path=url.pathname.replace(/^\/api\//,''),method=request.method,now=Date.now(),ip=request.headers.get('CF-Connecting-IP')||'local';
   if(!['GET','POST'].includes(method))fail('Method not allowed.',405);
   if(method==='POST'&&(request.headers.get('Origin')!==url.origin||!request.headers.get('Content-Type')?.startsWith('application/json')))fail('Request origin not allowed.',403);
-  this.limit('api:'+ip,240,60000);let body={};if(method==='POST'){const reader=request.body?.getReader();let bytes=0,chunks=[];if(reader)while(true){const {value,done}=await reader.read();if(done)break;bytes+=value.length;if(bytes>(path.startsWith('owner/')?1024:['drafts/save','merges','admin/v24/map/save'].includes(path)? (is28(this)?21000000:10500000):4200000)){await reader.cancel();fail('This map is too large.',413);}chunks.push(value);}try{body=JSON.parse(new TextDecoder().decode((()=>{const buffer=new Uint8Array(bytes);let offset=0;for(const chunk of chunks){buffer.set(chunk,offset);offset+=chunk.length;}return buffer;})()));}catch{fail('Invalid request.');}}
+  this.apiLimit(ip,now);let body={};if(method==='POST'){const reader=request.body?.getReader();let bytes=0,chunks=[];if(reader)while(true){const {value,done}=await reader.read();if(done)break;bytes+=value.length;if(bytes>(path.startsWith('owner/')?1024:['drafts/save','merges','admin/v24/map/save'].includes(path)? (is28(this)?21000000:10500000):4200000)){await reader.cancel();fail('This map is too large.',413);}chunks.push(value);}try{body=JSON.parse(new TextDecoder().decode((()=>{const buffer=new Uint8Array(bytes);let offset=0;for(const chunk of chunks){buffer.set(chunk,offset);offset+=chunk.length;}return buffer;})()));}catch{fail('Invalid request.');}}
   if(!body||typeof body!=='object'||Array.isArray(body))fail('Invalid request.');
   const M=is28(this)?globalThis.IslaMaker28:globalThis.IslaMaker;
   const prices=is28(this)?globalThis.IslaV28Models.prices:globalThis.IslaV22.prices;
@@ -251,7 +283,16 @@ CREATE INDEX IF NOT EXISTS maps_owner ON maps(owner,deleted);CREATE INDEX IF NOT
   // Friends time out after 75 s. Refresh at most once every 30 s even
   // while notifications, chat and exploration are all polling. Keep the
   // pulse response for older clients without repeating its database write.
-  if(a)this.db.exec('INSERT INTO v25_online(account,seen) VALUES(?,?) ON CONFLICT(account) DO UPDATE SET seen=excluded.seen WHERE v25_online.seen<=excluded.seen-30000',a.id,now);
+  if(a){
+   const pulses=this.onlinePulses??=new Map();
+   if((pulses.get(a.id)||0)<=now){
+    const seen=this.one('SELECT seen FROM v25_online WHERE account=?',a.id)?.seen;
+    const due=seen===undefined||now-seen>=30000;
+    if(due)this.db.exec('INSERT INTO v25_online(account,seen) VALUES(?,?) ON CONFLICT(account) DO UPDATE SET seen=excluded.seen',a.id,now);
+    if(pulses.size>=2048)pulses.clear();
+    pulses.set(a.id,(due?now:seen)+30000);
+   }
+  }
   if(path==='presence/pulse'&&method==='POST'){need();return json({ok:true});}
   if(this.playtestRelease==='v28'&&(path==='v28/published'||path==='v28/published/tier'||path==='maps/document'||path==='maps/detail')){
    const review=await this.publishedReview(request,url,path,method,body,a,admin);
@@ -304,7 +345,7 @@ CREATE INDEX IF NOT EXISTS maps_owner ON maps(owner,deleted);CREATE INDEX IF NOT
   if(path==='auth/logout'&&method==='POST'){const token=request.headers.get('Cookie')?.match(/(?:^|;\s*)__Host-isla_session=([^;]+)/)?.[1];if(token){const key=await digest(token);this.db.exec('DELETE FROM sessions WHERE token=?',key);this.db.exec('DELETE FROM isla_owner_access WHERE session=?',key);}return json({ok:true},200,{'Set-Cookie':`${COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`});}
   if(path==='leaderboard'){need();if(method!=='GET')fail('Use a GET request.',405);return json(leaderboard(this,a,url));}
   if(path==='profile'&&method==='GET'){const user=this.one('SELECT * FROM accounts WHERE id=? AND verified=1',url.searchParams.get('id'));if(!user)fail('Account not found.',404);return json({account:{...this.profile(user,a),...(is28(this)?{showRanks:false,ranks:null,exploration:exploration28(this,user.id)}:profileRanks(this,user,a))}});}
-  if(path==='profile'&&method==='POST'){need();if(body.showRanks!==undefined&&typeof body.showRanks!=='boolean')fail('Choose whether to show profile ranks.');if(!['summer','cosmic','snowy'].includes(body.mood)||typeof body.showAura!=='boolean')fail('Choose a valid profile mood.');this.db.exec('UPDATE accounts SET mood=?,show_aura=? WHERE id=?',body.mood,body.showAura?1:0,a.id);if(typeof body.showRanks==='boolean')this.db.exec('INSERT OR REPLACE INTO v23_profile_ranks VALUES(?,?)',a.id,body.showRanks?1:0);if(typeof body.showIscoins==='boolean'){const g=(is28(this)?globalThis.IslaV28Models:IslaV22).normalize(JSON.parse(a.garage));g.showIscoins=body.showIscoins;this.db.exec('UPDATE accounts SET garage=? WHERE id=?',JSON.stringify(g),a.id);}return json({ok:true});}
+  if(path==='profile'&&method==='POST'){need();if(body.showRanks!==undefined&&typeof body.showRanks!=='boolean')fail('Choose whether to show profile ranks.');if(!['summer','cosmic','snowy'].includes(body.mood)||typeof body.showAura!=='boolean')fail('Choose a valid profile mood.');if(a.mood!==body.mood||!!a.show_aura!==body.showAura)this.db.exec('UPDATE accounts SET mood=?,show_aura=? WHERE id=?',body.mood,body.showAura?1:0,a.id);if(typeof body.showRanks==='boolean')this.db.exec('INSERT INTO v23_profile_ranks VALUES(?,?) ON CONFLICT(account) DO UPDATE SET show_ranks=excluded.show_ranks WHERE v23_profile_ranks.show_ranks IS NOT excluded.show_ranks',a.id,body.showRanks?1:0);if(typeof body.showIscoins==='boolean'){const g=(is28(this)?globalThis.IslaV28Models:IslaV22).normalize(JSON.parse(a.garage));g.showIscoins=body.showIscoins;if(JSON.stringify(g)!==a.garage)this.db.exec('UPDATE accounts SET garage=? WHERE id=?',JSON.stringify(g),a.id);}return json({ok:true});}
   if(path==='follow'&&method==='POST'){need();if(body.id===a.id||!this.one('SELECT id FROM accounts WHERE id=? AND verified=1',body.id))fail('Choose another creator.');if(body.follow){const exists=this.one('SELECT 1 FROM follows WHERE account=? AND creator=?',a.id,body.id);if(!exists){const at=notificationEventTime(this,body.id,'follower',a.id,now);this.db.exec('INSERT INTO follows VALUES(?,?,?)',a.id,body.id,at);notifySocial(this,body.id,'follower',a.id,a.id,at);}}else this.db.exec('DELETE FROM follows WHERE account=? AND creator=?',a.id,body.id);return json({ok:true});}
   if(path==='drafts'&&method==='GET'){need();await this.purge();return json({maps:this.rows('SELECT id,slot,kind,name,description,preview,deleted,approved,revision,updated,source,source_name,published IS NOT NULL AS hasPublished FROM maps WHERE owner=? ORDER BY updated DESC',a.id).map(row=>this.draftInfo(url.searchParams.has('brief')?{...row,published:row.hasPublished}:this.owned(row.id,a,true),url.searchParams.has('brief')))});}
   if(path==='drafts/save'&&method==='POST'){
@@ -333,14 +374,14 @@ CREATE INDEX IF NOT EXISTS maps_owner ON maps(owner,deleted);CREATE INDEX IF NOT
    const id=String(body.map||'islands');let revision=0,eligible=['islands','city','peaks','playplace','fern','harbor'].includes(id)||(id==='inferno');if(!eligible){const m=this.publicMap(id);revision=m.revision;eligible=!!m.approved;const visitor=a?.id||await digest('visitor:'+ip);notifyMapPlay(this,m,visitor,now,body.visit||null);}
    if(!a||!eligible)return json({run:null,eligible});const run=uid();this.db.exec('INSERT INTO rewards(id,account,map,revision,at,last,total) VALUES(?,?,?,?,?,?,0)',run,a.id,id,revision,now,now);return json({run,eligible:true});
   }
-  if(path==='garage/starter'&&method==='POST'){need();if(!['classic','truck'].includes(body.car))fail('Choose a starter car.');return this.ctx.storage.transactionSync(()=>{const g=JSON.parse(this.one('SELECT garage FROM accounts WHERE id=?',a.id).garage);if(g.starterPending!==true||g.owned?.length){g.starterPending=false;this.db.exec('UPDATE accounts SET garage=? WHERE id=?',JSON.stringify(g),a.id);return json({garage:g,alreadyChosen:true});}g.owned=[...new Set([...g.owned,body.car])];g.selected=body.car;g.starterPending=false;this.db.exec('UPDATE accounts SET garage=? WHERE id=?',JSON.stringify(g),a.id);return json({garage:g});});}
+  if(path==='garage/starter'&&method==='POST'){need();if(!['classic','truck'].includes(body.car))fail('Choose a starter car.');return this.ctx.storage.transactionSync(()=>{const g=JSON.parse(this.one('SELECT garage FROM accounts WHERE id=?',a.id).garage);if(g.starterPending!==true||g.owned?.length){g.starterPending=false;if(JSON.stringify(g)!==a.garage)this.db.exec('UPDATE accounts SET garage=? WHERE id=?',JSON.stringify(g),a.id);return json({garage:g,alreadyChosen:true});}g.owned=[...new Set([...g.owned,body.car])];g.selected=body.car;g.starterPending=false;this.db.exec('UPDATE accounts SET garage=? WHERE id=?',JSON.stringify(g),a.id);return json({garage:g});});}
   if(path==='garage'&&method==='GET'){need();return json({garage:JSON.parse(a.garage)});}
   if(path==='garage/import'&&method==='POST'){need();if(a.imported)fail('This account already imported a previous garage.',409);const g=this.sanitizeGarage(body.garage),prior=(is28(this)?globalThis.IslaV28Models:IslaV22).normalize(JSON.parse(a.garage));for(const key of ['iscoins','upgrades','levels','trailColor','showIscoins','manualNukes'])g[key]=prior[key];g.owned=[...new Set([...g.owned,...prior.owned])];g.earned=Math.max(g.earned,prior.earned);this.db.exec('UPDATE accounts SET garage=?,imported=1 WHERE id=?',JSON.stringify(g),a.id);return json({garage:g});}
-  if(path==='garage/update'&&method==='POST'){need();let g=JSON.parse(a.garage);const selected=body.selected;if(!g.owned.includes(selected))fail('That car is not unlocked.');if(body.colors&&typeof body.colors==='object')for(const [id,c]of Object.entries(body.colors))if(g.owned.includes(id)&&/^#[0-9a-f]{6}$/i.test(c))g.colors[id]=c.toLowerCase();g.selected=selected;this.db.exec('UPDATE accounts SET garage=? WHERE id=?',JSON.stringify(g),a.id);return json({garage:g});}
-  if(path==='garage/buy'&&method==='POST'){need();const g=JSON.parse(a.garage),price=Object.hasOwn(prices,body.car)?prices[body.car]:undefined;if(price===undefined)fail('Unknown car.');if(g.starterPending)fail('Choose your free starter first.');if(!g.owned.includes(body.car)){if(g.balance<price)fail('Earn more aura to unlock this car.');g.balance-=price;g.owned.push(body.car);}g.selected=body.car;this.db.exec('UPDATE accounts SET garage=? WHERE id=?',JSON.stringify(g),a.id);return json({garage:g});}
+  if(path==='garage/update'&&method==='POST'){need();let g=JSON.parse(a.garage);const selected=body.selected;if(!g.owned.includes(selected))fail('That car is not unlocked.');if(body.colors&&typeof body.colors==='object')for(const [id,c]of Object.entries(body.colors))if(g.owned.includes(id)&&/^#[0-9a-f]{6}$/i.test(c))g.colors[id]=c.toLowerCase();g.selected=selected;const encoded=JSON.stringify(g);if(encoded!==a.garage)this.db.exec('UPDATE accounts SET garage=? WHERE id=?',encoded,a.id);return json({garage:g});}
+  if(path==='garage/buy'&&method==='POST'){need();const g=JSON.parse(a.garage),price=Object.hasOwn(prices,body.car)?prices[body.car]:undefined;if(price===undefined)fail('Unknown car.');if(g.starterPending)fail('Choose your free starter first.');if(!g.owned.includes(body.car)){if(g.balance<price)fail('Earn more aura to unlock this car.');g.balance-=price;g.owned.push(body.car);}g.selected=body.car;const encoded=JSON.stringify(g);if(encoded!==a.garage)this.db.exec('UPDATE accounts SET garage=? WHERE id=?',encoded,a.id);return json({garage:g});}
   if(path==='garage/earn'&&method==='POST'){
    need();const run=this.one('SELECT * FROM rewards WHERE id=? AND account=?',body.run,a.id);if(!run||now-run.at>8*3600000)fail('Restart driving to refresh your aura session.',409);if(!['islands','city','peaks','playplace','fern','harbor'].includes(run.map)&&!(run.map==='inferno')){const m=this.publicMap(run.map);if(!m.approved||m.revision!==run.revision)fail('This map version is not approved for aura.',403);}
-   if(typeof body.event!=='string'||body.event.length>64)fail('Invalid reward.');if(this.one('SELECT 1 FROM reward_events WHERE id=?',body.event))return json({garage:JSON.parse(a.garage)});const points=body.points;if(!Number.isSafeInteger(points)||points<=0||points>100000||run.total+points>(now-run.at)/1000*5000+25000)fail('Aura claim is outside the stunt limits.',429);this.db.exec('INSERT INTO reward_events VALUES(?,?,?)',body.event,run.id,now);this.db.exec('UPDATE rewards SET total=total+?,last=? WHERE id=?',points,now,run.id);const g=JSON.parse(a.garage);g.balance=Math.min(1e12,g.balance+points);g.earned=Math.min(1e12,g.earned+points);g.bestChain=Math.max(g.bestChain,Math.min(Number(body.best)||0,run.total+points));this.db.exec('UPDATE accounts SET garage=? WHERE id=?',JSON.stringify(g),a.id);return json({garage:g});
+   if(typeof body.event!=='string'||body.event.length>64)fail('Invalid reward.');if(this.one('SELECT 1 FROM reward_events WHERE id=?',body.event))return json({garage:JSON.parse(a.garage)});const points=body.points;if(!Number.isSafeInteger(points)||points<=0||points>100000||run.total+points>(now-run.at)/1000*5000+25000)fail('Aura claim is outside the stunt limits.',429);return this.ctx.storage.transactionSync(()=>{this.db.exec('INSERT INTO reward_events VALUES(?,?,?)',body.event,run.id,now);this.db.exec('UPDATE rewards SET total=total+?,last=? WHERE id=?',points,now,run.id);const g=JSON.parse(a.garage);g.balance=Math.min(1e12,g.balance+points);g.earned=Math.min(1e12,g.earned+points);g.bestChain=Math.max(g.bestChain,Math.min(Number(body.best)||0,run.total+points));this.db.exec('UPDATE accounts SET garage=? WHERE id=?',JSON.stringify(g),a.id);return json({garage:g});});
   }
   fail('Not found.',404);
  }
