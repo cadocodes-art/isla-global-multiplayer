@@ -25,7 +25,11 @@ CREATE TABLE IF NOT EXISTS messages(seq INTEGER PRIMARY KEY AUTOINCREMENT,id TEX
 CREATE INDEX IF NOT EXISTS messages_pair ON messages(pair,seq);
 CREATE TABLE IF NOT EXISTS message_reads(account TEXT,pair TEXT,seq INTEGER,PRIMARY KEY(account,pair));
 CREATE TABLE IF NOT EXISTS social_reports(id TEXT PRIMARY KEY,reporter TEXT,kind TEXT,target TEXT,author TEXT,text TEXT,reason TEXT,detail TEXT,at INTEGER,resolved INTEGER DEFAULT 0,UNIQUE(reporter,kind,target));
-`);}
+`);
+ // The old inbox cursor can include messages that were never on screen.
+ if(!h.rows('PRAGMA table_info(messages)').some(c=>c.name==='viewed287'))
+  h.db.exec('ALTER TABLE messages ADD COLUMN viewed287 INTEGER NOT NULL DEFAULT 0');
+}
 function blocked(h,a,b){return !!h.one('SELECT 1 FROM blocks WHERE (account=? AND target=?) OR (account=? AND target=?)',a,b,b,a);}
 export function notifyMapPlay(h,m,visitor,now,visit=null){
  h.ctx.storage.transactionSync(()=>{
@@ -65,6 +69,7 @@ export async function socialRoute(h,{path,method,url,body,a,need,admin,censor}){
   return {posts:posts.slice(0,10).map(postView),more:posts.length>10,relationship:relationship(h,a?.id,u.id)};
  }
  need();
+ const receipts=h.playtestRelease==='v28'||(!h.playtestRelease&&h.publicRelease?.id==='v28'&&Number((h.publicRelease.version||'').split('.').slice(0,2).join('.'))>=2.87);
  // Ephemeral per-conversation activity only. No draft text or typing history is stored.
  const typing=h.typingPulses??=new Map();
  function clearActivity(a,b){typing.delete(a+':'+b);typing.delete(b+':'+a)}
@@ -140,11 +145,36 @@ export async function socialRoute(h,{path,method,url,body,a,need,admin,censor}){
   const after=integer(url.searchParams.get('after')),before=integer(url.searchParams.get('before'));
   const rows=after?h.rows('SELECT * FROM messages WHERE pair=? AND seq>? ORDER BY seq LIMIT 51',key,after):h.rows('SELECT * FROM messages WHERE pair=? AND seq<? ORDER BY seq DESC LIMIT 51',key,before||Number.MAX_SAFE_INTEGER);
   const typingMs=rel.status==='friends'?Math.max(0,(typing.get(u.id+':'+a.id)||0)-now):0;
-  return {account:u,relationship:rel,typingMs,messages:(after?rows.slice(0,50):rows.slice(0,50).reverse()).map(messageView),more:rows.length>50};
+  const share=receipts&&rel.status==='friends';
+  const messages=(after?rows.slice(0,50):rows.slice(0,50).reverse()).map(m=>share?{...messageView(m),viewed:!m.removed&&!!m.viewed287}:messageView(m));
+  const result={account:u,relationship:rel,typingMs,messages,more:rows.length>50};
+  if(receipts&&!after&&!before)result.readSeq=h.one('SELECT seq FROM message_reads WHERE account=? AND pair=?',a.id,key)?.seq||0;
+  // Reuse the normal refresh, including when no new messages have arrived.
+  if(share&&after&&url.searchParams.has('watch')){
+   const ids=[...new Set(url.searchParams.get('watch').split(',',50).map(x=>integer(x)).filter(Boolean))];
+   if(ids.length)result.readIds=h.rows('SELECT seq FROM messages WHERE pair=? AND sender=? AND recipient=? AND removed=0 AND viewed287=1 AND seq IN ('+ids.map(()=>'?').join(',')+')',key,a.id,u.id,...ids).map(m=>m.seq);
+  }
+  return result;
  }
  if(path==='social/read'&&method==='POST'){
-  const u=other(body.id),key=pair(a.id,u.id),seq=integer(body.seq),m=h.one('SELECT seq FROM messages WHERE pair=? AND seq=?',key,seq);if(!m)fail('Message not found.',404);
-  h.db.exec('INSERT INTO message_reads VALUES(?,?,?) ON CONFLICT(account,pair) DO UPDATE SET seq=MAX(seq,excluded.seq)',a.id,key,seq);h.db.exec("UPDATE notifications SET seen=1 WHERE account=? AND kind='message' AND target IN (SELECT id FROM messages WHERE pair=? AND seq<=?)",a.id,key,seq);return {ok:true};
+  const u=other(body.id),key=pair(a.id,u.id),seq=integer(body.seq);
+  const ids=receipts&&body.viewed!==undefined?body.viewed:[];
+  if(!Array.isArray(ids)||ids.length>50||!ids.every(n=>Number.isSafeInteger(n)&&n>0))fail('Invalid read receipt.');
+  if((!seq&&!ids.length)||(seq&&!h.one('SELECT 1 FROM messages WHERE pair=? AND seq=?',key,seq)))fail('Message not found.',404);
+  if(ids.length&&relationship(h,a.id,u.id).status!=='friends')fail('Read receipts are only shared with friends.',403);
+  const viewed=[...new Set(ids)];
+  h.ctx.storage.transactionSync(()=>{
+   if(viewed.length){
+    const where='pair=? AND sender=? AND recipient=? AND removed=0 AND seq IN ('+viewed.map(()=>'?').join(',')+')';
+    if(h.count('SELECT COUNT(*) n FROM messages WHERE '+where,key,u.id,a.id,...viewed)!==viewed.length)fail('Message not found.',404);
+    h.db.exec('UPDATE messages SET viewed287=1 WHERE viewed287=0 AND '+where,key,u.id,a.id,...viewed);
+   }
+   if(seq){
+    h.db.exec('INSERT INTO message_reads VALUES(?,?,?) ON CONFLICT(account,pair) DO UPDATE SET seq=excluded.seq WHERE excluded.seq>message_reads.seq',a.id,key,seq);
+    h.db.exec("UPDATE notifications SET seen=1 WHERE account=? AND kind='message' AND seen=0 AND target IN (SELECT id FROM messages WHERE pair=? AND seq<=?)",a.id,key,seq);
+   }
+  });
+  return receipts?{ok:true,viewed}:{ok:true};
  }
  if(path==='social/send'&&method==='POST'){
   const u=other(body.id),key=pair(a.id,u.id);if(relationship(h,a.id,u.id).status!=='friends')fail('You must be accepted friends to send messages.',403);

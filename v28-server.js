@@ -15,6 +15,7 @@ const schema = [
  'CREATE TABLE IF NOT EXISTS v28_hidden(account TEXT PRIMARY KEY)',
  'CREATE TABLE IF NOT EXISTS v28_news(id TEXT PRIMARY KEY,seq INTEGER,body TEXT)',
  'CREATE TABLE IF NOT EXISTS v28_news_seen(account TEXT PRIMARY KEY,seq INTEGER)',
+ 'CREATE TABLE IF NOT EXISTS v287_news_likes(news TEXT NOT NULL,account TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,PRIMARY KEY(news,account)) WITHOUT ROWID',
  'CREATE TABLE IF NOT EXISTS v28_votes(news TEXT,account TEXT,choice INTEGER,PRIMARY KEY(news,account))',
  'CREATE TABLE IF NOT EXISTS v28_explored(account TEXT,map TEXT,cells TEXT,meters INTEGER,badge INTEGER,PRIMARY KEY(account,map))',
  'CREATE TABLE IF NOT EXISTS v28_explore_cursor(account TEXT PRIMARY KEY,at INTEGER)',
@@ -96,6 +97,11 @@ function unpackTrail(b64,len){
 // The original cell index is kept for old saves. All new coverage uses swept trails.
 // The Worker is shared. Keep the previous scoring for the live game until release.
 const activeVersion=h=>Number((h.publicRelease?.version||'').split('.').slice(0,2).join('.'));
+const hasNewsLikes=h=>!!h.playtestRelease||activeVersion(h)>=2.87;
+function newsLikes(h,news,account){
+ const row=h.one('SELECT COUNT(*) AS likes,MAX(account=?) AS liked FROM v287_news_likes WHERE news=?',account||'',news);
+ return {likes:row.likes,liked:!!row.liked};
+}
 const hasExplorerMap=h=>!!h.playtestRelease||activeVersion(h)>=2.84;
 // Multipliers apply to full car width. Use the published document for custom maps.
 const mainWidths={islands:30,city:30,peaks:55,playplace:20,fern:60,harbor:35,inferno:55};
@@ -437,9 +443,20 @@ export async function route28(h,{path,method,url,body,a,need,admin,censor,now}){
   h.ctx.storage.transactionSync(()=>{
    if(!h.one('SELECT 1 FROM v28_news WHERE id=?',id))fail('This announcement was already removed.',404);
    h.db.exec('DELETE FROM v28_votes WHERE news=?',id);
+   h.db.exec('DELETE FROM v287_news_likes WHERE news=?',id);
    h.db.exec('DELETE FROM v28_news WHERE id=?',id);
   });
   return {ok:true};
+ }
+ if(path==='v28/news/like'&&post){
+  need();
+  if(!hasNewsLikes(h))fail('Announcement likes are unavailable in this version.',404);
+  const {id,like}=body;
+  if(typeof id!=='string'||!id||id.length>100||typeof like!=='boolean')fail('Choose an announcement and a heart state.');
+  if(!h.one('SELECT 1 FROM v28_news WHERE id=?',id))fail('This announcement has been removed.',404);
+  if(like)h.db.exec('INSERT OR IGNORE INTO v287_news_likes(news,account) VALUES(?,?)',id,a.id);
+  else h.db.exec('DELETE FROM v287_news_likes WHERE news=? AND account=?',id,a.id);
+  return newsLikes(h,id,a.id);
  }
  if(path==='v28/news'){
   if(post){admin();const text=String(body.text||'').trim().slice(0,3000),title=String(body.title||'').trim().slice(0,100);
@@ -458,7 +475,7 @@ export async function route28(h,{path,method,url,body,a,need,admin,censor,now}){
   const seen=a?h.one('SELECT seq FROM v28_news_seen WHERE account=?',a.id)?.seq||0:0,unread=highest>seen;
   if(url.searchParams.has('status'))return {latest,unread};
   const offset=Math.max(0,Math.min(latest-1,Math.trunc(Number(url.searchParams.get('page'))||0))),item=h.one('SELECT * FROM v28_news ORDER BY seq DESC LIMIT 1 OFFSET ?',offset);
-  const postData=item?{id:item.id,...parse(item.body,{}),votes:h.rows('SELECT choice,COUNT(*) AS count FROM v28_votes WHERE news=? GROUP BY choice',item.id),mine:a?h.one('SELECT choice FROM v28_votes WHERE news=? AND account=?',item.id,a.id)?.choice:null}:null;
+  const postData=item?{id:item.id,...parse(item.body,{}),...(hasNewsLikes(h)?newsLikes(h,item.id,a?.id):{}),votes:h.rows('SELECT choice,COUNT(*) AS count FROM v28_votes WHERE news=? GROUP BY choice',item.id),mine:a?h.one('SELECT choice FROM v28_votes WHERE news=? AND account=?',item.id,a.id)?.choice:null}:null;
   return {latest,unread,item:postData,page:offset};
  }
  if(path==='v28/news/seen'&&post){need();const n=h.one('SELECT MAX(seq) AS seq FROM v28_news')?.seq||0;h.db.exec('INSERT OR REPLACE INTO v28_news_seen VALUES(?,?)',a.id,n);return {ok:true};}
