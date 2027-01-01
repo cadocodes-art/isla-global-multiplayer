@@ -1,4 +1,5 @@
 import releaseManifest from './playtest-meta.json';
+import {maintenancePage,maintenanceResponse} from './maintenance.js';
 import {canRelease,sameBuild} from './playtest-router.js';
 import {route28,init28,is28,exploration28,lifetime28,map28,stars28,credit28} from './v28-server.js';
 import './v28-models.js';
@@ -50,6 +51,7 @@ CREATE TABLE IF NOT EXISTS rewards(id TEXT PRIMARY KEY,account TEXT,map TEXT,rev
 CREATE TABLE IF NOT EXISTS reward_events(id TEXT PRIMARY KEY,run TEXT,at INTEGER);
 CREATE INDEX IF NOT EXISTS maps_owner ON maps(owner,deleted);CREATE INDEX IF NOT EXISTS plays_recent ON plays(at);CREATE INDEX IF NOT EXISTS comments_map ON comments(map,at);`);
   installSocial(this);installLeaderboard(this);installAdmin(this);installV25(this);installPlaytest(this);
+  this.maintenance=!this.playtestRelease&&this.one("SELECT value FROM v24_admin_meta WHERE key='maintenance'")?.value===1;
   this.db.exec('CREATE TABLE IF NOT EXISTS isla_owner_access(session TEXT PRIMARY KEY,proof TEXT,until_ms INTEGER)');
   this.db.exec('CREATE TABLE IF NOT EXISTS isla_public_release(slot INTEGER PRIMARY KEY,id TEXT,version TEXT,build TEXT,size INTEGER,at INTEGER)');
   this.db.exec('CREATE TABLE IF NOT EXISTS isla_public_client(part INTEGER PRIMARY KEY,data BLOB)');
@@ -209,8 +211,10 @@ CREATE INDEX IF NOT EXISTS maps_owner ON maps(owner,deleted);CREATE INDEX IF NOT
 
  // Public versions use the regular hub. Test accounts, maps and test ratings
  // stay in the playtest hub, even after the client has been released.
+ async internalMaintenance(){return !!this.maintenance;}
  async internalPublicVersion(){
   if(this.playtestRelease)throw Error('Expected regular ISLA');
+  if(this.maintenance)return {maintenance:true,version:this.publicRelease?.version||'2.7'};
   const m=this.publicRelease;
   return m?{id:m.id,version:m.version,build:m.build}:null;
  }
@@ -242,6 +246,7 @@ CREATE INDEX IF NOT EXISTS maps_owner ON maps(owner,deleted);CREATE INDEX IF NOT
   return json({ok:true,version:record.version});
  }
  publicPage(request){
+  if(this.maintenance)return maintenancePage(request);
   if(this.playtestRelease||!this.publicRelease)return new Response(null,{status:204});
   const meta=this.publicRelease,headers={'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-ISLA-Version':meta.version};
   if(request.method==='HEAD')return new Response(null,{headers});
@@ -260,17 +265,38 @@ CREATE INDEX IF NOT EXISTS maps_owner ON maps(owner,deleted);CREATE INDEX IF NOT
  }
 
  async fetch(request){
+  // The status light is an in-memory read, outside presence and rate-limit writes.
+  if(request.method==='GET'&&new URL(request.url).pathname==='/api/maintenance')return json({maintenance:!!this.maintenance});
   if(['GET','HEAD'].includes(request.method)&&new URL(request.url).pathname==='/_isla/page')return this.publicPage(request);
   const run=()=>this.handle(request).catch(e=>json({error:e.status?e.message:'Something went wrong. Please try again.',...(e.retryAfter?{retryAfter:e.retryAfter}:{})},e.status||500,e.retryAfter?{'Retry-After':String(e.retryAfter)}:{}));const response=this.queue.then(run,run);this.queue=response.then(()=>{});return response;}
  async handle(request){
   const url=new URL(request.url),path=url.pathname.replace(/^\/api\//,''),method=request.method,now=Date.now(),ip=request.headers.get('CF-Connecting-IP')||'local';
   if(!['GET','POST'].includes(method))fail('Method not allowed.',405);
   if(method==='POST'&&(request.headers.get('Origin')!==url.origin||!request.headers.get('Content-Type')?.startsWith('application/json')))fail('Request origin not allowed.',403);
+  if(this.maintenance&&!['owner/login','owner/maintenance','auth/logout'].includes(path))return maintenanceResponse();
+  if(path==='owner/maintenance'&&method==='GET'){
+   if(this.playtestRelease)fail('Use regular ISLA for maintenance.',403);
+   return json({owner:this.owner(await this.session(request)),maintenance:!!this.maintenance});
+  }
+  if(path==='owner/login'&&(!this.maintenance||this.playtestRelease))fail('Open regular ISLA to sign in.',409);
   this.apiLimit(ip,now);let body={};if(method==='POST'){const reader=request.body?.getReader();let bytes=0,chunks=[];if(reader)while(true){const {value,done}=await reader.read();if(done)break;bytes+=value.length;if(bytes>(path.startsWith('owner/')?1024:['drafts/save','merges','admin/v24/map/save'].includes(path)? (is28(this)?21000000:10500000):4200000)){await reader.cancel();fail('This map is too large.',413);}chunks.push(value);}try{body=JSON.parse(new TextDecoder().decode((()=>{const buffer=new Uint8Array(bytes);let offset=0;for(const chunk of chunks){buffer.set(chunk,offset);offset+=chunk.length;}return buffer;})()));}catch{fail('Invalid request.');}}
   if(!body||typeof body!=='object'||Array.isArray(body))fail('Invalid request.');
   const M=is28(this)?globalThis.IslaMaker28:globalThis.IslaMaker;
   const prices=is28(this)?globalThis.IslaV28Models.prices:globalThis.IslaV22.prices;
   const a=await this.session(request),need=()=>{if(!a)fail('Sign in to do that.',401);return a;},admin=()=>{need();if(!this.owner(a))fail('Only the owner can approve and moderate maps.',403);};
+  if(path==='owner/maintenance'){
+   if(method!=='POST')fail('Use the confirmation window.',405);
+   if(this.playtestRelease||!this.owner(a))fail('Sign in as the owner in regular ISLA.',403);
+   if(typeof body.maintenance!=='boolean')fail('Choose an explicit game state.');
+   if(this.maintenance===body.maintenance)fail('The game status changed. Refresh and check again.',409);
+   this.checkOwnerPin(a,body.pin);
+   this.ctx.storage.transactionSync(()=>{
+    this.db.exec("INSERT INTO v24_admin_meta(key,value) VALUES('maintenance',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",body.maintenance?1:0);
+    audit(this,a,'maintenance','ISLA',body.maintenance?'Game disabled':'Game enabled');
+   });
+   this.maintenance=body.maintenance;
+   return json({ok:true,maintenance:this.maintenance});
+  }
   if(path==='owner/release'||path==='owner/unlock'){
    if(method!=='POST')fail('Use the confirmation window.',405);
    if(!this.owner(a))fail('Sign in as the owner.',403);
@@ -283,7 +309,7 @@ CREATE INDEX IF NOT EXISTS maps_owner ON maps(owner,deleted);CREATE INDEX IF NOT
   // Friends time out after 75 s. Refresh at most once every 30 s even
   // while notifications, chat and exploration are all polling. Keep the
   // pulse response for older clients without repeating its database write.
-  if(a){
+  if(a&&path!=='owner/login'&& !this.maintenance){
    const pulses=this.onlinePulses??=new Map();
    if((pulses.get(a.id)||0)<=now){
     const seen=this.one('SELECT seen FROM v25_online WHERE account=?',a.id)?.seen;
@@ -316,14 +342,18 @@ CREATE INDEX IF NOT EXISTS maps_owner ON maps(owner,deleted);CREATE INDEX IF NOT
    return this.loginWithRecovery(this.one('SELECT * FROM accounts WHERE id=?',id),body.remember!==false);
   }
   if(['auth/verify','auth/resend','auth/forgot'].includes(path)&&method==='POST')fail('ISLA now uses usernames, passwords and recovery codes. Refresh the game to continue.',410);
-  if(path==='auth/login'&&method==='POST'){
+  if((path==='auth/login'||path==='owner/login')&&method==='POST'){
    const key=clean(body.username,254).toLowerCase();
    // Only failed sign-ins count. New keys discard the old successful-attempt lockouts.
    const nameBucket='login-failed-name:v2:'+key,ipBucket='login-failed-ip:v2:'+ip,period=600000;
    const wait=Math.max(this.limitWait(nameBucket,12,period),this.limitWait(ipBucket,60,period));if(wait)retryLater(wait);
    const user=this.one('SELECT * FROM accounts WHERE username_key=? OR email=?',key,key),hash=user?.password||'00000000000000000000000000000000:0000000000000000000000000000000000000000000000000000000000000000';
-   if(!await passwordMatches(body.password,hash)||!user){this.limit(nameBucket,12,period);this.limit(ipBucket,60,period);fail('Incorrect username or password.',401);}
+   if(!await passwordMatches(body.password,hash)||!user||(path==='owner/login'&&!this.owner(user))){this.limit(nameBucket,12,period);this.limit(ipBucket,60,period);fail('Incorrect username or password.',401);}
    this.db.exec('DELETE FROM limits WHERE key=?',nameBucket);
+   if(path==='owner/login'){
+    const session=await this.login(user,false);
+    return json({ok:true},200,{'Set-Cookie':session.headers.get('Set-Cookie')});
+   }
    // Legacy pending accounts can activate with their original password. Email no longer grants privileges.
    if(!user.verified){this.db.exec('UPDATE accounts SET verified=1 WHERE id=?',user.id);user.verified=1;}
    return this.loginWithRecovery(user,body.remember!==false);
@@ -461,7 +491,7 @@ CREATE INDEX IF NOT EXISTS maps_owner ON maps(owner,deleted);CREATE INDEX IF NOT
   }
   return json(result);
  }
- async internalPlaytestSeed(cookie){const a=await this.session(new Request('https://internal/',{headers:{Cookie:cookie||''}}));if(!a)return null;const playtester=isPlaytester(this,a),owner=this.owner(a);return playtester||owner?{id:a.id,username:a.username,playtester,owner,garage:JSON.parse(a.garage),mood:a.mood,created:a.created}:null;}
+ async internalPlaytestSeed(cookie){if(this.maintenance)return {maintenance:true};const a=await this.session(new Request('https://internal/',{headers:{Cookie:cookie||''}}));if(!a)return null;const playtester=isPlaytester(this,a),owner=this.owner(a);return playtester||owner?{id:a.id,username:a.username,playtester,owner,garage:JSON.parse(a.garage),mood:a.mood,created:a.created}:null;}
  async internalSeedPlaytester(seed,cookie,id){if(id){if(!/^[a-z0-9][a-z0-9-]{0,39}$/.test(id)||this.playtestRelease&&this.playtestRelease!==id)throw Error('Invalid test channel');if(this.playtestRelease!==id){await this.ctx.storage.put('playtest-channel',id);this.playtestRelease=id;}}return seedPlaytestAccount(this,seed,cookie,digest);}
  async internalIdentity(cookie){const a=await this.session(new Request("https://internal/",{headers:{Cookie:cookie||""}}));return a?{id:a.id,username:a.username}:null;}
  async internalMap(id){const m=this.publicMap(id);return {document:this.readDocument(m.published),id:m.id,revision:m.revision,approved:!!m.approved,name:m.name};}

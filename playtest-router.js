@@ -1,3 +1,4 @@
+import {maintenancePage,maintenanceResponse} from './maintenance.js';
 import bundle from './playtest-meta.json';
 export const validPlaytestId=id=>typeof id==='string'&&/^[a-z0-9][a-z0-9-]{0,39}$/.test(id);
 // ISLA versions are decimal labels (2.9 follows 2.81). A raw update
@@ -20,6 +21,11 @@ export function makePlaytestRouter(manifest){return async function route(request
  if(!isStatus&&url.pathname!=='/playtest'&&!url.pathname.startsWith('/playtest/'))return null;
  if(request.headers.get('Origin')&&request.headers.get('Origin')!==url.origin)return json({error:'Origin not allowed'},403);
  const cookie=request.headers.get('Cookie')||'',hub=env.COMMUNITY?.getByName('isla-community-v16'),seed=hub?await hub.internalPlaytestSeed(cookie):null;
+ if(seed?.maintenance){
+  if(!isStatus&&['GET','HEAD'].includes(request.method)&&!url.pathname.includes('/api/')&&!request.headers.has('Upgrade')&&
+     (url.pathname==='/playtest'||url.pathname.endsWith('/')||url.pathname.endsWith('/index.html')||url.pathname==='/playtest/v28'))return maintenancePage(request);
+  return maintenanceResponse();
+ }
  if(!seed)return json({error:'Sign in with a Playtester or owner account.',allowed:false},403);
  const release=manifest.release;
  if(isStatus){
@@ -37,8 +43,9 @@ export function makePlaytestRouter(manifest){return async function route(request
  if(url.pathname===base||url.pathname==='/playtest'||url.pathname==='/playtest/')return new Response(null,{status:302,headers:{Location:base+'/?menu=1','Cache-Control':'private, no-store'}});
  if(!url.pathname.startsWith(base+'/'))return json({error:'That test build is no longer available. Return to regular ISLA.'},404);
  const inner=url.pathname.slice(base.length),next=new URL(url);next.pathname=inner;
+ if(inner==='/api/maintenance'&&request.method==='GET')return json({maintenance:false});
  if(inner==='/api/playtest/status')return json({allowed:true,available:true,release:{id:release.id,version:release.version}});
- if(inner==='/api/owner/release'||inner==='/isla-client.bin')return json({error:'Not available here.'},403);
+ if(inner==='/api/owner/login'||inner==='/api/owner/maintenance'||inner==='/api/owner/release'||inner==='/isla-client.bin')return json({error:'Not available here.'},403);
  if(inner.startsWith('/api/auth/'))return json({error:'Manage your sign-in and password in regular ISLA. Use Return to regular ISLA.'},403);
  if(inner.startsWith('/api/')||inner==='/ws'||inner==='/laser-ws'){
   const testEnv=playtestCommunity(env,release.id),testHub=testEnv.COMMUNITY.getByName('isla-community-v16');await testHub.internalSeedPlaytester(seed,cookie,release.id);

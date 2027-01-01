@@ -1,4 +1,5 @@
 import './v28-maker.js';
+import {maintenanceResponse} from './maintenance.js';
 import './v28-models.js';
 
 import {handlePlaytest,playtestCommunity,validPlaytestId} from './playtest-router.js';
@@ -26,7 +27,10 @@ function serial(p){const {ws,previous,...saved}=p;return saved;}
 export class GlobalRoom extends DurableObject {
  modelFor(state){const model=modelFor(state);return this.mapId==='arena'?globalThis.IslaLaser.carSpec(model):model;}
  constructor(ctx,env){
-  super(ctx,env);this.ctx=ctx;this.baseEnv=env;this.env=env;this.players=new Map();this.personal=new Map();this.meta=new Map();this.attempts=new Map();this.configureMap('islands');this.mapBound=false;this.lastTick=Date.now();this.lastFrame=0;this.emptyAt=Date.now();this.nextAlarm=0;
+  super(ctx,env);
+  this.nextStatusAt=Date.now()+20000;
+  this.closingForMaintenance=new WeakSet();
+  this.ctx=ctx;this.baseEnv=env;this.env=env;this.players=new Map();this.personal=new Map();this.meta=new Map();this.attempts=new Map();this.configureMap('islands');this.mapBound=false;this.lastTick=Date.now();this.lastFrame=0;this.emptyAt=Date.now();this.nextAlarm=0;
   ctx.blockConcurrencyWhile(async()=>{
 
    this.publicChannel=await ctx.storage.get('public-channel')||null;
@@ -37,7 +41,7 @@ export class GlobalRoom extends DurableObject {
     if(!this.match){this.hp.fill(100);this.hits=[];this.fallenTrees=[];this.props=this.props.filter(t=>t.kind!=='tree');if(this.traffic.some(t=>t.wrecked))this.traffic=freshTraffic(this.world);}
     for(const p of saved.reservations||[])if(Date.now()-p.disconnectedAt<RECONNECT&&!rules.validateName(p.name))this.players.set(p.id,{...p,ws:null,previous:null});
    }
-   for(const ws of ctx.getWebSockets()){const a=ws.deserializeAttachment();if(!a)continue;this.meta.set(ws,a.meta);
+   for(const ws of ctx.getWebSockets()){this.nextStatusAt=0;const a=ws.deserializeAttachment();if(!a)continue;this.meta.set(ws,a.meta);
     if(a.player&&!rules.validateName(a.player.name)&&validState(a.player.state,this.mapId,this.gameChannel)){const p={...a.player,ws,previous:null,disconnectedAt:0};this.players.set(p.id,p);}else if(a.player){ws.close(1008,'Choose a valid car name');}
    }
    for(const id of this.personal.keys())if(!this.players.has(id))this.personal.delete(id);
@@ -172,7 +176,31 @@ export class GlobalRoom extends DurableObject {
   if(this.playground)for(const p of this.players.values())if(p.ws&&p.state.car==='firetruck'&&!p.state.parked){const spec=this.modelFor(p.state);if(spec.hosePush)for(const jet of rules.hoseJets(p.state,liveBuildings(p),undefined,spec))for(const b of this.playground.world.playplace.sports.balls)if(rules.inHose(jet,{x:b.p.x,y:b.p.y-.8,z:b.p.z})){b.velocity.x+=jet.dx*spec.hosePush*.1;b.velocity.z+=jet.dz*spec.hosePush*.1;this.playground.world.playplace.sports.touch(b,{...p.state,driverId:p.id});}}
   this.broadcast({type:'frame',v24:this.v24.snapshot(),props:this.props,playground:this.playground?.snapshot(),time:now,players:[...this.players.values()].map(p=>({id:p.id,name:p.name,accountId:p.guest===false?p.account:null,guest:p.guest!==false,connected:!!p.ws,rocket:this.rocketState(p,now),state:p.state,nukeRemaining:Math.max(0,(this.modelFor(p.state).nukeCooldown||15)-(p.nukeCharge||0)/1000)})),traffic:this.traffic.map(t=>[t.x,t.y,t.z,t.yaw,t.vx,t.vz,t.speed,t.distance,!!t.wrecked,!!t.burning,t.wetTime||0,t.flightPitch||0])});
  }
+ // One shared status read per active room per 20 s. The alarm also
+ // closes idle connections. Always use the live hub, even for test rooms.
+ checkMaintenance(){
+  if(this.statusPending)return this.statusPending;
+  this.statusPending=(async()=>{
+   try{
+    const hub=this.baseEnv.COMMUNITY?.getByName('isla-community-v16');
+    if(hub&&await hub.internalMaintenance()){
+     for(const ws of this.ctx.getWebSockets()){
+      this.closingForMaintenance.add(ws);
+      try{ws.close(4012,'ISLA maintenance');}catch{}
+     }
+     return true;
+    }
+    this.nextStatusAt=Date.now()+20000;
+   }catch{
+    // Transient connection errors do not mean the owner disabled ISLA.
+    this.nextStatusAt=Date.now()+5000;
+   }
+   return false;
+  })().finally(()=>{this.statusPending=null;});
+  return this.statusPending;
+ }
  async webSocketMessage(ws,raw){
+  if(this.closingForMaintenance.has(ws)||(Date.now()>=this.nextStatusAt&&await this.checkMaintenance()))return;
 
   const meta=this.meta.get(ws);if(!meta)return;
   if(typeof raw!=='string'||raw.length>8192){ws.close(1009,'Invalid message size');return;}
@@ -240,7 +268,9 @@ export class GlobalRoom extends DurableObject {
  async disconnect(ws){const p=this.playerFor(ws);this.meta.delete(ws);if(!p)return;p.ws=null;p.disconnectedAt=Date.now();this.stopRocket(p,Date.now());park(p.state);this.announce();await this.checkpoint();await this.schedule();}
  async webSocketClose(ws,code){await this.disconnect(ws);try{ws.close(code===1006?1000:code);}catch{}}
  async webSocketError(ws){await this.disconnect(ws);try{ws.close(1011,'Reconnect');}catch{}}
- async alarm(){this.nextAlarm=0;this.detonateNukes(Date.now());this.cleanup();await this.checkpoint();if(this.players.size||this.meta.size||this.nukes.length)await this.schedule();}
+ async alarm(){this.nextAlarm=0;
+  if(this.meta.size&&Date.now()>=this.nextStatusAt)await this.checkMaintenance();
+  this.detonateNukes(Date.now());this.cleanup();await this.checkpoint();if(this.players.size||this.meta.size||this.nukes.length)await this.schedule();}
 }
 export const LaserRoom=createLaserRoom(GlobalRoom,{world,createV24,models});
 export const game = {
@@ -300,6 +330,10 @@ export default {async fetch(request,env){
  }
  if(env.COMMUNITY&&(path==='/ws'||path==='/laser-ws'||path==='/healthz'||path.startsWith('/api/laser/'))){
   const live=await env.COMMUNITY.getByName('isla-community-v16').internalPublicVersion();
+  if(live?.maintenance){
+   if(path==='/healthz')return Response.json({ok:true,maintenance:true,release:live.version},{headers:{'Cache-Control':'no-store'}});
+   return maintenanceResponse();
+  }
   if(live?.id==='v28'){
    return game.fetch(request,{...env,ISLA_PUBLIC:live,GLOBAL:publicRooms(env.GLOBAL),LASER_ROOMS:publicRooms(env.LASER_ROOMS)});
   }

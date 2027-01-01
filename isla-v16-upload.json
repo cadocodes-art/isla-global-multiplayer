@@ -249,7 +249,7 @@
     {
       "name": "worker.js",
       "destination": "src/worker.js",
-      "sha256": "20401509742fb2c6f8266d16809cb0dcca09ad397830d6f7c04ef19b030cba84"
+      "sha256": "ae09fe4fe6404847b3747e6f0cac92622035dd9c96df652ca036ada0ca4ee23b"
     },
     {
       "name": "playground.js",
@@ -259,7 +259,7 @@
     {
       "name": "community.js",
       "destination": "src/community.js",
-      "sha256": "8bac5e8b7010d2ef880ed7192ea656fe99aa486f422bb6333ba99ca902f66168"
+      "sha256": "905e9a8169b1d86427ba2d2dd2ad0b684a48e0541761669f2f09345844d2dccf"
     },
     {
       "name": "social.js",
@@ -949,7 +949,7 @@
     {
       "name": "laser-room.js",
       "destination": "src/laser-room.js",
-      "sha256": "4b690f03d267c63c2dc129f780e3a67f732f1eeb0ef284ca7b4654a6e16e6194"
+      "sha256": "c0dfe8b8c100baf861b9314ccba9d5464ae7185d531f399d5b8ec0972828d797"
     },
     {
       "name": "v25-account-check.cjs",
@@ -1084,12 +1084,12 @@
     {
       "name": "playtest-router.js",
       "destination": "src/playtest-router.js",
-      "sha256": "51282fa6c395d8ec4a1f3d2ad9845a618cc2c54507a9dd736a4d1b8f444aee65"
+      "sha256": "40370015a9df66c3ab0582604616b5cf3c5dd4196327b11b6fb116c7cd6749eb"
     },
     {
       "name": "playtest-release.json",
       "destination": "playtest-release.json",
-      "sha256": "25fb99c6c12c01df9e8950bdec5c560e8ffd4caa1ed24542a7af4fc56736b1e5"
+      "sha256": "5bdd53761a721adbaa8e0bb34f536c13e72880d79095979e8037c4b7c0af05eb"
     },
     {
       "name": "playtest-meta.json",
@@ -1200,7 +1200,12 @@
       "name": "v28-models.js",
       "destination": "src/v28-models.js",
       "sha256": "75ba543e53f0f630eed6047919c33e12f742c37a4dbe866ec6e069e4bfabf408"
+    },
+    {
+      "name": "maintenance.js",
+      "destination": "src/maintenance.js",
+      "sha256": "03f3de865d56639df9cd35a5e6ce02db926a12bbdd08df87e37d5193229c7bbe"
     }
   ],
-  "playtestVersion": "2.89"
+  "playtestVersion": "2.891"
 }
