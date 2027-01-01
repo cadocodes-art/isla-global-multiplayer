@@ -6,6 +6,12 @@ export const validPlaytestId=id=>typeof id==='string'&&/^[a-z0-9][a-z0-9-]{0,39}
 export const sameBuild=(a,b)=>!!a&&!!b&&a.id===b.id&&a.version===b.version&&a.build===b.build;
 export function canRelease(next,current){
  if(next?.id!=='v28'||!/^[0-9a-f]{64}$/.test(next.build)||!(next.size>0&&next.size<=6000000))return false;
+ // The owner can publish this correction over the first V2.892 build.
+ // An identical build, a previous version or a client-supplied candidate cannot replace it.
+ if(next.version==='2.892'&&current?.version==='2.892'){
+  return current.id===next.id&&/^[0-9a-f]{64}$/.test(current.build)&&
+   current.build!==next.build&&sameBuild(next,bundle.release);
+ }
  const parts=v=>/^[0-9]+[.][0-9]+(?:[.][0-9]+)?$/.test(v)?v.split('.'):null;
  const a=parts(next.version),b=parts(current?.version||'2.7');
  if(!a||!b)return false;

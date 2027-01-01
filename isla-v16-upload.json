@@ -1084,12 +1084,12 @@
     {
       "name": "playtest-router.js",
       "destination": "src/playtest-router.js",
-      "sha256": "40370015a9df66c3ab0582604616b5cf3c5dd4196327b11b6fb116c7cd6749eb"
+      "sha256": "745bce3fca59e26e8e614a17e53617d33b397590c501700de1f142b1f40f16a5"
     },
     {
       "name": "playtest-release.json",
       "destination": "playtest-release.json",
-      "sha256": "dfb18c909afcef353356d56a6d56643bf5262dcd0f0a21fd11c2a5f13d78d651"
+      "sha256": "335e2fa1325785d23d546c7d1ad0e0d404ec07a55bcdfbcedcd5010151ac3def"
     },
     {
       "name": "playtest-meta.json",
