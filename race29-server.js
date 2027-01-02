@@ -123,7 +123,11 @@ export function connect29(h,request,a){
    }else if(x.type==='start'&&r.host===a.id&&!r.drivers)start(h,r);
    else if(x.type==='cancel'&&r.host===a.id)end(h,r,'Host cancelled');
    else if(x.type==='input'&&u.p&&!u.p.finish){
-    const p=u.p;p.input={g:x.g===true,b:x.b===true,left:x.left===true,right:x.right===true,n:x.n===true,f:x.f===true};p.updated=now;
+    const p=u.p;
+    const axis=(n,min=0)=>Number.isFinite(n)?Math.max(min,Math.min(1,n)):0;
+    // A quick ability tap can begin and end between two room ticks.
+    if(x.f===true&&!p.input.f&&r.time>=0&&!p.dead)p.abilityEdge=true;
+    p.input={g:x.g===true?1:axis(x.gas),b:x.b===true?1:axis(x.brake),left:x.left===true,right:x.right===true,turn:axis(x.turn,-1),hb:x.hb===true,n:x.n===true,f:x.f===true};p.updated=now;
     if(x.reset===true&&r.time>0)R.reset(p)
    }
   }catch(err){send(ws,{type:'error',message:err.message.slice(0,100)})}

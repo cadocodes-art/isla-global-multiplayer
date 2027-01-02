@@ -45,9 +45,9 @@ function respawn(p){
  const s=gateS(p.cp);
  Object.assign(p,{s,x:(p.i%2?1:-1)*2,y:0,v:0,vy:0,dx:0,angle:0,ghost:3,active:0,history:[],hitTime:0,boost:false,dead:0});
 }
-function reset(p){if(p.dead||p.finish||p.left)return;p.rewinding=false;p.deaths++;p.dead=1;p.boost=false;p.active=0}
+function reset(p){if(p.dead||p.finish||p.left)return;p.rewinding=false;p.abilityEdge=false;p.deaths++;p.dead=1;p.boost=false;p.active=0}
 function ability(p,others,m,t,dt){
- let k=p.input.f,press=k&&!p.held;p.held=k;
+ let k=p.input.f,press=p.abilityEdge||k&&!p.held;p.held=k;p.abilityEdge=false;
  p.cd=Math.max(0,p.cd-dt);p.active=Math.max(0,p.active-dt);
  if(m.id==='secondchance'){
   if(k&&!p.cd&&p.history.length){
@@ -78,24 +78,25 @@ function move(p,list,m,opts,t,dt){
  if(p.finish||p.left)return;
  if(p.dead){p.dead-=dt;if(p.dead<=0)respawn(p);return}
  p.ghost=Math.max(0,p.ghost-dt);p.hitTime=Math.max(0,p.hitTime-dt);p.pad=Math.max(0,p.pad-dt);
- const input=p.input,steer=input.right===input.left?0:input.right?1:-1;
+ const input=p.input,steer=input.right===input.left?(input.turn||0):input.right?1:-1;
  if(opts.abilities&&ability(p,list,m,t,dt))return;
  const prev=p.s,deck=road(p.s,t),air=p.y>deck.y+.06||deck.gap;
  if(!input.n)p.ready=p.nitro>=.999;
- p.boost=!!(input.n&&p.ready&&p.nitro>0&&!input.b);
+ p.boost=!!(input.n&&p.ready&&p.nitro>0&&!input.b&&!input.hb);
  p.nitro=clamp(p.nitro+dt*(p.boost?-1/(m.nitroMin||5.5):1/(m.nitroRecharge||7)),0,1);
  if(!p.nitro)p.ready=false;
  const rocket=p.active&&m.id==='ultra',tow=p.active&&m.id==='grappler';
  let top=rocket?(p.boost?173:160):tow?90:((air&&m.id==='plane'&&opts.abilities?m.airBoostLimit:m.boostLimit)*(p.boost?1:.77));
  const speed=Math.max(p.v,0);
- if(input.b){p.v=Math.max(0,p.v-dt*38);if(rocket||tow)p.active=0}
- else if(input.g||p.boost||tow)p.v+=clamp(top-p.v,-dt*9,dt*(rocket?76:tow?53:(p.boost?1.9:1)*Math.min(42,8+m.engine*5)));
+ const slide=input.hb&&!air;
+ if(input.b||slide){p.v=Math.max(0,p.v-dt*Math.max(38*(input.b||0),slide?22:0));if(rocket||tow)p.active=0}
+ else if(input.g||p.boost||tow)p.v+=clamp(top-p.v,-dt*9,dt*(rocket?76:tow?53:(p.boost?1.9:input.g)*Math.min(42,8+m.engine*5)));
  else p.v=Math.max(0,p.v-dt*(3+speed*.055));
  // Track-relative steering with a mild centering torque. Steer into banked bends.
- const grip=air?.56:1;
+ const grip=air?.56:slide?1.48:1;
  p.angle+=dt*(steer*grip*clamp(2.05-speed*.014,.38,1.95)-curve(p.s)*speed*.25-p.angle*(steer?3.6:5.7));
  p.angle=clamp(p.angle,-.57,.57);
- p.dx+=(clamp(Math.sin(p.angle)*speed,-24,24)-p.dx)*Math.min(1,dt*(air?3:8));
+ p.dx+=(clamp(Math.sin(p.angle)*speed,-24,24)-p.dx)*Math.min(1,dt*(air?3:slide?3.4:8));
  p.x+=p.dx*dt;
  p.s+=p.v*Math.cos(p.angle)*dt;
  const r=road(p.s,t);
