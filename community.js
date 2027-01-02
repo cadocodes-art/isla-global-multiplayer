@@ -1,3 +1,4 @@
+import {connect29,enabled29,wins29} from './race29-server.js';
 import releaseManifest from './playtest-meta.json';
 import {maintenancePage,maintenanceResponse} from './maintenance.js';
 import {canRelease,sameBuild} from './playtest-router.js';
@@ -112,7 +113,7 @@ CREATE INDEX IF NOT EXISTS maps_owner ON maps(owner,deleted);CREATE INDEX IF NOT
  }
  async session(request){const token=request.headers.get('Cookie')?.match(/(?:^|;\s*)__Host-isla_session=([^;]+)/)?.[1];if(!token||token.length>200)return null;const hash=await digest(token);return this.one('SELECT a.* FROM accounts a JOIN sessions s ON s.account=a.id WHERE s.token=? AND s.expires>? AND a.verified=1',hash,Date.now())||null;}
  async login(a,remember=true){const token=uid()+uid();await this.db.exec('INSERT INTO sessions VALUES(?,?,?)',await digest(token),a.id,Date.now()+(remember?30:1)*DAY);return json({account:this.profile(a,a),garage:JSON.parse(a.garage)},200,{'Set-Cookie':`${COOKIE}=${token}; Path=/; HttpOnly; Secure; SameSite=Lax${remember?'; Max-Age=2592000':''}`});}
- profile(a,viewer){if(!a)return null;const own=viewer?.id===a.id,stars=this.count('SELECT COUNT(*) n FROM maps WHERE owner=? AND approved=1 AND published IS NOT NULL AND deleted=0 AND hidden=0',a.id),g=JSON.parse(a.garage);return {...rewardProfile(g,own),id:a.id,username:a.username,isOwner:this.owner(a),playtester:isPlaytester(this,a),online:!!this.one('SELECT 1 FROM v25_online WHERE account=? AND seen>?',a.id,Date.now()-75000),stars,mood:a.mood,showAura:!!a.show_aura,aura:is28(this)?(g.earned||0):a.show_aura||own?g.balance:null,...(is28(this)?{...stars28(this,a.id),iscoins:lifetime28(this,a)}:{}),followers:this.count('SELECT COUNT(*) n FROM follows WHERE creator=?',a.id),following:!!viewer&&!!this.one('SELECT 1 FROM follows WHERE account=? AND creator=?',viewer.id,a.id),...(own?{owner:this.owner(a),imported:!!a.imported,recoveryReady:!!this.one('SELECT 1 FROM recovery_keys WHERE account=?',a.id)}:{})};}
+ profile(a,viewer){if(!a)return null;const own=viewer?.id===a.id,stars=this.count('SELECT COUNT(*) n FROM maps WHERE owner=? AND approved=1 AND published IS NOT NULL AND deleted=0 AND hidden=0',a.id),g=JSON.parse(a.garage);return {...rewardProfile(g,own),...(enabled29(this)?{raceWins:wins29(this,a.id)}:{}),id:a.id,username:a.username,isOwner:this.owner(a),playtester:isPlaytester(this,a),online:!!this.one('SELECT 1 FROM v25_online WHERE account=? AND seen>?',a.id,Date.now()-75000),stars,mood:a.mood,showAura:!!a.show_aura,aura:is28(this)?(g.earned||0):a.show_aura||own?g.balance:null,...(is28(this)?{...stars28(this,a.id),iscoins:lifetime28(this,a)}:{}),followers:this.count('SELECT COUNT(*) n FROM follows WHERE creator=?',a.id),following:!!viewer&&!!this.one('SELECT 1 FROM follows WHERE account=? AND creator=?',viewer.id,a.id),...(own?{owner:this.owner(a),imported:!!a.imported,recoveryReady:!!this.one('SELECT 1 FROM recovery_keys WHERE account=?',a.id)}:{})};}
 
  // Keep large drafts and published versions out of the same SQL row. Copies
  // and owner backups can hold the same immutable reference.
@@ -284,6 +285,7 @@ CREATE INDEX IF NOT EXISTS maps_owner ON maps(owner,deleted);CREATE INDEX IF NOT
   const M=is28(this)?globalThis.IslaMaker28:globalThis.IslaMaker;
   const prices=is28(this)?globalThis.IslaV28Models.prices:globalThis.IslaV22.prices;
   const a=await this.session(request),need=()=>{if(!a)fail('Sign in to do that.',401);return a;},admin=()=>{need();if(!this.owner(a))fail('Only the owner can approve and moderate maps.',403);};
+  if(path==='race29'){need();return connect29(this,request,a);}
   if(path==='owner/maintenance'){
    if(method!=='POST')fail('Use the confirmation window.',405);
    if(this.playtestRelease||!this.owner(a))fail('Sign in as the owner in regular ISLA.',403);

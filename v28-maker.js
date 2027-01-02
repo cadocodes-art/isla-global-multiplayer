@@ -156,7 +156,7 @@
  const textures={grass:'#79a45a',sand:'#d9bd82',snow:'#e5f2fa',stone:'#899198',dirt:'#966445',basalt:'#493f43',gravel:'#ab9d90'};
  for(const [id,label,w,d,h]of [['cube','Cube',5,5,5],['pole','Pole',1,1,9],['sphere','Sphere',5,5,5],['ring','Loop',16,2,16],['wall','Wall',12,.65,6],['cup','Cup',12,12,6],['flatPoly','Flat polygon',7,7,.35],['polygon','Polygon',7,7,7],['text','Text',10,.3,3]])types[id]={label,w,d,h,group:'Basics'};
  function options(o){
-  const extra={};if(finite(o.opacity,.05,1))extra.opacity=o.opacity;if(o.type==="roadRow")extra.span=finite(o.span,3,4096)?o.span:1024;if(o.mg!==undefined){if(o.type==='spawn'||typeof o.mg!=='string'||o.mg.length>240||!/^[0-9a-z]+(?:[.][0-9a-z]+)*$/.test(o.mg))throw Error('Invalid merge path.');extra.mg=o.mg}
+  const extra={};const isTrigger=o.type==='killBox'||o.type==='endBox';if(finite(o.opacity,isTrigger?0:.05,1))extra.opacity=o.opacity;if(isTrigger&&o.visibleInPlay===true)extra.visibleInPlay=true;if(o.type==="roadRow")extra.span=finite(o.span,3,4096)?o.span:1024;if(o.mg!==undefined){if(o.type==='spawn'||typeof o.mg!=='string'||o.mg.length>240||!/^[0-9a-z]+(?:[.][0-9a-z]+)*$/.test(o.mg))throw Error('Invalid merge path.');extra.mg=o.mg}
   if(isBridge(o)){extra.span=o.span;extra.rails=o.rails!==false;extra.locked=true;}else if(o.locked===false&&o.type!=='spawn')extra.locked=false;
   if(o.type==='car'&&o.locked===true)extra.locked=true;
   if(!isBridge(o)&&o.align===true)extra.align=true;

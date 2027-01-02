@@ -1,3 +1,4 @@
+import {enabled29,wins29} from './race29-server.js';
 import world from './world-data.js';
 import './v28-maker.js';
 import {notifySocial} from './v25-community.js';
@@ -435,12 +436,12 @@ export async function route28(h,{path,method,url,body,a,need,admin,censor,now}){
  if(path==='v28/explore'&&post){need();return explore(h,a,body,now);}
  if((path==='leaderboard'||path==='v28/rank')&&!post){
   need();const category=url.searchParams.get('category')||'explored',scope=url.searchParams.get('scope')||'top';
-  if(!['aura','explored','badges','iscoins','stars'].includes(category))fail('Choose a leaderboard category.');
+  if(!(category==='races'&&enabled29(h))&&!['aura','explored','badges','iscoins','stars'].includes(category))fail('Choose a leaderboard category.');
   const friends=scope==='friends'?new Set(h.rows("SELECT CASE WHEN first=? THEN second ELSE first END AS id FROM friendships WHERE status='accepted' AND (first=? OR second=?)",a.id,a.id,a.id).map(r=>r.id).concat(a.id)):null;
   const candidates=h.rows('SELECT a.* FROM accounts a LEFT JOIN v28_hidden p ON p.account=a.id WHERE a.verified=1 AND p.account IS NULL');
   const rows=candidates.filter(p=>!h.one('SELECT 1 FROM blocks WHERE (account=? AND target=?) OR (account=? AND target=?)',p.id,a.id,a.id,p.id)).map(p=>{
    const g=parse(p.garage,{}),progress=category==='explored'||category==='badges'?exploration28(h,p.id):null;
-   const score=category==='explored'?progress.km:category==='badges'?progress.badges:category==='stars'?stars28(h,p.id).stars:category==='iscoins'?lifetime28(h,p):g.earned||0;
+   const score=category==='races'?wins29(h,p.id):category==='explored'?progress.km:category==='badges'?progress.badges:category==='stars'?stars28(h,p.id).stars:category==='iscoins'?lifetime28(h,p):g.earned||0;
    return {id:p.id,username:p.username,mood:p.mood,score};
   }).sort((x,y)=>y.score-x.score||x.username.localeCompare(y.username));
   rows.forEach((p,i)=>p.globalRank=i&&rows[i-1].score===p.score?rows[i-1].globalRank:i+1);
