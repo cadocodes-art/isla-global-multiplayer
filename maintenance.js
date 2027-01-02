@@ -1,7 +1,7 @@
 // This is a self-contained recovery page. It needs no game scripts, CDN or saved release.
 const headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'};
 export function maintenanceResponse(){
- return Response.json({error:'ISLA is temporarily offline for maintenance.',maintenance:true},{status:503,headers:{...headers,'Retry-After':'60'}});
+ return Response.json({error:'Game offline',maintenance:true},{status:503,headers:{...headers,'Retry-After':'60'}});
 }
 export function maintenancePage(request){
  return new Response(request.method==='HEAD'?null:page,{status:503,headers:{...headers,
@@ -12,7 +12,7 @@ export function maintenancePage(request){
 const page=String.raw`<!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#102d32"><title>ISLA · Maintenance</title>
+<meta name="theme-color" content="#102d32"><title>Game offline</title>
 <style>
 :root{color-scheme:dark;font:16px/1.5 system-ui,sans-serif;color:#f2f7ed;background:#102d32}
 *{box-sizing:border-box}
@@ -46,7 +46,7 @@ dialog button{width:100%}
 <body><header class="brand">ISLA</header>
 <main>
  <div class="flag">MAINTENANCE</div>
- <h1>ISLA is offline.</h1>
+ <h1>Game offline</h1>
  <p>The roads are temporarily closed. Check back soon.</p>
  <button id="check">Check again&nbsp; ↻</button>
  <span role="status" id="result"></span>

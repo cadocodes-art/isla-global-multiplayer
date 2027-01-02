@@ -6,7 +6,7 @@ function install(h){
  if(!h.raceTable29){h.db.exec('CREATE TABLE IF NOT EXISTS race29_wins(account TEXT PRIMARY KEY, wins INTEGER NOT NULL)');h.raceTable29=true}
 }
 export function wins29(h,id){install(h);return h.one('SELECT wins FROM race29_wins WHERE account=?',id)?.wins||0}
-const fleet={"classic":{"engine":1.0,"grip":1.0,"offroad":1.0,"boostMax":53.0,"thrust":8.0,"boostKph":187.0,"id":"classic"},"rally":{"engine":1.16,"grip":1.06,"offroad":1.35,"boostMax":59.0,"thrust":9.0,"boostKph":208.0,"id":"rally"},"gt":{"engine":1.4,"grip":1.14,"offroad":0.98,"boostMax":66.0,"thrust":11.0,"boostKph":233.0,"id":"gt"},"truck":{"size":1.5,"mass":2.0,"engine":1.2,"grip":0.94,"offroad":1.1,"boostMax":49.0,"thrust":12.0,"boostKph":154.0,"id":"truck"},"solstice":{"engine":1.8,"grip":1.2,"offroad":0.9,"boostMax":75.0,"thrust":14.0,"boostKph":264.0,"id":"solstice"},"moonlight":{"size":0.8,"engine":1.95,"grip":1.23,"offroad":0.9,"boostMax":83.0,"thrust":22.0,"boostKph":285.0,"id":"moonlight"},"nuker":{"size":1.2,"engine":1.9,"grip":1.13,"offroad":1.05,"boostMax":79.0,"thrust":22.0,"boostKph":270.0,"id":"nuker"},"plane":{"engine":1.5,"grip":1.12,"offroad":0.95,"boostMax":71.0,"thrust":20.0,"boostKph":240.0,"id":"plane","airBoostLimit":80.55555555555556},"firetruck":{"size":1.4,"mass":1.8,"engine":1.25,"grip":1.05,"offroad":1.0,"boostMax":64.0,"thrust":28.0,"boostKph":202.0,"id":"firetruck"},"stick":{"engine":1.85,"grip":1.35,"offroad":1.15,"boostMax":79.0,"thrust":22.0,"boostKph":270.0,"id":"stick"},"beast":{"size":1.65,"mass":3.0,"engine":1.7,"grip":1.15,"offroad":1.25,"boostMax":74.0,"thrust":75.0,"boostKph":240.0,"id":"beast"},"waterskidder":{"engine":1.9,"grip":1.25,"offroad":1.1,"boostMax":84.0,"thrust":28.0,"boostKph":273.0,"id":"waterskidder"},"micro":{"size":0.4,"engine":3.8,"grip":1.65,"offroad":1.4,"boostMax":81.0,"thrust":30.0,"boostKph":261.0,"id":"micro"},"vespera":{"engine":2.7,"grip":1.48,"offroad":1.05,"boostMax":99.0,"thrust":32.0,"boostKph":322.0,"id":"vespera"},"cruiser":{"engine":1.3,"grip":1.12,"offroad":1.12,"boostMax":65.0,"thrust":20.0,"boostKph":214.0,"id":"cruiser"},"launcher":{"size":1.65,"mass":2.6,"engine":2.6,"grip":1.3,"offroad":1.35,"boostMax":78.0,"thrust":80.0,"boostKph":250.0,"id":"launcher","launcher":true},"ultra":{"size":1.1,"engine":1.7,"grip":1.55,"offroad":1.1,"boostMax":70.0,"thrust":26.0,"boostKph":230.0,"id":"ultra"},"hover":{"engine":2.1,"grip":1.3,"offroad":1.25,"boostMax":85.0,"thrust":27.0,"boostKph":278.0,"id":"hover"}};
+const fleet={"classic":{"engine":1.0,"grip":1.0,"offroad":1.0,"boostMax":53.0,"thrust":8.0,"boostKph":187.0,"id":"classic"},"rally":{"engine":1.16,"grip":1.06,"offroad":1.35,"boostMax":59.0,"thrust":9.0,"boostKph":208.0,"id":"rally"},"gt":{"engine":1.4,"grip":1.14,"offroad":0.98,"boostMax":66.0,"thrust":11.0,"boostKph":233.0,"id":"gt"},"truck":{"size":1.5,"mass":2.0,"engine":1.2,"grip":0.94,"offroad":1.1,"boostMax":49.0,"thrust":12.0,"boostKph":154.0,"id":"truck"},"solstice":{"engine":1.8,"grip":1.2,"offroad":0.9,"boostMax":75.0,"thrust":14.0,"boostKph":264.0,"id":"solstice"},"moonlight":{"size":0.8,"engine":1.95,"grip":1.23,"offroad":0.9,"boostMax":83.0,"thrust":22.0,"boostKph":285.0,"id":"moonlight"},"nuker":{"size":1.2,"engine":1.9,"grip":1.13,"offroad":1.05,"boostMax":79.0,"thrust":22.0,"boostKph":270.0,"id":"nuker"},"plane":{"engine":1.5,"grip":1.12,"offroad":0.95,"boostMax":71.0,"thrust":20.0,"boostKph":240.0,"id":"plane","airBoostLimit":80.55555555555556,"glider":true,"airThrust":12},"firetruck":{"size":1.4,"mass":1.8,"engine":1.25,"grip":1.05,"offroad":1.0,"boostMax":64.0,"thrust":28.0,"boostKph":202.0,"id":"firetruck"},"stick":{"engine":1.85,"grip":1.35,"offroad":1.15,"boostMax":79.0,"thrust":22.0,"boostKph":270.0,"id":"stick"},"beast":{"size":1.65,"mass":3.0,"engine":1.7,"grip":1.15,"offroad":1.25,"boostMax":74.0,"thrust":75.0,"boostKph":240.0,"id":"beast"},"waterskidder":{"engine":1.9,"grip":1.25,"offroad":1.1,"boostMax":84.0,"thrust":28.0,"boostKph":273.0,"id":"waterskidder","amphibious":true},"micro":{"size":0.4,"engine":3.8,"grip":1.65,"offroad":1.4,"boostMax":81.0,"thrust":30.0,"boostKph":261.0,"id":"micro"},"vespera":{"engine":2.7,"grip":1.48,"offroad":1.05,"boostMax":99.0,"thrust":32.0,"boostKph":322.0,"id":"vespera"},"cruiser":{"engine":1.3,"grip":1.12,"offroad":1.12,"boostMax":65.0,"thrust":20.0,"boostKph":214.0,"id":"cruiser"},"launcher":{"size":1.65,"mass":2.6,"engine":2.6,"grip":1.3,"offroad":1.35,"boostMax":78.0,"thrust":80.0,"boostKph":250.0,"id":"launcher","launcher":true},"ultra":{"size":1.1,"engine":1.7,"grip":1.55,"offroad":1.1,"boostMax":70.0,"thrust":26.0,"boostKph":230.0,"id":"ultra"},"hover":{"engine":2.1,"grip":1.3,"offroad":1.25,"boostMax":85.0,"thrust":27.0,"boostKph":278.0,"id":"hover"}};
 for(const m of [...M.extraCars,M.flappy])fleet[m.id]=m;
 export function options29(g,x){
  if(!Object.hasOwn(fleet,x.car)||!g.owned?.includes(x.car))throw Error('Choose a car you own.');
@@ -45,9 +45,7 @@ function end(h,r,reason=''){
  for(const u of r.users.values()){try{u.ws.close(1000,'Round ended')}catch{}}
 }
 const round=x=>Math.round(x*1000)/1000;
-function state(r){return {type:'tick',t:round(r.time),limit:r.deadline,players:r.drivers.map(p=>[
- round(p.s),round(p.x),round(p.y),round(p.v),round(p.angle),p.cp,p.deaths,round(p.dead),round(p.ghost),round(p.nitro),+p.boost,p.finish||0,+!!p.left,p.warn||0,round(p.cd),round(p.active),round(p.fuel),round(p.pad),p.flaps,+p.rubber,+!!p.rewinding
-])}}
+function state(r){return {type:'tick',t:round(r.time),limit:r.deadline,players:r.drivers.map(R.snapshot)}}
 function tick(h,r){
  const now=Date.now(),target=Math.min(r.deadline,(now-r.start)/1000);
  if(r.closed)return;
@@ -74,6 +72,7 @@ function start(h,r){
  if(r.drivers||r.users.size<2)throw Error('At least two drivers are required.');
  const g=JSON.parse(h.one('SELECT garage FROM accounts WHERE id=?',r.host).garage);
  options29(g,r.opts);
+ r.opts.seed=Math.floor(Math.random()*0x7fffffff);
  r.spec=M.spec(fleet[r.opts.car],r.opts.level);
  const users=Array.from(r.users.values());
  for(let i=users.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[users[i],users[j]]=[users[j],users[i]]}
@@ -124,10 +123,10 @@ export function connect29(h,request,a){
    else if(x.type==='cancel'&&r.host===a.id)end(h,r,'Host cancelled');
    else if(x.type==='input'&&u.p&&!u.p.finish){
     const p=u.p;
-    const axis=(n,min=0)=>Number.isFinite(n)?Math.max(min,Math.min(1,n)):0;
     // A quick ability tap can begin and end between two room ticks.
     if(x.f===true&&!p.input.f&&r.time>=0&&!p.dead)p.abilityEdge=true;
-    p.input={g:x.g===true?1:axis(x.gas),b:x.b===true?1:axis(x.brake),left:x.left===true,right:x.right===true,turn:axis(x.turn,-1),hb:x.hb===true,n:x.n===true,f:x.f===true};p.updated=now;
+    p.input=R.inputState(x);p.updated=now;
+    if(Number.isSafeInteger(x.seq)&&x.seq>=0&&x.seq<=1e8)p.seq=x.seq;
     if(x.reset===true&&r.time>0)R.reset(p)
    }
   }catch(err){send(ws,{type:'error',message:err.message.slice(0,100)})}
